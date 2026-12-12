@@ -41,7 +41,7 @@ const EN = {
   '除了玩家名稱和語言，全部改回預設值': 'Reset everything except player name and language',
   '除了語言，全部改回預設值': 'Reset everything except language',
   '剩餘祈點': 'Points left', '已配': 'Used', '能力值祈點': 'Stat Allocation', '技能卡': 'Skill Cards', '能力值': 'Stats',
-  '角色分頁': 'Character tabs', '攜帶的技能卡': 'Equipped Skill Cards', '技能卡圖鑑': 'Skill Cards',
+  '角色分頁': 'Character tabs', '已裝備的技能卡': 'Equipped Skill Cards', '技能卡圖鑑': 'Skill Cards',
   '枷鎖': 'Shackles', '枷鎖解放': 'Shackles Released', '枷鎖解放！': 'Shackles Released!', '解放': 'Released', '全能力': 'All stats', '全屬性': 'All stats',
   '閃耀': 'Shine', '閃耀！': 'Shine!', '全部': 'All', '篩選技能類型': 'Filter skill type', '上一張': 'Previous', '下一張': 'Next', '點擊空白處關閉': 'Click outside to close', '單擊檢視詳情 · 雙擊卸下 · 拖曳交換位置': 'Click to inspect · Double-click to remove · Drag to swap', '滾輪／左右鍵／左右拖曳切換卡片 · 點擊空白處關閉': 'Scroll / arrows / drag to switch cards · Click outside to close', '主動': 'Active', '被動': 'Passive', '主動技能': 'ACTIVE', '被動技能': 'PASSIVE', '就緒': 'Ready', '鍵': 'Key',
   '狂風': 'Gale', '重砲': 'Cannon', '針眼': 'Pinpoint', '燃血': 'Berserk', '連韻': 'Rhythm',

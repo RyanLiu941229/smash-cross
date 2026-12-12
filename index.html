@@ -115,7 +115,7 @@
           <div class="mcc-top">
             <span class="btn-icon ic-char"><svg><use href="#i-user"/></svg></span>
             <span class="btn-char-copy"><b>角色</b><small id="menu-char-name">玩家</small></span>
-            <span class="menu-skill-slots" id="menu-char-slots" aria-label="攜帶的技能卡"></span>
+            <span class="menu-skill-slots" id="menu-char-slots" aria-label="已裝備的技能卡"></span>
             <svg class="chev"><use href="#i-chev"/></svg>
           </div>
           <div class="menu-statbar" id="menu-statbar"></div>
@@ -286,7 +286,7 @@
 
           <div class="char-equipped-card">
             <div class="ce-head">
-              <span>攜帶的技能卡</span>
+              <span>已裝備的技能卡</span>
               <small id="char-slot-cost">擴充 50<svg class="sp-ic"><use href="#i-sp"/></svg> / 欄</small>
             </div>
             <div class="char-mini-slots" id="char-skill-slots"></div>
@@ -820,7 +820,7 @@
               <table class="keys">
                 <tr><td>圖鑑檢視</td><td>上方可用「<b>全部／主動／被動</b>」篩選；<b>單擊</b>卡片放大看詳情，詳情內支援<b>滑鼠滾輪、左右拖曳、左右箭頭與方向鍵</b>切換上下張。</td></tr>
                 <tr><td>裝備／卸下</td><td>在圖鑑內<b>雙擊卡片</b>、<b>拖曳到卡槽</b>，或在詳情內按裝備鍵即可裝備；卡槽全滿時需先卸下現有卡片才能裝新卡（不會自動覆蓋）。</td></tr>
-                <tr><td>管理攜帶技能</td><td>已裝備的卡槽可<b>拖曳互換位置</b>（調整對應 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 按鍵）；<b>單擊</b>檢視該卡詳情（鎖定單張）、<b>雙擊</b>直接取消裝備。</td></tr>
+                <tr><td>管理已裝備技能</td><td>已裝備的卡槽可<b>拖曳互換位置</b>（調整對應 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 按鍵）；<b>單擊</b>檢視該卡詳情（鎖定單張）、<b>雙擊</b>直接取消裝備。</td></tr>
                 <tr><td>自訂對手技能</td><td>在「自訂難度 → 技能卡」中可為電腦配置最多 3 張技能卡（不花費祈點），電腦也會依戰況智慧啟動主動技能。</td></tr>
               </table>
 
@@ -1245,7 +1245,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=28"></script></script>
+<script type="module" src="js/main.js?v=29"></script></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {
