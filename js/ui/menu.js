@@ -1,0 +1,1602 @@
+import {
+  DIFFICULTIES, DEFAULT_SETTINGS, CUSTOM_KEYS, CUSTOM_DEFAULT, CUSTOM_MAX, CUSTOM_LEGEND,
+  PLAYER_STAT_MIN, PLAYER_STAT_MAX, PLAYER_STAT_DEFAULT, PLAYER_STAT_KEYS, PLAYER_STATS_DEFAULT, PLAYER_STAT_TOTAL,
+  SKILL_SLOT_FREE, SKILL_SLOT_MAX, SKILL_SLOT_COST, SKILL_CARDS, getSkillCard, sanitizeSkills,
+  normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
+  remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
+} from '../config.js?v=20';
+import { uiSound } from './sound.js?v=4';
+import { t, applyLang } from './i18n.js?v=20';
+
+// 選單、難度、設定、操作手冊
+export function initUI({ onStart, onBack, onPause, onSettings }) {
+  const $ = (s) => document.querySelector(s);
+  const settings = loadSettings();
+  let screen = 'menu';
+  let openModal = null;
+
+  const diff = () => getDifficulty(settings);
+  const starsOf = (d) => (d.custom ? customStars(settings.custom) : stars(d.level));
+  // 滑桿：藍色填滿剛好到圓點中心（--f 0..1）
+  const paint = (el) => {
+    const f = (+el.value - +el.min) / ((+el.max - +el.min) || 1);
+    el.style.setProperty('--f', f.toFixed(4));
+  };
+  let saveTimer = null;
+  const persist = (defer = false) => {
+    clearTimeout(saveTimer);
+    if (defer) saveTimer = setTimeout(() => { saveSettings(settings); refreshLabels(); onSettings?.(settings); }, 140);
+    else { saveSettings(settings); refreshLabels(); onSettings?.(settings); }
+  };
+
+  // ---------- 標籤 ----------
+  const STAT_COLORS = { stamina: '#ff6eb4', react: '#ffb020', speed: '#38bdf8', power: '#ff4d5e', aim: '#34d399' };
+  const playerDisplayName = () => (!settings.playerName || settings.playerName === '玩家' ? t('玩家') : settings.playerName);
+  function refreshLabels() {
+    const d = diff();
+    const pname = playerDisplayName();
+    $('#mode-diff-name').textContent = t(d.name);
+    $('#mode-diff').style.setProperty('--c', d.color);
+    $('#mode-diff-stars').textContent = starsOf(d);
+    $('#hud-me').textContent = pname;
+    $('#hud-cpu').textContent = `${t('電腦')} · ${t(d.name)}`;
+    const mName = $('#menu-char-name');
+    if (mName) mName.textContent = pname;
+  const getUnlockedMask = () => normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+  const rem = remainingPlayerPoints(settings.playerStats, getUnlockedMask(), settings.equippedSkills);
+    const mPts = $('#menu-char-pts');
+    if (mPts) {
+      mPts.innerHTML = `<svg class="sp-ic"><use href="#i-sp"/></svg>+${rem}`;
+      mPts.classList.toggle('done', rem <= 0);
+    }
+    const bar = $('#menu-statbar');
+    if (bar) {
+      bar.innerHTML = PLAYER_STAT_KEYS.map(({ key, name }) => {
+        const v = settings.playerStats[key] ?? PLAYER_STAT_DEFAULT;
+        const pct = ((v - PLAYER_STAT_MIN) / (PLAYER_STAT_MAX - PLAYER_STAT_MIN)) * 100;
+        const cls = v > PLAYER_STAT_DEFAULT ? 'up' : v < PLAYER_STAT_DEFAULT ? 'down' : '';
+        return `<span class="ms-item" style="--c:${STAT_COLORS[key]}"><span class="ms-top"><span>${t(name)}</span><b class="${cls}">${v}</b></span><span class="ms-bar"><i style="width:${pct.toFixed(1)}%"></i></span></span>`;
+      }).join('');
+    }
+  }
+
+  // ---------- 難度卡片 ----------
+  const grid = $('#diff-grid');
+  const renderGrid = () => {
+    grid.innerHTML = DIFFICULTIES.map((d0) => {
+      const d = d0.custom ? getDifficulty({ ...settings, difficulty: d0.level }) : d0;
+      return `
+    <button class="diff-card${d.custom ? ' is-custom' : ''}" data-level="${d.level}" style="--c:${d.color}">
+      <span class="diff-num">${d.custom ? '✦' : d.level}</span>
+      <span class="diff-en">${d.en}</span>
+      <span class="diff-name">${t(d.name)}</span>
+      <span class="stars">${starsOf(d)}</span>
+      <span class="diff-desc">${t(d.desc)}</span>
+      <span class="diff-stats">
+        ${Object.entries(d.stats).map(([k, v]) => `
+          <span class="stat"><em>${t(k)}</em><i><b style="width:${v}%"></b>${d.custom ? '<s class="stat-mark"></s>' : ''}</i></span>`).join('')}
+      </span>
+    </button>`;
+    }).join('');
+    renderCustom();
+  };
+
+  // ---------- 自訂難度：五條 0–150 點滑桿（100 點 = 傳奇）＋ 3 個對手技能卡槽 ----------
+  const SP_IC = '<svg class="sp-ic"><use href="#i-sp"/></svg>';
+  const cpanel = $('#custom-panel');
+  const STAT_ICON_ID = { stamina: 'stat-stamina', react: 'stat-react', speed: 'stat-speed', power: 'stat-power', attack: 'stat-power', aim: 'stat-aim' };
+  const statIconSvg = (k) => `<svg><use href="#i-${STAT_ICON_ID[k]}"/></svg>`;
+  let cpPage = 0;
+
+  function skillMiniText(card, active) {
+    if (active) return t('已裝備');
+    switch (card.id) {
+      case 'shackles': return `${t('全能力')}+${card.bonus}`;
+      case 'shine':    return `${t('全屬性')}+30%`;
+      case 'gale':      return `${t('速度')}+22%`;
+      case 'cannon':    return `${t('力量')}+24%`;
+      case 'pinpoint':  return `${t('控制')}+35%`;
+      case 'berserk':   return `${t('落後')}+36%`;
+      case 'rhythm':    return `${t('連擊')}+40%`;
+      case 'dash':      return `${t('速度')}+55%`;
+      case 'revive':    return `${t('回體')}+${card.healStamina}`;
+      case 'hammer':    return `${t('力量')}+50%`;
+      case 'focus':     return `${t('控制')}+60%`;
+      case 'surge':     return `${t('全屬性')}+50%`;
+      case 'aegis':     return `${t('體力')}+32%`;
+      case 'momentum':  return `${t('領先')}+25%`;
+      case 'mastery':   return `${t('完美')}+15%`;
+      case 'swallow':   return `${t('低體')}+30%`;
+      case 'netlord':   return `${t('網前')}+40%`;
+      case 'charge':    return `${t('全屬性')}+20%`;
+      case 'blaze':     return `${t('速力')}+40%`;
+      case 'bastion':   return `${t('體力')}+70%`;
+      case 'hawkeye':   return `${t('控制')}+80%`;
+      case 'dawn':      return `${t('回體')}+30`;
+      case 'vampire':   return `${t('吸體')}+12`;
+      case 'skywalker': return `${t('空中')}+55%`;
+      case 'phoenix':   return `${t('重生')}+70`;
+      case 'gambler':   return `${t('最高')}+55%`;
+      case 'mirror':    return `${t('反制')}+35%`;
+      case 'acrobat':   return `${t('魚躍')}+35%`;
+      case 'baseline':  return `${t('後場')}+28%`;
+      case 'clutch':    return `${t('焦灼')}+24%`;
+      case 'assassin':  return `${t('前3拍')}+28%`;
+      case 'chrono':    return t('時滯62%');
+      case 'gravity':   return `${t('重壓')}-25%`;
+      case 'blink':     return t('瞬移救球');
+      case 'overclock': return `${t('冷卻')}-12s`;
+      case 'mirage':    return t('隱匿落點');
+      case 'thunder':   return `${t('下拍')}+65%`;
+      case 'sacrifice': return `${t('最高')}+58%`;
+      case 'vortex':    return `${t('吸體')}+28`;
+      case 'zen':       return `${t('控制')}+65%`;
+      default:          return '';
+    }
+  }
+  function skillSlotSummary(card) {
+    switch (card.id) {
+      case 'shackles': return `${t('被動')} · ${t('全能力')} +${card.bonus}${SP_IC}`;
+      case 'shine':    return `${t('主動')} · +30% / 10s`;
+      case 'gale':      return `${t('被動')} · ${t('速度')} +22%`;
+      case 'cannon':    return `${t('被動')} · ${t('力量')} +24%`;
+      case 'pinpoint':  return `${t('被動')} · ${t('控制')} +35%`;
+      case 'berserk':   return `${t('被動')} · ${t('落後')} +6%/分`;
+      case 'rhythm':    return `${t('被動')} · ${t('連擊')} +4%/拍`;
+      case 'dash':      return `${t('主動')} · ${t('速度')} +55% / 5s`;
+      case 'revive':    return `${t('主動')} · ${t('回體')} +45 / 6s`;
+      case 'hammer':    return `${t('主動')} · ${t('力量')} +50% / 7s`;
+      case 'focus':     return `${t('主動')} · ${t('控制')} +60% / 8s`;
+      case 'surge':     return `${t('主動')} · +50% / 6s`;
+      case 'aegis':     return `${t('被動')} · ${t('體力')} +32%`;
+      case 'momentum':  return `${t('被動')} · ${t('領先')} +5%/分`;
+      case 'mastery':   return `${t('被動')} · PERFECT +15%`;
+      case 'swallow':   return `${t('被動')} · ${t('低體力')} +30%`;
+      case 'netlord':   return `${t('被動')} · ${t('網前')} +40%`;
+      case 'charge':    return `${t('主動')} · +20% / 4s`;
+      case 'blaze':     return `${t('主動')} · ${t('速/力')} +40% / 7s`;
+      case 'bastion':   return `${t('主動')} · ${t('體力')} +70% / 8s`;
+      case 'hawkeye':   return `${t('主動')} · ${t('控制')} +80% / 6s`;
+      case 'dawn':      return `${t('主動')} · ${t('回體')} +30 / 8s`;
+      case 'vampire':   return `${t('被動')} · ${t('擊球吸體')} 7–12`;
+      case 'skywalker': return `${t('被動')} · ${t('空中力量')} +55%`;
+      case 'phoenix':   return `${t('被動')} · ${t('殘體重生')} +70`;
+      case 'gambler':   return `${t('被動')} · ${t('抽籤')} -20%~+55%`;
+      case 'mirror':    return `${t('被動')} · ${t('反制主動')} +35%`;
+      case 'acrobat':   return `${t('被動')} · ${t('魚躍救球')} +35%`;
+      case 'baseline':  return `${t('被動')} · ${t('後場力量')} +28%`;
+      case 'clutch':    return `${t('被動')} · ${t('焦灼全屬')} +24%`;
+      case 'assassin':  return `${t('被動')} · ${t('前3拍力')} +28%`;
+      case 'chrono':    return `${t('主動')} · ${t('子彈時間')} / 4s`;
+      case 'gravity':   return `${t('主動')} · ${t('重壓對手')} / 6s`;
+      case 'blink':     return `${t('主動')} · ${t('瞬移落點')} / 3s`;
+      case 'overclock': return `${t('主動')} · ${t('減冷卻')} 12s`;
+      case 'mirage':    return `${t('主動')} · ${t('隱匿落點')} / 7s`;
+      case 'thunder':   return `${t('主動')} · ${t('下拍力')} +65%`;
+      case 'sacrifice': return `${t('主動')} · ${t('獻祭全屬')} +38%+`;
+      case 'vortex':    return `${t('主動')} · ${t('吸取體力')} 28`;
+      case 'zen':       return `${t('主動')} · ${t('止水回體')} / 7s`;
+      default:          return '';
+    }
+  }
+  function skillCostLine(card, isPlayer) {
+    const pt = card.pointCost
+      ? (isPlayer ? `${t('裝備需花費')} <b>${card.pointCost}${SP_IC}</b>` : `${t('玩家裝備需花費')} <b>${card.pointCost}${SP_IC}</b>${t('（自訂對手免費）')}`)
+      : '';
+    switch (card.id) {
+      case 'shackles': return `${t('開局全能力')} <b>-${card.penalty}${SP_IC}</b>`;
+      case 'shine':    return pt;
+      case 'gale':      return `${pt}；${t('力量')} <b>-25${SP_IC}</b>、${t('控制')} <b>-15${SP_IC}</b>`;
+      case 'cannon':    return `${pt}；${t('速度')} <b>-20${SP_IC}</b>、${t('體力')} <b>-20${SP_IC}</b>`;
+      case 'pinpoint':  return `${pt}；${t('力量')} <b>-25${SP_IC}</b>`;
+      case 'berserk':   return pt;
+      case 'rhythm':    return `${t('開局全能力')} <b>-${card.penalty}${SP_IC}</b>`;
+      case 'dash':      return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'revive':    return `${pt}；${t('期間力量')} <b>-15%</b>`;
+      case 'hammer':    return `${pt}；${t('期間速度')} <b>-15%</b>`;
+      case 'focus':     return `${pt}；${t('期間力量')} <b>-10%</b>`;
+      case 'surge':     return `${pt}；${t('結束後虛弱')} <b>5</b> ${t('秒（全屬性 -20%）')}`;
+      case 'aegis':     return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('速度')} <b>-15${SP_IC}</b>`;
+      case 'momentum':  return `${pt}；${t('比分落後時全屬性')} <b>-10%</b>`;
+      case 'mastery':   return `${pt}；${t('打出 EARLY／LATE 額外消耗體力')} <b>${card.missStaminaCost}</b>`;
+      case 'swallow':   return `${pt}；${t('體力高於 60 時力量')} <b>-10%</b>`;
+      case 'netlord':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('體力')} <b>-10${SP_IC}</b>`;
+      case 'charge':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'blaze':     return `${pt}；${t('期間每秒額外消耗體力')} <b>${card.staminaPerSec}</b>`;
+      case 'bastion':   return `${pt}；${t('期間力量')} <b>-20%</b>`;
+      case 'hawkeye':   return `${pt}；${t('期間速度')} <b>-15%</b>`;
+      case 'dawn':      return `${pt}；${t('開啟時體力高於 50 會先降至 50')}`;
+      case 'vampire':   return `${pt}；${t('體力')} <b>-10${SP_IC}</b>`;
+      case 'skywalker': return `${pt}；${t('站在地面時速度')} <b>-10%</b>`;
+      case 'phoenix':   return `${pt}；${t('體力')} <b>-10${SP_IC}</b>`;
+      case 'gambler':   return `${pt}；${t('每球開球有')} <b>35%</b> ${t('機率陷入厄運（全屬性 -20%）')}`;
+      case 'mirror':    return `${pt}；${t('開局全能力')} <b>-5${SP_IC}</b>`;
+      case 'acrobat':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('控制')} <b>-10${SP_IC}</b>`;
+      case 'baseline':  return `${pt}；${t('離網 4.2 m 內速度')} <b>-15%</b>、${t('控制')} <b>-15%</b>`;
+      case 'clutch':    return `${pt}；${t('雙方分差達 3 分以上時全屬性')} <b>-12%</b>`;
+      case 'assassin':  return `${pt}；${t('同回合第 5 拍起全屬性')} <b>-15%</b>`;
+      case 'chrono':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'gravity':   return `${pt}；${t('期間自身速度')} <b>-15%</b>`;
+      case 'blink':     return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'overclock': return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'mirage':    return `${pt}；${t('期間自身力量')} <b>-15%</b>`;
+      case 'thunder':   return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>${t('（5 秒內未擊球失效）')}`;
+      case 'sacrifice': return `${pt}；${t('開啟立即獻祭當前')} <b>50%</b> ${t('體力（至少保留 5）')}`;
+      case 'vortex':    return `${pt}；${t('期間自身控制')} <b>-20%</b>`;
+      case 'zen':       return `${pt}；${t('期間速度')} <b>-12%</b>、${t('力量')} <b>-12%</b>`;
+      default:          return pt;
+    }
+  }
+  function skillBonusLine(card) {
+    switch (card.id) {
+      case 'shackles': return `${t('單場比賽累計擊球')} <b>${card.hitsNeeded}</b> ${t('拍解除，能力復原並全能力')} <b>+${card.bonus}${SP_IC}</b>`;
+      case 'shine':    return `${t('主動開啟全屬性')} <b>+30%</b>，${t('持續')} <b>10</b> ${t('秒、冷卻')} <b>30</b> ${t('秒')}`;
+      case 'gale':      return `${t('速度')} <b>+22%</b>、${t('反應')} <b>+8%</b>`;
+      case 'cannon':    return `${t('力量')} <b>+24%</b>`;
+      case 'pinpoint':  return `${t('控制')} <b>+35%</b>、${t('反應')} <b>+12%</b>`;
+      case 'berserk':   return `${t('比分落後時每差 1 分全屬性')} <b>+6%</b>${t('（最高 +36%）')}`;
+      case 'rhythm':    return `${t('同回合每連續擊球 1 拍全屬性')} <b>+4%</b>${t('（最高 +40%，得分重置）')}`;
+      case 'dash':      return `${t('速度')} <b>+55%</b>、${t('反應')} <b>+30%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>18</b> ${t('秒')}`;
+      case 'revive':    return `${t('立即回復')} <b>45</b> ${t('體力並解除力竭，體力')} <b>+60%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'hammer':    return `${t('力量')} <b>+50%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'focus':     return `${t('反應')} <b>+50%</b>、${t('控制')} <b>+60%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>25</b> ${t('秒')}`;
+      case 'surge':     return `${t('全屬性')} <b>+50%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
+      case 'aegis':     return `${t('體力')} <b>+32%</b>、${t('反應')} <b>+18%</b>`;
+      case 'momentum':  return `${t('比分領先時每多 1 分全屬性')} <b>+5%</b>${t('（最高 +25%）')}`;
+      case 'mastery':   return `${t('打出 PERFECT 回復')} <b>8</b> ${t('體力，並於')} <b>4</b> ${t('秒內全屬性')} <b>+15%</b>${t('（不疊加，可刷新）')}`;
+      case 'swallow':   return `${t('體力低於 60 時速度')} <b>+25%</b>、${t('反應')} <b>+25%</b>、${t('體力')} <b>+30%</b>`;
+      case 'netlord':   return `${t('離網 3.2 m 內反應')} <b>+25%</b>、${t('控制')} <b>+40%</b>、${t('速度')} <b>+12%</b>`;
+      case 'charge':    return `${t('全屬性')} <b>+20%</b>，${t('持續')} <b>4</b> ${t('秒、冷卻')} <b>12</b> ${t('秒')}`;
+      case 'blaze':     return `${t('速度')} <b>+40%</b>、${t('力量')} <b>+40%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'bastion':   return `${t('體力')} <b>+70%</b>、${t('反應')} <b>+45%</b>、${t('控制')} <b>+35%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'hawkeye':   return `${t('控制')} <b>+80%</b>、${t('力量')} <b>+25%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>20</b> ${t('秒')}`;
+      case 'dawn':      return `${t('回復')} <b>30</b> ${t('體力並解除力竭，速度／力量／反應')} <b>+30%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'vampire':   return `${t('每次擊球吸取對手')} <b>7</b> ${t('體力回復自身（打出 PERFECT 吸取')} <b>12</b> ${t('體力）')}`;
+      case 'skywalker': return `${t('起跳耗體減半，滯空時力量')} <b>+55%</b>、${t('控制')} <b>+40%</b>、${t('反應')} <b>+30%</b>`;
+      case 'phoenix':   return `${t('體力降至 15 以下時浴火重生，瞬間回復')} <b>70</b> ${t('體力並於')} <b>6</b> ${t('秒內全屬性')} <b>+30%</b>${t('（每回合限 1 次）')}`;
+      case 'gambler':   return `${t('每球開球抽籤：')}<b>40%</b> ${t('全屬性')} <b>+25%</b>、<b>25%</b> ${t('抽中大獎全屬性')} <b>+55%</b>`;
+      case 'mirror':    return `${t('對手開啟主動技能時回復')} <b>15</b> ${t('體力並於期間全屬性')} <b>+35%</b>${t('；落後 2 分以上時全屬性')} <b>+12%</b>`;
+      case 'acrobat':   return `${t('反應')} <b>+22%</b>，${t('魚躍救球成功回復')} <b>22</b> ${t('體力並於')} <b>5</b> ${t('秒內速度')} <b>+35%</b>、${t('力量')} <b>+25%</b>`;
+      case 'baseline':  return `${t('離網 4.2 m 外力量')} <b>+28%</b>、${t('控制')} <b>+25%</b>、${t('體力')} <b>+20%</b>`;
+      case 'clutch':    return `${t('雙方平手或分差 1 分以內時，全屬性')} <b>+24%</b>`;
+      case 'assassin':  return `${t('每回合自身前 3 拍擊球期間，力量')} <b>+28%</b>、${t('速度')} <b>+22%</b>、${t('控制')} <b>+25%</b>`;
+      case 'chrono':    return `${t('羽球飛行減速至')} <b>62%</b>${t('（子彈時間），自身反應')} <b>+25%</b>、${t('速度')} <b>+18%</b>，${t('持續')} <b>4</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'gravity':   return `${t('壓制對手速度')} <b>-25%</b>、${t('體力')} <b>-28%</b> ${t('且每秒流失')} <b>5</b> ${t('體力，持續')} <b>6</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'blink':     return `${t('瞬間位移至來球落點附近，')}<b>3</b> ${t('秒內反應')} <b>+45%</b>、${t('控制')} <b>+35%</b>，${t('冷卻')} <b>16</b> ${t('秒')}`;
+      case 'overclock': return `${t('立即縮短其他技能冷卻')} <b>12</b> ${t('秒，且')} <b>5</b> ${t('秒內速度')} <b>+28%</b>、${t('反應')} <b>+28%</b>，${t('冷卻')} <b>30</b> ${t('秒')}`;
+      case 'mirage':    return `${t('隱匿己方擊球落點提示，干擾對手控制')} <b>-38%</b>、${t('反應')} <b>-22%</b>，${t('自身控制')} <b>+40%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'thunder':   return `${t('下一記擊球力量')} <b>+65%</b>、${t('控制')} <b>+45%</b>${t('（擊球後結束），持續')} <b>5</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'sacrifice': return `${t('全屬性')} <b>+38%</b>${t('（每獻祭 10 體力額外 +4%，最高 +58%），持續')} <b>6</b> ${t('秒、冷卻')} <b>30</b> ${t('秒')}`;
+      case 'vortex':    return `${t('立即吸取對手')} <b>28</b> ${t('體力回復自身，並於')} <b>5</b> ${t('秒內速度')} <b>+25%</b>，${t('冷卻')} <b>26</b> ${t('秒')}`;
+      case 'zen':       return `${t('體力')} <b>+100%</b>${t('、每秒回復')} <b>6</b> ${t('體力，反應')} <b>+55%</b>、${t('控制')} <b>+65%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      default:          return '';
+    }
+  }
+  function skillDetailSections(card, isPlayer) {
+    return `
+      <div class="zc-section">
+        <span class="sd-eff-tag debuff">${t('代價')}</span>
+        <p>${skillCostLine(card, isPlayer)}</p>
+      </div>
+      <div class="zc-section">
+        <span class="sd-eff-tag buff">${t('增益')}</span>
+        <p>${skillBonusLine(card)}</p>
+      </div>`;
+  }
+
+  let charSkillFilter = 'all';
+  let cpSkillFilter = 'all';
+
+  function filteredSkillCards(filter = 'all') {
+    const out = [];
+    SKILL_CARDS.forEach((card, idx) => {
+      if (filter === 'all' || card.kind === filter) out.push({ card, idx });
+    });
+    return out;
+  }
+
+  function skillCardsMarkup(equippedList, ghostTotal = 0, filter = 'all') {
+    const cards = filteredSkillCards(filter).map(({ card, idx }) => {
+      const active = equippedList.includes(card.id);
+      const code = String(idx + 1).padStart(2, '0');
+      const kindTag = card.kind === 'active' ? t('主動') : t('被動');
+      return `<button type="button" class="skill-card theme-${card.theme || card.id}${active ? ' equipped' : ''}" data-skill="${card.id}" draggable="true" title="${t('單擊放大檢視 · 雙擊或拖曳裝備／取消')}">
+        <span class="sc-frame">
+          <span class="sc-sheen" aria-hidden="true"></span>
+          <span class="sc-corner sc-top"><b>${code}</b><svg><use href="#i-${card.icon}"/></svg></span>
+          ${active ? '<span class="sc-eq-badge">✓</span>' : `<span class="sc-kind-tag ${card.kind}">${kindTag}</span>`}
+          <span class="sc-emblem"><svg><use href="#i-${card.icon}"/></svg></span>
+          <span class="sc-caption">
+            <span class="sc-name">${t(card.name)}</span>
+            <span class="sc-en">${card.en}</span>
+          </span>
+          <span class="sc-mini">${skillMiniText(card, active)}</span>
+        </span>
+      </button>`;
+    }).join('');
+    const ghosts = Array.from({ length: Math.max(0, ghostTotal - SKILL_CARDS.length) }, () =>
+      `<div class="skill-card-ghost"><span class="scg-frame"><span>✦</span><small>${t('敬請期待')}</small></span></div>`).join('');
+    return cards + ghosts;
+  }
+
+  // ---------- 拖曳裝備與卡槽交換（玩家角色頁與自訂對手頁共用） ----------
+  let dragState = null; // { scope: 'player' | 'cpu', kind: 'lib' | 'slot', id, fromSlot }
+
+  // 以原生縮小尺寸建立半透明拖曳縮影（不用 transform: scale，確保在各種 DPI 下都精準對齊滑鼠中心）
+  function setCardDragGhost(e, cardId) {
+    if (!e.dataTransfer?.setDragImage) return;
+    const card = getSkillCard(cardId);
+    if (!card) return;
+    const w = 72, h = 100;
+    const ghost = document.createElement('div');
+    ghost.className = `drag-card-ghost theme-${card.theme || card.id}`;
+    ghost.innerHTML = `<span class="dcg-frame">
+      <span class="dcg-emblem"><svg><use href="#i-${card.icon}"/></svg></span>
+      <span class="dcg-name">${t(card.name)}</span>
+    </span>`;
+    document.body.appendChild(ghost);
+    e.dataTransfer.setDragImage(ghost, Math.round(w / 2), Math.round(h / 2));
+    requestAnimationFrame(() => ghost.remove());
+  }
+
+  function clearDragVisuals() {
+    document.querySelectorAll('.dragging, .drag-valid, .drag-over, .drag-blocked').forEach((el) => {
+      el.classList.remove('dragging', 'drag-valid', 'drag-over', 'drag-blocked');
+    });
+  }
+  function canDropOnSlot(scope, targetSlot) {
+    if (!dragState || dragState.scope !== scope) return false;
+    if (targetSlot < 0 || targetSlot >= SKILL_SLOT_MAX) return false;
+    const isPlayer = scope === 'player';
+    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
+    if (!mask[targetSlot]) return false;
+    const cur = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    if (dragState.kind === 'slot') {
+      return dragState.fromSlot !== targetSlot;
+    }
+    // 從圖鑑拖曳：若此卡已在某格，允許拖到任一已解鎖槽交換／移動；若未裝備，僅能放入空槽（不可覆蓋現有卡）
+    const existing = cur.indexOf(dragState.id);
+    if (existing >= 0) return existing !== targetSlot;
+    return !cur[targetSlot];
+  }
+  function highlightValidSlots(scope) {
+    const sel = scope === 'player' ? '#char-skill-slots .cm-slot[data-slot]' : '#cp-slots-col .cp-slot-card[data-cp-slot]';
+    document.querySelectorAll(sel).forEach((el) => {
+      const idx = +(el.dataset.slot ?? el.dataset.cpSlot);
+      el.classList.toggle('drag-valid', canDropOnSlot(scope, idx));
+    });
+  }
+  function performSlotDrop(scope, targetSlot) {
+    if (!dragState || dragState.scope !== scope) return false;
+    const isPlayer = scope === 'player';
+    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
+    if (!mask[targetSlot]) return false;
+    const cur = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    const finish = () => {
+      if (isPlayer) { settings.equippedSkills = cur; syncCharacter(); renderSkills(); }
+      else { settings.customSkills = cur; syncCustomSkills(); }
+      persist(); uiSound('select', settings);
+    };
+    const reject = () => {
+      const box = $(isPlayer ? '#char-skill-slots' : '#cp-slots-col');
+      const targetEl = box?.querySelector(isPlayer ? `[data-slot="${targetSlot}"]` : `[data-cp-slot="${targetSlot}"]`) || box;
+      if (targetEl) { targetEl.classList.remove('shake'); void targetEl.offsetWidth; targetEl.classList.add('shake'); }
+      uiSound('close', settings);
+    };
+    if (dragState.kind === 'slot') {
+      const from = dragState.fromSlot;
+      if (from === targetSlot || !cur[from]) return false;
+      const tmp = cur[targetSlot];
+      cur[targetSlot] = cur[from];
+      cur[from] = tmp;
+      finish();
+      return true;
+    }
+    const id = dragState.id;
+    const existing = cur.indexOf(id);
+    if (existing >= 0) {
+      if (existing === targetSlot) return false;
+      const tmp = cur[targetSlot];
+      cur[targetSlot] = cur[existing];
+      cur[existing] = tmp;
+      finish();
+      return true;
+    }
+    // 不得替代任何已裝備卡片：目標格必須為空
+    if (cur[targetSlot]) { reject(); return false; }
+    if (isPlayer) {
+      const need = getSkillCard(id)?.pointCost || 0;
+      const rem = remainingPlayerPoints(settings.playerStats, mask, cur);
+      if (rem < need) {
+        const box = $('#char-pts-box');
+        if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+        uiSound('close', settings);
+        return false;
+      }
+    }
+    cur[targetSlot] = id;
+    finish();
+    return true;
+  }
+  document.addEventListener('dragend', () => { dragState = null; clearDragVisuals(); });
+
+  // ---------- 撲克牌放大檢視（單擊牌放大到面前展示詳細內容；雙擊圖鑑卡片直接裝備／取消） ----------
+  const zoomOverlay = $('#skill-zoom');
+  const zoomStage = $('#skill-zoom-stage');
+  let zoomState = null; // { id, mode: 'player' | 'cpu', locked?: boolean }
+  let cardClickTimer = null;
+  let lastCardClick = null; // { key, time }
+
+  function handleSkillCardClick(id, mode, el, e) {
+    const key = `lib:${mode}:${id}`;
+    const now = performance.now();
+    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 320);
+    if (isDouble) {
+      clearTimeout(cardClickTimer);
+      cardClickTimer = null;
+      lastCardClick = null;
+      if (mode === 'player') togglePlayerSkill(id);
+      else toggleCustomSkill(id);
+      return;
+    }
+    lastCardClick = { key, time: now };
+    clearTimeout(cardClickTimer);
+    cardClickTimer = setTimeout(() => {
+      cardClickTimer = null;
+      lastCardClick = null;
+      openSkillZoom(id, mode, el, false);
+    }, 260);
+  }
+
+  // 攜帶的技能槽：單擊開啟該卡詳情（鎖定單張、不可左右滑動），雙擊直接取消裝備
+  function handleEquippedSlotClick(mode, slotIdx, cardId, el, e) {
+    const key = `slot:${mode}:${slotIdx}:${cardId}`;
+    const now = performance.now();
+    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 320);
+    if (isDouble) {
+      clearTimeout(cardClickTimer);
+      cardClickTimer = null;
+      lastCardClick = null;
+      if (mode === 'player') {
+        const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+        const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
+        eq[slotIdx] = null;
+        settings.equippedSkills = eq;
+        syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+      } else {
+        const cur = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
+        cur[slotIdx] = null;
+        settings.customSkills = cur;
+        syncCustomSkills(); persist(); uiSound('select', settings);
+      }
+      return;
+    }
+    lastCardClick = { key, time: now };
+    clearTimeout(cardClickTimer);
+    cardClickTimer = setTimeout(() => {
+      cardClickTimer = null;
+      lastCardClick = null;
+      openSkillZoom(cardId, mode, el, true);
+    }, 260);
+  }
+
+  function renderSkillZoom(animateFromEl = null, slideDir = null) {
+    if (!zoomOverlay || !zoomStage) return;
+    if (!zoomState) {
+      zoomOverlay.classList.remove('open');
+      zoomStage.innerHTML = '';
+      return;
+    }
+    const card = getSkillCard(zoomState.id);
+    if (!card) { closeSkillZoom(true); return; }
+    const cardIdx = Math.max(0, SKILL_CARDS.findIndex((c) => c.id === card.id));
+    const code = String(cardIdx + 1).padStart(2, '0');
+    const isPlayer = zoomState.mode === 'player';
+    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
+    const equippedList = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    const equipped = equippedList.includes(card.id);
+    const hasEmpty = mask.some((open, i) => open && !equippedList[i]);
+    const needPts = isPlayer && !equipped ? (card.pointCost || 0) : 0;
+    const remPts = isPlayer ? remainingPlayerPoints(settings.playerStats, mask, equippedList) : Infinity;
+    const canAfford = equipped || (hasEmpty && remPts >= needPts);
+    const kindShort = card.kind === 'active' ? t('主動') : t('被動');
+    const btnText = equipped
+      ? t('卸下技能卡')
+      : (!hasEmpty
+        ? t('卡槽已滿（請先取消現有技能）')
+        : (canAfford ? t('裝備技能卡') : t('剩餘祈點不足')));
+
+    let fromStyle = '';
+    if (animateFromEl) {
+      const r = animateFromEl.getBoundingClientRect();
+      const dx = (r.left + r.width / 2) - window.innerWidth / 2;
+      const dy = (r.top + r.height / 2) - window.innerHeight / 2;
+      fromStyle = ` style="--from-x:${dx.toFixed(1)}px;--from-y:${dy.toFixed(1)}px"`;
+    }
+    const animCls = animateFromEl ? ' anim' : (slideDir === 'next' ? ' slide-next' : (slideDir === 'prev' ? ' slide-prev' : ''));
+    const locked = Boolean(zoomState.locked);
+
+    const cardHtml = `
+      <div class="zoom-card theme-${card.theme || card.id}${equipped ? ' equipped' : ''}${locked ? ' zoom-locked' : ''}${animCls}"${fromStyle}>
+        <div class="zc-frame">
+          <span class="zc-corner zc-top"><b>${code}</b><svg><use href="#i-${card.icon}"/></svg></span>
+          <div class="zc-art">
+            <span class="zc-top-right">
+              <span class="zc-kind-tag ${card.kind}">${kindShort}</span>
+              ${equipped ? `<span class="zc-badge">✓ ${t('已裝備')}</span>` : ''}
+            </span>
+            <span class="zc-halo" aria-hidden="true"></span>
+            <span class="zc-emblem"><svg><use href="#i-${card.icon}"/></svg></span>
+            <b class="zc-title">${t(card.name)}</b>
+            <span class="zc-en">${card.en}</span>
+          </div>
+          <div class="zc-body">${skillDetailSections(card, isPlayer)}</div>
+          <div class="zc-foot">
+            <button type="button" class="zc-btn${equipped ? ' remove' : ''}${!canAfford ? ' locked' : ''}" data-sz-toggle="${card.id}">${btnText}</button>
+          </div>
+        </div>
+      </div>`;
+
+    const existingRow = zoomStage.querySelector('.sz-row');
+    const slot = zoomStage.querySelector('.sz-card-slot');
+    if (!slot || (existingRow?.dataset.locked === '1') !== locked) {
+      zoomStage.innerHTML = `
+        <div class="sz-row" data-locked="${locked ? '1' : '0'}">
+          ${locked ? '' : `<button type="button" class="sz-nav sz-prev" data-sz-step="-1" aria-label="${t('上一張')}"><svg><use href="#i-chev"/></svg></button>`}
+          <div class="sz-card-slot">${cardHtml}</div>
+          ${locked ? '' : `<button type="button" class="sz-nav sz-next" data-sz-step="1" aria-label="${t('下一張')}"><svg><use href="#i-chev"/></svg></button>`}
+        </div>
+        <div class="sz-tip">${locked ? t('點擊空白處關閉') : t('滾輪／左右鍵／左右拖曳切換卡片 · 點擊空白處關閉')}</div>`;
+    } else {
+      slot.innerHTML = cardHtml;
+    }
+    zoomOverlay.classList.add('open');
+  }
+
+  function stepSkillZoom(delta) {
+    if (!zoomState || zoomState.locked || !SKILL_CARDS.length) return;
+    const filter = zoomState.mode === 'player' ? charSkillFilter : cpSkillFilter;
+    const pool = filteredSkillCards(filter).map((x) => x.card);
+    if (!pool.length) return;
+    const cur = Math.max(0, pool.findIndex((c) => c.id === zoomState.id));
+    const nextIdx = (cur + delta + pool.length) % pool.length;
+    zoomState.id = pool[nextIdx].id;
+    renderSkillZoom(null, delta > 0 ? 'next' : 'prev');
+    uiSound('select', settings);
+  }
+
+  function openSkillZoom(id, mode, sourceEl, locked = false) {
+    zoomState = { id, mode, locked };
+    renderSkillZoom(sourceEl);
+    uiSound('open', settings);
+  }
+  function closeSkillZoom(silent) {
+    clearTimeout(cardClickTimer);
+    cardClickTimer = null;
+    lastCardClick = null;
+    if (!zoomState) return;
+    zoomState = null;
+    renderSkillZoom();
+    if (!silent) uiSound('close', settings);
+  }
+
+  let szWheelAt = 0;
+  let szSuppressClick = false;
+  let szDrag = null;
+
+  zoomOverlay?.addEventListener('wheel', (e) => {
+    if (!zoomState || zoomState.locked) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 4) return;
+    const now = performance.now();
+    if (now - szWheelAt < 220) return;
+    szWheelAt = now;
+    stepSkillZoom(d > 0 ? 1 : -1);
+  }, { passive: false });
+
+  zoomOverlay?.addEventListener('pointerdown', (e) => {
+    if (!zoomState || zoomState.locked) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('button')) return;
+    const cardEl = e.target.closest('.zoom-card');
+    if (!cardEl) return;
+    szDrag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      dx: 0,
+      moved: false,
+      cardEl,
+    };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!szDrag || e.pointerId !== szDrag.pointerId) return;
+    const dx = e.clientX - szDrag.startX;
+    const dy = e.clientY - szDrag.startY;
+    szDrag.dx = dx;
+    if (!szDrag.moved) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.35) { szDrag = null; return; }
+      szDrag.moved = true;
+      szDrag.cardEl.classList.remove('anim', 'slide-next', 'slide-prev');
+      szDrag.cardEl.classList.add('swiping');
+    }
+    szDrag.cardEl.style.transition = 'none';
+    szDrag.cardEl.style.transform = `translateX(${(dx * 0.52).toFixed(1)}px)`;
+    szDrag.cardEl.style.opacity = String(Math.max(0.84, 1 - Math.abs(dx) / 900));
+  });
+
+  function finishZoomSwipe(e) {
+    if (!szDrag || e.pointerId !== szDrag.pointerId) return;
+    const d = szDrag;
+    szDrag = null;
+    if (!d.moved) return;
+    szSuppressClick = true;
+    setTimeout(() => { szSuppressClick = false; }, 100);
+    d.cardEl.classList.remove('swiping');
+    if (d.dx <= -48) {
+      stepSkillZoom(1); // 由右往左拖曳 -> 下一張
+    } else if (d.dx >= 48) {
+      stepSkillZoom(-1); // 由左往右拖曳 -> 上一張
+    } else {
+      d.cardEl.style.transition = 'transform 0.16s cubic-bezier(.22, 1, .36, 1), opacity 0.16s ease';
+      d.cardEl.style.transform = '';
+      d.cardEl.style.opacity = '';
+    }
+  }
+  window.addEventListener('pointerup', finishZoomSwipe);
+  window.addEventListener('pointercancel', finishZoomSwipe);
+
+  zoomOverlay?.addEventListener('click', (e) => {
+    if (szSuppressClick) return;
+    const nav = e.target.closest('[data-sz-step]');
+    if (nav && zoomState) {
+      stepSkillZoom(+nav.dataset.szStep);
+      return;
+    }
+    if (e.target === zoomOverlay || e.target === zoomStage || e.target.classList.contains('sz-row') || e.target.closest('[data-sz-close]')) {
+      closeSkillZoom();
+      return;
+    }
+    const tog = e.target.closest('[data-sz-toggle]');
+    if (tog && zoomState) {
+      if (zoomState.mode === 'player') togglePlayerSkill(tog.dataset.szToggle);
+      else toggleCustomSkill(tog.dataset.szToggle);
+      renderSkillZoom();
+    }
+  });
+
+  function renderCustom() {
+    cpanel.innerHTML = `
+      <div class="cp-head">
+        <span class="cp-badge">✦</span>
+        <b>${t('自訂對手')}</b>
+        <div class="char-pill-toggle" id="cp-toggle" data-page="${cpPage}" role="tablist">
+          <span class="cpt-thumb" aria-hidden="true"></span>
+          <button type="button" role="tab" data-cppage="0" class="${cpPage === 0 ? 'active' : ''}">${t('能力值')}</button>
+          <button type="button" role="tab" data-cppage="1" class="${cpPage === 1 ? 'active' : ''}">${t('技能卡')}</button>
+        </div>
+        <button type="button" class="cp-reset"><span>↺</span>${t('恢復預設')}</button>
+      </div>
+      <div class="cp-body">
+        <div class="cp-main">
+          <div class="cp-pane${cpPage === 0 ? ' active' : ''}" data-cppane="0">
+            <div class="cp-list">
+              <div class="cp-row cp-legend-row"><span></span><div class="cp-track"><button type="button" class="cp-legend" data-snap="all">${t('傳奇')} 100</button></div><span></span></div>
+            ${CUSTOM_KEYS.map(({ key, name }) => `
+              <div class="cp-row">
+                <span class="cp-name"><i class="cp-ic cp-ic-${key}">${statIconSvg(key)}</i>${t(name)}</span>
+                <div class="cp-track">
+                  <input type="range" class="rng" min="0" max="${CUSTOM_MAX}" step="1" data-key="${key}" aria-label="${t(name)}">
+                  <i class="cp-mark"></i>
+                </div>
+                <b class="cp-val" data-val="${key}"></b>
+              </div>`).join('')}
+            </div>
+          </div>
+          <div class="cp-pane${cpPage === 1 ? ' active' : ''}" data-cppane="1">
+            <div class="cp-skills-body">
+              <div class="skill-lib-head">
+                <div class="skill-lib-left">
+                  <h5>${t('技能卡圖鑑')}</h5>
+                  <div class="skill-filter-pill" id="cp-skill-filter" data-filter="${cpSkillFilter}" role="tablist" aria-label="${t('篩選技能類型')}">
+                    <span class="sfp-thumb" aria-hidden="true"></span>
+                    <button type="button" role="tab" data-cpsf="all" class="${cpSkillFilter === 'all' ? 'active' : ''}" aria-selected="${cpSkillFilter === 'all'}">${t('全部')}</button>
+                    <button type="button" role="tab" data-cpsf="active" class="${cpSkillFilter === 'active' ? 'active' : ''}" aria-selected="${cpSkillFilter === 'active'}">${t('主動')}</button>
+                    <button type="button" role="tab" data-cpsf="passive" class="${cpSkillFilter === 'passive' ? 'active' : ''}" aria-selected="${cpSkillFilter === 'passive'}">${t('被動')}</button>
+                  </div>
+                </div>
+                <span>${t('單擊放大 · 雙擊／拖曳裝備')}</span>
+              </div>
+              <div class="skill-grid" id="cp-skill-list"></div>
+            </div>
+          </div>
+        </div>
+        <aside class="cp-side">
+          <div class="cp-side-head">
+            <span>${t('對手技能')}</span>
+            <small id="cp-slot-count">0 / ${SKILL_SLOT_MAX}</small>
+          </div>
+          <div class="cp-slots-col" id="cp-slots-col"></div>
+        </aside>
+      </div>`;
+    syncCustom();
+  }
+  function setCpPage(idx) {
+    cpPage = idx === 1 ? 1 : 0;
+    closeSkillZoom(true);
+    const tog = cpanel.querySelector('#cp-toggle');
+    if (tog) {
+      tog.dataset.page = String(cpPage);
+      tog.querySelectorAll('button[data-cppage]').forEach((b, i) => b.classList.toggle('active', i === cpPage));
+    }
+    cpanel.querySelectorAll('.cp-pane').forEach((p, i) => p.classList.toggle('active', i === cpPage));
+  }
+  function toggleCustomSkill(id) {
+    const cur = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
+    const existing = cur.indexOf(id);
+    if (existing >= 0) {
+      cur[existing] = null;
+      settings.customSkills = cur;
+      syncCustomSkills(); persist(); uiSound('select', settings);
+      return;
+    }
+    const emptyIdx = cur.findIndex((x) => !x);
+    if (emptyIdx < 0) {
+      // 沒有空槽不可覆蓋現有技能卡，需先取消現有卡片
+      const col = cpanel.querySelector('#cp-slots-col');
+      if (col) { col.classList.remove('shake'); void col.offsetWidth; col.classList.add('shake'); }
+      uiSound('close', settings);
+      return;
+    }
+    cur[emptyIdx] = id;
+    settings.customSkills = cur;
+    syncCustomSkills(); persist(); uiSound('select', settings);
+  }
+  // 選自訂時：難度卡片只留星星以上（編號、名稱、星星），面板接在下面、壓住卡片底部
+  function placePanel() {
+    grid.parentElement.classList.toggle('cp-over', cpanel.classList.contains('show'));
+  }
+  function syncCustomSliders() {
+    const c = settings.custom;
+    cpanel.querySelectorAll('input[data-key]').forEach((el) => {
+      const v = c[el.dataset.key] ?? CUSTOM_LEGEND;
+      el.value = v; paint(el);
+      const val = cpanel.querySelector(`[data-val="${el.dataset.key}"]`);
+      val.textContent = `${v}`;
+      val.dataset.tone = v > CUSTOM_LEGEND ? 'up' : v < CUSTOM_LEGEND ? 'down' : 'eq';
+    });
+    cpanel.classList.toggle('show', diff().custom === true);
+    placePanel();
+    const card = grid.querySelector('.diff-card.is-custom');
+    if (card) {
+      card.querySelectorAll('.stat b').forEach((b, i) => { b.style.width = `${((c[CUSTOM_KEYS[i].key] ?? CUSTOM_LEGEND) / CUSTOM_MAX) * 100}%`; });
+      card.querySelector('.stars').textContent = customStars(c);
+    }
+  }
+  function syncCustomSkills() {
+    const skills = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
+    settings.customSkills = skills;
+    const count = skills.filter(Boolean).length;
+    const cnt = cpanel.querySelector('#cp-slot-count');
+    if (cnt) cnt.textContent = `${count} / ${SKILL_SLOT_MAX}`;
+    const col = cpanel.querySelector('#cp-slots-col');
+    if (col) {
+      col.innerHTML = Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
+        const card = getSkillCard(skills[i]);
+        if (card) {
+          return `<button type="button" class="cp-slot-card filled theme-${card.theme || card.id}" data-cp-slot="${i}" data-cp-skill="${card.id}" draggable="true" title="${t('單擊檢視詳情 · 雙擊卸下 · 拖曳交換位置')}">
+            <span class="cps-ic"><svg><use href="#i-${card.icon}"/></svg></span>
+            <span class="cps-info"><b>${t(card.name)}</b><small>${skillSlotSummary(card)}</small></span>
+            <span class="cps-act" data-cp-unequip-now="${i}">${t('卸下')}</span>
+          </button>`;
+        }
+        return `<button type="button" class="cp-slot-card" data-cp-slot="${i}" data-cp-goto="1">
+          <span class="cps-num">${i + 1}</span>
+          <span class="cps-info"><b>${t('卡槽')} ${i + 1}</b><small>${t('空欄位')}</small></span>
+        </button>`;
+      }).join('');
+    }
+    const list = cpanel.querySelector('#cp-skill-list');
+    if (list) list.innerHTML = skillCardsMarkup(skills, 0, cpSkillFilter);
+  }
+  function syncCustom() {
+    syncCustomSliders();
+    syncCustomSkills();
+  }
+  cpanel.addEventListener('input', (e) => {
+    const el = e.target.closest('input[data-key]');
+    if (!el) return;
+    settings.custom = { ...settings.custom, [el.dataset.key]: +el.value };
+    syncCustomSliders(); persist(true);
+  });
+  cpanel.addEventListener('change', (e) => { if (e.target.closest('input[data-key]')) { persist(); uiSound('select', settings); } });
+  cpanel.addEventListener('click', (e) => {
+    const tog = e.target.closest('button[data-cppage]');
+    if (tog) {
+      const next = +tog.dataset.cppage;
+      if (next !== cpPage) { uiSound('select', settings); setCpPage(next); }
+      return;
+    }
+    const sfBtn = e.target.closest('button[data-cpsf]');
+    if (sfBtn) {
+      const next = sfBtn.dataset.cpsf;
+      if (next !== cpSkillFilter) {
+        cpSkillFilter = next;
+        const wrap = cpanel.querySelector('#cp-skill-filter');
+        if (wrap) {
+          wrap.dataset.filter = cpSkillFilter;
+          wrap.querySelectorAll('button[data-cpsf]').forEach((b) => {
+            const on = b.dataset.cpsf === cpSkillFilter;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+        }
+        syncCustomSkills();
+        uiSound('select', settings);
+      }
+      return;
+    }
+    if (e.target.closest('[data-cp-goto]')) { uiSound('select', settings); setCpPage(1); return; }
+    const uneqNow = e.target.closest('[data-cp-unequip-now]');
+    if (uneqNow) {
+      clearTimeout(cardClickTimer); cardClickTimer = null; lastCardClick = null;
+      const idx = +uneqNow.dataset.cpUnequipNow;
+      const cur = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
+      cur[idx] = null;
+      settings.customSkills = cur;
+      syncCustomSkills(); persist(); uiSound('select', settings);
+      return;
+    }
+    const cpSlotFilled = e.target.closest('.cp-slot-card.filled[data-cp-skill]');
+    if (cpSlotFilled) {
+      handleEquippedSlotClick('cpu', +cpSlotFilled.dataset.cpSlot, cpSlotFilled.dataset.cpSkill, cpSlotFilled, e);
+      return;
+    }
+    const skBtn = e.target.closest('button[data-skill]');
+    if (skBtn) {
+      handleSkillCardClick(skBtn.dataset.skill, 'cpu', skBtn, e);
+      return;
+    }
+    if (e.target.closest('[data-snap]')) {
+      settings.custom = { ...CUSTOM_DEFAULT };
+      syncCustom(); persist(); uiSound('select', settings);
+      return;
+    }
+    if (e.target.closest('.cp-reset')) {
+      settings.custom = { ...CUSTOM_DEFAULT };
+      settings.customSkills = [null, null, null];
+      closeSkillZoom(true);
+      syncCustom(); persist(); uiSound('select', settings);
+    }
+  });
+  cpanel.addEventListener('dragstart', (e) => {
+    const skBtn = e.target.closest('button[data-skill]');
+    const slotBtn = e.target.closest('.cp-slot-card.filled[data-cp-slot]');
+    if (!skBtn && !slotBtn) return;
+    clearTimeout(cardClickTimer); cardClickTimer = null; lastCardClick = null;
+    if (skBtn) {
+      dragState = { scope: 'cpu', kind: 'lib', id: skBtn.dataset.skill, fromSlot: -1 };
+      setCardDragGhost(e, dragState.id);
+      requestAnimationFrame(() => { if (dragState) skBtn.classList.add('dragging'); highlightValidSlots('cpu'); });
+    } else {
+      const fromSlot = +slotBtn.dataset.cpSlot;
+      const cur = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
+      if (!cur[fromSlot]) { e.preventDefault(); return; }
+      dragState = { scope: 'cpu', kind: 'slot', id: cur[fromSlot], fromSlot };
+      setCardDragGhost(e, dragState.id);
+      requestAnimationFrame(() => { if (dragState) slotBtn.classList.add('dragging'); highlightValidSlots('cpu'); });
+    }
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragState.id);
+  });
+  cpanel.addEventListener('dragover', (e) => {
+    if (!dragState || dragState.scope !== 'cpu') return;
+    const slotEl = e.target.closest('.cp-slot-card[data-cp-slot]');
+    if (!slotEl) return;
+    e.preventDefault();
+    const idx = +slotEl.dataset.cpSlot;
+    const ok = canDropOnSlot('cpu', idx);
+    e.dataTransfer.dropEffect = ok ? 'move' : 'none';
+    slotEl.classList.toggle('drag-over', ok);
+    slotEl.classList.toggle('drag-blocked', !ok);
+  });
+  cpanel.addEventListener('dragleave', (e) => {
+    const slotEl = e.target.closest('.cp-slot-card[data-cp-slot]');
+    if (slotEl && !slotEl.contains(e.relatedTarget)) slotEl.classList.remove('drag-over', 'drag-blocked');
+  });
+  cpanel.addEventListener('drop', (e) => {
+    if (!dragState || dragState.scope !== 'cpu') return;
+    const slotEl = e.target.closest('.cp-slot-card[data-cp-slot]');
+    if (!slotEl) return;
+    e.preventDefault();
+    const idx = +slotEl.dataset.cpSlot;
+    performSlotDrop('cpu', idx);
+    dragState = null;
+    clearDragVisuals();
+  });
+  renderGrid();
+
+  function selectDifficulty(level) {
+    settings.difficulty = level;
+    grid.querySelectorAll('.diff-card').forEach((c) => c.classList.toggle('selected', +c.dataset.level === level));
+    cpanel.classList.toggle('show', DIFFICULTIES[level - 1]?.custom === true);
+    placePanel();
+    persist();
+  }
+  grid.addEventListener('click', (e) => {
+    const card = e.target.closest('.diff-card');
+    if (card) { uiSound('select', settings); selectDifficulty(+card.dataset.level); }
+  });
+  grid.addEventListener('dblclick', (e) => { if (e.target.closest('.diff-card')) closeModal(); });
+  selectDifficulty(settings.difficulty);
+
+  // ---------- 設定 ----------
+  const syncs = [];
+  const seg = (id, get, set) => {
+    const el = $(id);
+    const sync = () => el.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.value === get()));
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      set(b.dataset.value); uiSound('select', settings); sync(); persist();
+    });
+    sync();
+    syncs.push(sync);
+  };
+  seg('#set-speed', () => String(settings.gameSpeed ?? 1.15), (v) => { settings.gameSpeed = +v; });
+  seg('#set-marker', () => (settings.landingMarker ? 'on' : 'off'), (v) => { settings.landingMarker = v === 'on'; });
+  // 語言
+  const modeFormats = { free: 'singles', league: 'singles' };
+  function syncModeFormats() {
+    document.querySelectorAll('.mode-format[data-format-card]').forEach((btn) => {
+      const key = btn.dataset.formatCard;
+      const fmt = modeFormats[key] || 'singles';
+      btn.dataset.format = fmt;
+      btn.classList.remove('shake');
+      const nameEl = btn.querySelector('.mf-name');
+      const badgeEl = btn.querySelector('.mf-badge');
+      if (nameEl) nameEl.textContent = fmt === 'doubles' ? t('雙打') : t('單打');
+      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? t('未實裝') : '1v1';
+    });
+  }
+  const setLang = (l) => {
+    applyLang(l); renderGrid(); renderCharacter(); refreshLabels(); syncModeFormats();
+    grid.querySelectorAll('.diff-card').forEach((c) => c.classList.toggle('selected', +c.dataset.level === settings.difficulty));
+  };
+  seg('#set-lang', () => settings.lang || 'zh', (v) => { settings.lang = v; setLang(v); });
+  seg('#set-sound', () => (settings.sound ? 'on' : 'off'), (v) => { settings.sound = v === 'on'; });
+  // 滑鼠靈敏度
+  const sens = $('#set-sens');
+  const sensVal = $('#set-sens-val');
+  const syncSens = () => {
+    sens.value = settings.sensitivity;
+    sensVal.textContent = `${settings.sensitivity}%`;
+    paint(sens);
+  };
+  sens.addEventListener('input', () => { settings.sensitivity = +sens.value; syncSens(); persist(); });
+  syncSens();
+  // 音量
+  const vol = $('#set-vol'), volVal = $('#set-vol-val');
+  const syncVol = () => {
+    const v = settings.volume ?? 50;
+    vol.value = v; volVal.textContent = `${v}%`; paint(vol);
+  };
+  vol.addEventListener('input', () => { settings.volume = +vol.value; syncVol(); persist(); });
+  vol.addEventListener('change', () => uiSound('select', settings));
+  syncVol();
+
+  // 恢復預設：除了玩家名稱、角色祈點、語言（和難度），全部改回預設值
+  $('#set-reset').addEventListener('click', () => {
+    for (const k of ['sensitivity', 'gameSpeed', 'landingMarker', 'sound', 'volume']) settings[k] = DEFAULT_SETTINGS[k];
+    syncs.forEach((f) => f()); syncSens(); syncVol(); persist();
+    uiSound('select', settings);
+  });
+
+  // ---------- 角色（玩家名稱＋3 個可購買／退回卡槽＋祈點能力值／技能卡膠囊切換） ----------
+  const CHAR_PAGES = [
+    { id: 'char-page-stats',  sub: () => t('預設 50 · 範圍 0–150') },
+    { id: 'char-page-skills', sub: () => `${t('已解鎖')} ${unlockedSlotCount(settings.playerUnlockedSlots ?? settings.playerSlots)} / ${SKILL_SLOT_MAX}` },
+  ];
+  let charPage = 0;
+  const nameInput = $('#char-name');
+  const charStatsEl = $('#char-stats');
+  const charRadarEl = $('#char-radar');
+  const charToggle = $('#char-toggle');
+  const skillSlotsEl = $('#char-skill-slots');
+  const skillListEl = $('#char-skill-list');
+  const syncName = () => { nameInput.value = settings.playerName === '玩家' ? '' : settings.playerName; };
+  syncName();
+  nameInput.addEventListener('input', () => { settings.playerName = nameInput.value.trim() || '玩家'; persist(); });
+
+  function setCharPage(idx) {
+    charPage = Math.max(0, Math.min(CHAR_PAGES.length - 1, idx));
+    closeSkillZoom(true);
+    charToggle.dataset.page = String(charPage);
+    charToggle.querySelectorAll('button[data-page]').forEach((b, i) => {
+      const on = i === charPage;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    $('#char-tab-sub').textContent = CHAR_PAGES[charPage].sub();
+    CHAR_PAGES.forEach((pg, i) => $(`#${pg.id}`).classList.toggle('active', i === charPage));
+    $('#char-reset').classList.toggle('hidden', charPage !== 0);
+  }
+  function togglePlayerSkill(id) {
+    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+    const cur = sanitizePlayerSkills(settings.equippedSkills, mask);
+    const existing = cur.indexOf(id);
+    if (existing >= 0) {
+      cur[existing] = null;
+      settings.equippedSkills = cur;
+      syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+      return;
+    }
+    const emptyIdx = mask.findIndex((open, i) => open && !cur[i]);
+    if (emptyIdx < 0) {
+      // 沒有空槽不可替代已裝備技能，需先取消現有卡片
+      skillSlotsEl.classList.remove('shake'); void skillSlotsEl.offsetWidth; skillSlotsEl.classList.add('shake');
+      uiSound('close', settings);
+      return;
+    }
+    const need = getSkillCard(id)?.pointCost || 0;
+    const rem = remainingPlayerPoints(settings.playerStats, mask, cur);
+    if (rem < need) {
+      const box = $('#char-pts-box');
+      if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+      uiSound('close', settings);
+      return;
+    }
+    cur[emptyIdx] = id;
+    settings.equippedSkills = cur;
+    syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+  }
+  charToggle.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-page]');
+    const next = b ? +b.dataset.page : (charPage === 0 ? 1 : 0);
+    if (next !== charPage) { uiSound('select', settings); setCharPage(next); }
+  });
+
+  function renderSkills() {
+    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+    settings.playerUnlockedSlots = mask;
+    settings.playerSlots = unlockedSlotCount(mask);
+    const equipped = sanitizePlayerSkills(settings.equippedSkills, mask);
+    settings.equippedSkills = equipped;
+    const rem = remainingPlayerPoints(settings.playerStats, mask, equipped);
+    const costEl = $('#char-slot-cost');
+    if (costEl) costEl.innerHTML = `${t('擴充')} ${SP_IC}${SKILL_SLOT_COST} / ${t('欄')}`;
+    const limitEl = $('#char-skill-limit');
+    if (limitEl) {
+      limitEl.textContent = t('單擊放大 · 雙擊／拖曳裝備');
+    }
+    if (charPage === 1) $('#char-tab-sub').textContent = CHAR_PAGES[1].sub();
+
+    skillSlotsEl.innerHTML = Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
+      const isFree = i < SKILL_SLOT_FREE;
+      const open = mask[i];
+      const card = open ? getSkillCard(equipped[i]) : null;
+      const cornerBadge = isFree
+        ? `<span class="cm-free">${t('常駐')}</span>`
+        : `<button type="button" class="cm-refund" data-slot-refund="${i}" draggable="false" title="${t('退回卡槽')} (+${SKILL_SLOT_COST})">↺+${SKILL_SLOT_COST}</button>`;
+      if (card) {
+        return `<div class="cm-slot filled theme-${card.theme || card.id}" data-slot-action="inspect" data-slot="${i}" data-slot-skill="${card.id}" draggable="true" title="${t('單擊檢視詳情 · 雙擊卸下 · 拖曳交換位置')}">
+          ${cornerBadge}
+          <span class="cm-ic"><svg><use href="#i-${card.icon}"/></svg></span>
+          <span class="cm-name">${t(card.name)}</span>
+          <span class="cm-sub">${card.kind === 'active' ? `${t('鍵')} ${i + 1}` : t('被動')}</span>
+        </div>`;
+      }
+      if (open) {
+        return `<div class="cm-slot open" data-slot-action="goto" data-slot="${i}">
+          ${cornerBadge}
+          <span class="cm-name">${t('卡槽')} ${i + 1}</span>
+          <span class="cm-sub">${t('空欄位')}</span>
+        </div>`;
+      }
+      const canBuy = rem >= SKILL_SLOT_COST;
+      return `<button type="button" class="cm-slot locked${canBuy ? ' can-buy' : ''}" data-slot-buy="${i}" ${canBuy ? '' : 'disabled'}>
+        <svg class="cm-lock"><use href="#i-lock"/></svg>
+        <span class="cm-name">${t('卡槽')} ${i + 1}</span>
+        <span class="cm-sub">-${SKILL_SLOT_COST}${SP_IC}</span>
+      </button>`;
+    }).join('');
+
+    skillListEl.innerHTML = skillCardsMarkup(equipped, 0, charSkillFilter);
+  }
+
+  const charSkillFilterEl = $('#char-skill-filter');
+  charSkillFilterEl?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sf]');
+    if (!b) return;
+    const next = b.dataset.sf;
+    if (next === charSkillFilter) return;
+    charSkillFilter = next;
+    charSkillFilterEl.dataset.filter = charSkillFilter;
+    charSkillFilterEl.querySelectorAll('button[data-sf]').forEach((btn) => {
+      const on = btn.dataset.sf === charSkillFilter;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    renderSkills();
+    uiSound('select', settings);
+  });
+
+  skillSlotsEl.addEventListener('click', (e) => {
+    const refBtn = e.target.closest('[data-slot-refund]');
+    if (refBtn) {
+      e.stopPropagation();
+      const idx = +refBtn.dataset.slotRefund;
+      const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+      if (idx < SKILL_SLOT_FREE || idx >= SKILL_SLOT_MAX || !mask[idx]) return;
+      mask[idx] = false;
+      const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
+      eq[idx] = null;
+      settings.playerUnlockedSlots = mask;
+      settings.playerSlots = unlockedSlotCount(mask);
+      settings.equippedSkills = eq;
+      syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+      return;
+    }
+    const buyBtn = e.target.closest('[data-slot-buy]');
+    if (buyBtn && !buyBtn.disabled) {
+      const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+      const wantIdx = +buyBtn.dataset.slotBuy;
+      const rem = remainingPlayerPoints(settings.playerStats, mask, settings.equippedSkills);
+      if (wantIdx < SKILL_SLOT_FREE || wantIdx >= SKILL_SLOT_MAX || mask[wantIdx] || rem < SKILL_SLOT_COST) return;
+      mask[wantIdx] = true;
+      settings.playerUnlockedSlots = mask;
+      settings.playerSlots = unlockedSlotCount(mask);
+      syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+      return;
+    }
+    const slotEl = e.target.closest('[data-slot-action]');
+    if (!slotEl) return;
+    if (slotEl.dataset.slotAction === 'inspect' && slotEl.dataset.slotSkill) {
+      handleEquippedSlotClick('player', +slotEl.dataset.slot, slotEl.dataset.slotSkill, slotEl, e);
+    } else if (slotEl.dataset.slotAction === 'goto' && charPage !== 1) {
+      uiSound('select', settings); setCharPage(1);
+    }
+  });
+  skillListEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-skill]');
+    if (!b) return;
+    handleSkillCardClick(b.dataset.skill, 'player', b, e);
+  });
+  skillListEl.addEventListener('dragstart', (e) => {
+    const b = e.target.closest('button[data-skill]');
+    if (!b) return;
+    clearTimeout(cardClickTimer); cardClickTimer = null; lastCardClick = null;
+    dragState = { scope: 'player', kind: 'lib', id: b.dataset.skill, fromSlot: -1 };
+    setCardDragGhost(e, dragState.id);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragState.id);
+    requestAnimationFrame(() => { if (dragState) b.classList.add('dragging'); highlightValidSlots('player'); });
+  });
+  skillSlotsEl.addEventListener('dragstart', (e) => {
+    if (e.target.closest('[data-slot-refund]')) { e.preventDefault(); return; }
+    const slotEl = e.target.closest('.cm-slot.filled[data-slot]');
+    if (!slotEl) return;
+    const fromSlot = +slotEl.dataset.slot;
+    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+    const cur = sanitizePlayerSkills(settings.equippedSkills, mask);
+    if (!cur[fromSlot]) { e.preventDefault(); return; }
+    dragState = { scope: 'player', kind: 'slot', id: cur[fromSlot], fromSlot };
+    setCardDragGhost(e, dragState.id);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragState.id);
+    requestAnimationFrame(() => { if (dragState) slotEl.classList.add('dragging'); highlightValidSlots('player'); });
+  });
+  skillSlotsEl.addEventListener('dragover', (e) => {
+    if (!dragState || dragState.scope !== 'player') return;
+    const slotEl = e.target.closest('.cm-slot[data-slot]');
+    if (!slotEl) return;
+    e.preventDefault();
+    const idx = +slotEl.dataset.slot;
+    const ok = canDropOnSlot('player', idx);
+    e.dataTransfer.dropEffect = ok ? 'move' : 'none';
+    slotEl.classList.toggle('drag-over', ok);
+    slotEl.classList.toggle('drag-blocked', !ok);
+  });
+  skillSlotsEl.addEventListener('dragleave', (e) => {
+    const slotEl = e.target.closest('.cm-slot[data-slot]');
+    if (slotEl && !slotEl.contains(e.relatedTarget)) slotEl.classList.remove('drag-over', 'drag-blocked');
+  });
+  skillSlotsEl.addEventListener('drop', (e) => {
+    if (!dragState || dragState.scope !== 'player') return;
+    const slotEl = e.target.closest('.cm-slot[data-slot]');
+    if (!slotEl) return;
+    e.preventDefault();
+    const idx = +slotEl.dataset.slot;
+    performSlotDrop('player', idx);
+    dragState = null;
+    clearDragVisuals();
+  });
+
+  let radarNodes = null;
+  function renderRadar(rebuild = false) {
+    const cx = 110, cy = 104, R = 68, n = PLAYER_STAT_KEYS.length;
+    const pt = (i, r) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    };
+    const poly = (vals) => vals.map((v, i) => pt(i, (v / PLAYER_STAT_MAX) * R).map((c) => c.toFixed(1)).join(',')).join(' ');
+    const vals = PLAYER_STAT_KEYS.map(({ key }) => settings.playerStats[key] ?? PLAYER_STAT_DEFAULT);
+    if (!rebuild && radarNodes) {
+      radarNodes.poly.setAttribute('points', poly(vals));
+      vals.forEach((v, i) => {
+        const [x, y] = pt(i, (v / PLAYER_STAT_MAX) * R);
+        radarNodes.dots[i].setAttribute('cx', x.toFixed(1));
+        radarNodes.dots[i].setAttribute('cy', y.toFixed(1));
+        radarNodes.vals[i].textContent = v;
+      });
+      return;
+    }
+    const rings = [50, 100, 150].map((lv) => {
+      const pts = poly(Array(n).fill(lv));
+      return lv === 50
+        ? `<polygon points="${pts}" fill="none" stroke="#9aa8cc" stroke-width="1.4" stroke-dasharray="3 3"/>`
+        : `<polygon points="${pts}" fill="none" stroke="#e2e8f7" stroke-width="1.2"/>`;
+    }).join('');
+    const spokes = PLAYER_STAT_KEYS.map((_, i) => {
+      const [x, y] = pt(i, R);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e4eaf7" stroke-width="1.2"/>`;
+    }).join('');
+    const dataPoly = poly(vals);
+    const dots = vals.map((v, i) => {
+      const [x, y] = pt(i, (v / PLAYER_STAT_MAX) * R);
+      return `<circle data-rdot="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#fff" stroke="${STAT_COLORS[PLAYER_STAT_KEYS[i].key]}" stroke-width="2.5"/>`;
+    }).join('');
+    const labels = PLAYER_STAT_KEYS.map(({ key, name }, i) => {
+      const [x, y] = pt(i, R + 22);
+      const anchor = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end';
+      const dy = y < cy - 30 ? -4 : y > cy + 30 ? 10 : 2;
+      return `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${t(name)}</text>` +
+             `<text class="cr-val" data-rval="${i}" x="${x.toFixed(1)}" y="${(y + dy + 13).toFixed(1)}" text-anchor="${anchor}">${vals[i]}</text>`;
+    }).join('');
+    charRadarEl.innerHTML = `<svg class="char-radar" viewBox="0 0 220 218" aria-hidden="true">
+      <defs>
+        <linearGradient id="cr-fill" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#3b82ff" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.28"/>
+        </linearGradient>
+      </defs>
+      ${rings}${spokes}
+      <polygon data-rpoly points="${dataPoly}" fill="url(#cr-fill)" stroke="#2f7bff" stroke-width="2.4" stroke-linejoin="round"/>
+      ${dots}${labels}
+    </svg>`;
+    radarNodes = {
+      poly: charRadarEl.querySelector('[data-rpoly]'),
+      dots: PLAYER_STAT_KEYS.map((_, i) => charRadarEl.querySelector(`[data-rdot="${i}"]`)),
+      vals: PLAYER_STAT_KEYS.map((_, i) => charRadarEl.querySelector(`[data-rval="${i}"]`)),
+    };
+  }
+
+  function renderCharacter() {
+    charStatsEl.innerHTML = PLAYER_STAT_KEYS.map(({ key, name, desc }) => `
+      <div class="char-row" data-stat="${key}">
+        <div class="char-row-top">
+          <i class="cp-ic cp-ic-${key}">${statIconSvg(key)}</i>
+          <span class="char-row-name">${t(name)}</span>
+          <span class="char-row-desc">${t(desc)}</span>
+          <b class="char-val" data-pval="${key}">50</b>
+        </div>
+        <div class="char-row-ctrl">
+          <button type="button" class="char-step big" data-key="${key}" data-delta="-5" aria-label="${t(name)} -5">−5</button>
+          <button type="button" class="char-step" data-key="${key}" data-delta="-1" aria-label="${t(name)} -1">−</button>
+          <div class="char-track">
+            <input type="range" class="rng" min="${PLAYER_STAT_MIN}" max="${PLAYER_STAT_MAX}" step="1" data-pstat="${key}" aria-label="${t(name)}">
+            <i class="char-mark"></i>
+          </div>
+          <button type="button" class="char-step" data-key="${key}" data-delta="1" aria-label="${t(name)} +1">+</button>
+          <button type="button" class="char-step big" data-key="${key}" data-delta="5" aria-label="${t(name)} +5">+5</button>
+        </div>
+      </div>`).join('');
+    renderRadar(true);
+    syncCharacter();
+    renderSkills();
+    setCharPage(charPage);
+  }
+
+  function syncCharacter() {
+    const s = settings.playerStats;
+    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+    const rem = remainingPlayerPoints(s, mask, settings.equippedSkills);
+    const used = PLAYER_STAT_TOTAL - rem;
+    $('#char-pts').textContent = rem;
+    $('#char-pts-total').textContent = `${t('已配')} ${used} / ${PLAYER_STAT_TOTAL}`;
+    $('#char-pts-box').classList.toggle('zero', rem <= 0);
+    for (const { key } of PLAYER_STAT_KEYS) {
+      const v = s[key] ?? PLAYER_STAT_DEFAULT;
+      const cap = Math.min(PLAYER_STAT_MAX, v + rem);
+      const inp = charStatsEl.querySelector(`input[data-pstat="${key}"]`);
+      if (inp) {
+        inp.value = v;
+        paint(inp);
+        inp.style.setProperty('--cap', ((cap - PLAYER_STAT_MIN) / (PLAYER_STAT_MAX - PLAYER_STAT_MIN)).toFixed(4));
+      }
+      const valEl = charStatsEl.querySelector(`[data-pval="${key}"]`);
+      if (valEl) {
+        valEl.textContent = v;
+        valEl.dataset.tone = v >= PLAYER_STAT_MAX ? 'max' : v > PLAYER_STAT_DEFAULT ? 'up' : v < PLAYER_STAT_DEFAULT ? 'down' : 'eq';
+      }
+      charStatsEl.querySelectorAll(`button[data-key="${key}"]`).forEach((b) => {
+        const d = +b.dataset.delta;
+        b.disabled = d < 0 ? v <= PLAYER_STAT_MIN : (v >= PLAYER_STAT_MAX || rem <= 0);
+      });
+    }
+    renderRadar();
+  }
+
+  let lastCanBuySlot = null;
+  function setPlayerStat(key, want, defer = false) {
+    const s = settings.playerStats;
+    const cur = s[key] ?? PLAYER_STAT_DEFAULT;
+    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+    const rem = remainingPlayerPoints(s, mask, settings.equippedSkills);
+    const maxAllowed = Math.min(PLAYER_STAT_MAX, cur + rem);
+    const next = Math.max(PLAYER_STAT_MIN, Math.min(maxAllowed, Math.round(want)));
+    if (next === cur) { syncCharacter(); return false; }
+    settings.playerStats = { ...s, [key]: next };
+    syncCharacter();
+    const canBuy = remainingPlayerPoints(settings.playerStats, mask, settings.equippedSkills) >= SKILL_SLOT_COST;
+    if (canBuy !== lastCanBuySlot) { lastCanBuySlot = canBuy; renderSkills(); }
+    persist(defer);
+    return true;
+  }
+
+  charStatsEl.addEventListener('input', (e) => {
+    const el = e.target.closest('input[data-pstat]');
+    if (!el) return;
+    setPlayerStat(el.dataset.pstat, +el.value, true);
+  });
+  charStatsEl.addEventListener('change', (e) => {
+    if (e.target.closest('input[data-pstat]')) { persist(); uiSound('select', settings); }
+  });
+  charStatsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button.char-step');
+    if (!b || b.disabled) return;
+    const key = b.dataset.key;
+    const cur = settings.playerStats[key] ?? PLAYER_STAT_DEFAULT;
+    if (setPlayerStat(key, cur + +b.dataset.delta)) uiSound('select', settings);
+  });
+  $('#char-reset').addEventListener('click', () => {
+    settings.playerStats = { ...PLAYER_STATS_DEFAULT };
+    settings.playerUnlockedSlots = [true, false, false];
+    settings.playerSlots = SKILL_SLOT_FREE;
+    settings.equippedSkills = [null, null, null];
+    closeSkillZoom(true);
+    syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
+  });
+  renderCharacter();
+
+  // ---------- 操作手冊分頁 ----------
+  const tabs = $('#manual-tabs');
+  // 同一頁（規則與技巧）在兩個分類下都有按鈕：只亮被點的那一顆
+  const tabBtns = () => tabs.querySelectorAll('.tab-list button');
+  function showTab(name, btn) {
+    btn ??= tabs.querySelector(`.tab-list button[data-tab="${name}"]`);
+    tabBtns().forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-pages article').forEach((a) => a.classList.toggle('active', a.dataset.page === name));
+    const pages = document.querySelector('.tab-pages'); if (pages) pages.scrollTop = 0;
+    if (btn && tabs.scrollWidth > tabs.clientWidth) {
+      // 手機上分頁是橫的一排：捲到這個分類的標題（看得到「手機玩法」），按鈕太遠才改捲到按鈕
+      const base = tabs.getBoundingClientRect().left - tabs.scrollLeft;
+      const secX = btn.closest('.tab-sec').getBoundingClientRect().left - base;
+      const r = btn.getBoundingClientRect(), btnEnd = r.right - base;
+      tabs.scrollLeft = btnEnd - secX < tabs.clientWidth ? secX - 4 : r.left - base - 60;
+    }
+  }
+  // 分類可以展開／收起
+  function setGroup(sec, open) {
+    sec.classList.toggle('collapsed', !open);
+    sec.querySelector('.tab-group').setAttribute('aria-expanded', String(open));
+  }
+  tabs.addEventListener('click', (e) => {
+    const g = e.target.closest('.tab-group');
+    if (g) { uiSound('toggle', settings); const sec = g.closest('.tab-sec'); setGroup(sec, sec.classList.contains('collapsed')); return; }
+    const b = e.target.closest('.tab-list button');
+    if (b) { uiSound('select', settings); showTab(b.dataset.tab, b); }
+  });
+  // 操作手冊「角色」頁內的「能力值祈點 / 技能卡」膠囊切換（中英文同步）
+  let manCharPage = 0;
+  function setManCharPage(idx) {
+    manCharPage = idx === 1 ? 1 : 0;
+    document.querySelectorAll('.man-char-toggle').forEach((tog) => {
+      tog.dataset.page = String(manCharPage);
+      tog.querySelectorAll('button[data-mpage]').forEach((b, i) => {
+        const on = i === manCharPage;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+    });
+    document.querySelectorAll('.man-subpane').forEach((p) => {
+      p.classList.toggle('active', +p.dataset.mpane === manCharPage);
+    });
+    const pages = document.querySelector('.tab-pages');
+    if (pages) pages.scrollTop = 0;
+  }
+  document.querySelector('.tab-pages')?.addEventListener('click', (e) => {
+    const b = e.target.closest('.man-char-toggle button[data-mpage]');
+    if (!b) return;
+    const next = +b.dataset.mpage;
+    if (next !== manCharPage) { uiSound('select', settings); setManCharPage(next); }
+  });
+  setManCharPage(0);
+  // 每次打開手冊都重新判斷（不記上次）：電腦 → 攤開電腦玩法、收起手機玩法；手機反過來
+  const openManualTab = () => {
+    const mobile = document.body.classList.contains('touch');
+    tabs.querySelectorAll('.tab-sec').forEach((sec) => setGroup(sec, (sec.dataset.group === 'mobile') === mobile));
+    showTab(mobile ? 'm-start' : 'start', tabs.querySelector(`.tab-sec[data-group="${mobile ? 'mobile' : 'pc'}"] .tab-list button`));
+  };
+  openManualTab();
+  if ((settings.lang || 'zh') !== 'zh') setLang(settings.lang);
+
+  // ---------- 畫面切換 ----------
+  function showScreen(name) {
+    screen = name;
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === name));
+  }
+  function openM(id) {
+    closeModal(true);
+    openModal = $(`#modal-${id}`);
+    openModal.classList.add('open');
+    document.body.classList.add('modal-open');
+    uiSound('open', settings);
+  }
+  function closeModal(silent) {
+    closeSkillZoom(true);
+    if (!openModal) return;
+    openModal.classList.remove('open');
+    openModal = null;
+    document.body.classList.remove('modal-open');
+    if (!silent) uiSound('close', settings);
+  }
+
+  let paused = false;
+  let pausedAt = 0;
+  function setPause(p) {
+    if (p && !paused) pausedAt = performance.now();
+    paused = p;
+    $('#pause').classList.toggle('open', p);
+    document.body.classList.toggle('paused', p);
+    onPause?.(p);
+  }
+
+  // ---------- 模式選擇：單打／雙打切換（雙打尚未實裝） ----------
+  const modeToastEl = $('#mode-toast');
+  let modeToastTimer = null;
+  function showModeToast(msg) {
+    if (!modeToastEl) return;
+    modeToastEl.textContent = msg;
+    modeToastEl.classList.add('show');
+    clearTimeout(modeToastTimer);
+    modeToastTimer = setTimeout(() => modeToastEl.classList.remove('show'), 2200);
+  }
+  syncModeFormats();
+  document.querySelectorAll('.mode-format[data-format-card]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.formatCard;
+      modeFormats[key] = modeFormats[key] === 'doubles' ? 'singles' : 'doubles';
+      syncModeFormats();
+      uiSound('select', settings);
+    });
+    btn.addEventListener('mouseenter', () => uiSound('hover', settings));
+  });
+
+  const actions = {
+    modes() { closeModal(true); uiSound('open', settings); showScreen('modes'); },
+    home() { closeModal(true); uiSound('close', settings); showScreen('menu'); },
+    start() {
+      if (modeFormats.free === 'doubles') {
+        uiSound('close', settings);
+        const fmtBtn = document.querySelector('.mode-format[data-format-card="free"]');
+        if (fmtBtn) { fmtBtn.classList.remove('shake'); void fmtBtn.offsetWidth; fmtBtn.classList.add('shake'); }
+        showModeToast(t('雙打模式尚未實裝，敬請期待'));
+        return;
+      }
+      closeModal(true); uiSound('start', settings); showScreen('hud'); setPause(false); onStart(settings);
+    },
+    // 先結束比賽再解除暫停：不然解除暫停會重新鎖定游標，回到主選單時游標就不見了
+    back() { closeModal(true); uiSound('close', settings); onBack(); setPause(false); showScreen('modes'); },
+    resume() { uiSound('select', settings); setPause(false); },
+    difficulty() {
+      openM('difficulty');
+      // 打開時捲到目前選的難度（自訂的話連下面的調整面板一起看得到）
+      requestAnimationFrame(() => {
+        const sel = grid.querySelector('.diff-card.selected');
+        placePanel();
+        sel?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    },
+    character() { syncName(); syncCharacter(); renderSkills(); setCharPage(0); openM('character'); },
+    manual() { openManualTab(); openM('manual'); },
+    settings() { openM('settings'); },
+    close() { closeModal(); },
+    togglePause() { if (screen === 'hud') { uiSound(paused ? 'close' : 'open', settings); setPause(!paused); } },
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (el) actions[el.dataset.action]?.();
+    else if (e.target.classList.contains('modal')) closeModal();   // 點背景關閉
+  });
+
+  // ---------- 模式選擇：自由對打卡片下方的難度（點中間開視窗，左右箭頭或滾輪直接切換） ----------
+  const modeDiff = $('#mode-diff');
+  const stepDifficulty = (d) => {
+    const lv = Math.max(1, Math.min(DIFFICULTIES.length, settings.difficulty + d));
+    if (lv === settings.difficulty) return;
+    uiSound('select', settings);
+    selectDifficulty(lv);
+    modeDiff.classList.remove('bump-l', 'bump-r'); void modeDiff.offsetWidth;
+    modeDiff.classList.add(d > 0 ? 'bump-r' : 'bump-l');
+  };
+  modeDiff.querySelectorAll('.md-arrow').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); stepDifficulty(+b.dataset.dir); }));
+  let wheelAcc = 0, wheelAt = 0;
+  modeDiff.addEventListener('wheel', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const now = performance.now();
+    if (now - wheelAt > 250) wheelAcc = 0;
+    wheelAt = now;
+    wheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (Math.abs(wheelAcc) >= 60) { stepDifficulty(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; }
+  }, { passive: false });
+  // 模式一排可以左右滑；滑鼠滾輪在空白處也能左右捲
+  const modeRow = $('#mode-row');
+  modeRow.addEventListener('wheel', (e) => {
+    if (modeRow.scrollWidth <= modeRow.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); modeRow.scrollLeft += e.deltaY;
+  }, { passive: false });
+  document.querySelectorAll('.mode-card .mode-main, .md-arrow, .md-mid').forEach((b) => b.addEventListener('mouseenter', () => uiSound('hover', settings)));
+
+  document.querySelectorAll('.menu-buttons .btn, .menu-char-card').forEach((b) => {
+    b.addEventListener('mouseenter', () => uiSound('hover', settings));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target === nameInput || e.target === sens || e.target?.matches?.('input[data-pstat]')) {
+      if (e.key === 'Escape' || e.key === 'Enter') e.target.blur();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (zoomState) { closeSkillZoom(); return; }
+      if (openModal) closeModal();
+      else if (screen === 'modes') actions.home();
+      // 按 Esc 時瀏覽器會先解除游標鎖定而自動暫停，同一下 Esc 不要又把它取消
+      else if (screen === 'hud' && !(paused && performance.now() - pausedAt < 300)) {
+        uiSound(paused ? 'close' : 'open', settings);
+        setPause(!paused);
+      }
+      return;
+    }
+    if (openModal?.id === 'modal-difficulty' && /^[1-6]$/.test(e.key)) {
+      uiSound('select', settings);
+      selectDifficulty(+e.key);
+      return;
+    }
+    if (zoomState && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      if (!zoomState.locked) stepSkillZoom(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if (openModal?.id === 'modal-character' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const next = charPage + (e.key === 'ArrowRight' ? 1 : -1);
+      if (next >= 0 && next < CHAR_PAGES.length) { uiSound('select', settings); setCharPage(next); }
+      return;
+    }
+    if (screen === 'modes' && !openModal) {
+      if (/^[1-6]$/.test(e.key)) { uiSound('select', settings); selectDifficulty(+e.key); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { stepDifficulty(e.key === 'ArrowRight' ? 1 : -1); return; }
+      if (e.key === 'Enter') { actions.start(); return; }
+    }
+    if (e.key === 'Enter' && screen === 'menu' && !openModal) actions.modes();
+  });
+
+  refreshLabels();
+  return { settings, pause: () => setPause(true) };
+}

@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Smash Cross</title>
+<meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Five difficulty levels, a control manual and endless rally-point scoring.">
+<link rel="stylesheet" href="css/style.css?v=19">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<!-- 介面圖示（自己畫的 SVG，線條風格一致） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path transform="translate(-1.6 0)" d="M8.2 5.3v13.4c0 .8.9 1.3 1.6.9l10.6-6.7c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.4-1.6.1-1.6.9z" fill="currentColor"/></symbol>
+    <symbol id="i-level" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 17.5a8.2 8.2 0 1 1 16.4 0"/><path d="M12 17.5l4.2-5.2"/><circle cx="12" cy="17.5" r="1.7" fill="currentColor" stroke="none"/><path d="M6.4 11.6l1 .8M12 7.6v1.3M17.6 11.6l-1 .8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3.5 5.6c2.7-1 5.6-.9 8.5 1v13c-2.9-1.9-5.8-2-8.5-1z"/><path d="M20.5 5.6c-2.7-1-5.6-.9-8.5 1v13c2.9-1.9 5.8-2 8.5-1z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 11.2L12 4.5l8.2 6.7"/><path d="M6.2 9.6v9.4c0 .6.4 1 1 1h9.6c.6 0 1-.4 1-1V9.6"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-shuttle" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 30L8 8c5.5-2.6 10.8-3.4 16-3.4S34.5 5.4 40 8l-9 22"/><path d="M14.2 23.3c6.4-1.6 13.2-1.6 19.6 0M11.3 16.2c8.4-2 17-2 25.4 0M24 4.6V30M16 6l4.4 24M32 6l-4.4 24"/><path d="M17 30h14v3.5a7 7 0 0 1-14 0z" fill="currentColor"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4" width="18.4" height="12.2" rx="2"/><path d="M8.5 20.2h7M12 16.2v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.6" width="11" height="18.8" rx="2.6"/><path d="M10.6 18.2h2.8"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5v1.5A3.5 3.5 0 0 0 8 11M17 6h2.5v1.5A3.5 3.5 0 0 1 16 11M12 14v3.5M8.5 20.5h7M9.5 17.5h5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.2" r="4" fill="currentColor" opacity="0.28"/><circle cx="12" cy="8.2" r="4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 20.2c1.2-3.8 4.1-5.7 7.4-5.7s6.2 1.9 7.4 5.7" fill="currentColor" opacity="0.22"/><path d="M4.6 20.2c1.2-3.8 4.1-5.7 7.4-5.7s6.2 1.9 7.4 5.7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <linearGradient id="sp-grad" x1="8%" y1="6%" x2="92%" y2="94%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="52%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#ff8a2a"/>
+    </linearGradient>
+    <symbol id="i-sp" viewBox="0 0 24 24"><path d="M12 1.5C13 7.8 16.2 11 22.5 12C16.2 13 13 16.2 12 22.5C11 16.2 7.8 13 1.5 12C7.8 11 11 7.8 12 1.5Z" fill="url(#sp-grad)"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4.2 4.2 0 0 1 0-6l2.4-2.4a4.2 4.2 0 0 1 6 6L17 12"/><path d="M14 11a4.2 4.2 0 0 1 0 6l-2.4 2.4a4.2 4.2 0 0 1-6-6L7 12"/></symbol>
+    <symbol id="i-shine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2c.8 5.2 3.2 7.6 8.4 8.4-5.2.8-7.6 3.2-8.4 8.4-.8-5.2-3.2-7.6-8.4-8.4 5.2-.8 7.6-3.2 8.4-8.4z" fill="currentColor" stroke="none"/><path d="M18.8 3.6l.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6z" fill="currentColor" stroke="none"/><path d="M5.4 16.2l.4 1.3 1.3.4-1.3.4-.4 1.3-.4-1.3-1.3-.4 1.3-.4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h11a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12.5h15a2.6 2.6 0 1 1-2.6 2.6"/><path d="M5 16.5h6.5a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="i-cannon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.8 13h6.4L9.8 21.5 19.2 11h-6.4L13 2.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pinpoint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2.2v3.3M12 18.5v3.3M2.2 12h3.3M18.5 12h3.3"/></symbol>
+    <symbol id="i-berserk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.4 2.6c1.2 3.3-.6 5.2-1.8 6.4-.8-1.1-1.2-2.2-1-3.4-2.8 2-4.6 5.2-4.6 8.3a7 7 0 0 0 14 0c0-4.7-2.8-8.2-6.6-11.3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-rhythm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 12h3.2l2.2-5.8 3.4 11.6 2.6-7.6 1.8 1.8h5.2"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5-5-5M11 17l5-5-5-5M18 17l3-5-3-5"/></symbol>
+    <symbol id="i-revive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.4-4.7-7.4-10.3a4.3 4.3 0 0 1 7.4-3 4.3 4.3 0 0 1 7.4 3c0 5.6-7.4 10.3-7.4 10.3z"/><path d="M12 8.8v5.4M9.3 11.5h5.4"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.6 4.2l5.2 5.2-3.4 3.4-5.2-5.2z" fill="currentColor"/><path d="M12.5 11.5L4.5 19.5" stroke-width="3"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.8-6.2 9.5-6.2S21.5 12 21.5 12s-3.8 6.2-9.5 6.2S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-surge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6l2.5 5.4 5.9.8-4.3 4.1 1 5.9L12 16l-5.1 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-aegis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8L4.5 6v5.8c0 4.8 3.2 8.2 7.5 9.6 4.3-1.4 7.5-4.8 7.5-9.6V6L12 2.8z"/><path d="M12 7v9M8.5 11.2h7"/></symbol>
+    <symbol id="i-momentum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6 4 4 6-8"/><path d="M14.5 7H20v5.5"/></symbol>
+    <symbol id="i-mastery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L4.8 9.2 12 21.5l7.2-12.3L12 2.5z"/><path d="M4.8 9.2h14.4M12 2.5l-2.6 6.7L12 21.5l2.6-12.3L12 2.5z"/></symbol>
+    <symbol id="i-swallow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c4-2.5 7-6.5 9-12 2 5.5 5 9.5 9 12-3.8-.8-6.8-.2-9 2.2-2.2-2.4-5.2-3-9-2.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-netlord" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="1.8"/><path d="M3 10h18M3 14h18M9 6v12M15 6v12"/></symbol>
+    <symbol id="i-charge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M7.5 12h9"/></symbol>
+    <symbol id="i-blaze" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.4c1.6 3.2 4.8 5.2 4.8 9.4a4.8 4.8 0 0 1-9.6 0c0-1.9.7-3.6 1.8-4.9.3 1.4 1.2 2.3 2.1 2.7-.6-2.4-.1-5 1-7.2z" fill="currentColor" stroke="none"/><path d="M6.2 19.6h11.6"/></symbol>
+    <symbol id="i-bastion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5L12 4l7.5 5.5v7.5L12 20.5 4.5 17V9.5z"/><path d="M12 4v16.5M4.5 9.5L12 13l7.5-3.5"/></symbol>
+    <symbol id="i-hawkeye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12C5.2 7.6 8.4 5.8 12 5.8s6.8 1.8 9.4 6.2c-2.6 4.4-5.8 6.2-9.4 6.2S5.2 16.4 2.6 12z"/><circle cx="12" cy="12" r="3.4"/><path d="M12 8.6V15.4M8.6 12H15.4"/></symbol>
+    <symbol id="i-dawn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5h18"/><path d="M6.5 17.5a5.5 5.5 0 0 1 11 0"/><path d="M12 5.2v3M6 9.5l2.1 2.1M18 9.5l-2.1 2.1"/></symbol>
+    <symbol id="i-vampire" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-3.8 5.2-6 8.2-6 11.4a6 6 0 0 0 12 0C18 11.2 15.8 8.2 12 3z" fill="currentColor" fill-opacity="0.28"/><path d="M9.2 11.5l1.1 3.6 1.2-2.6M14.8 11.5l-1.1 3.6-1.2-2.6"/></symbol>
+    <symbol id="i-skywalker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5l-8.5 6.8 4.4.8L5.2 17l6.8-3.4 6.8 3.4-2.7-4.9 4.4-.8L12 4.5z" fill="currentColor" fill-opacity="0.25"/><path d="M12 4.5v15"/></symbol>
+    <symbol id="i-phoenix" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.4 2.4 3.4 5 2.4 7.6 1.8-.8 3.2-2.4 3.6-4.4 2.4 2.6 2.8 7 .6 10.2C16.8 19 14.6 20.6 12 21c-2.6-.4-4.8-2-6.6-4.6-2.2-3.2-1.8-7.6.6-10.2.4 2 1.8 3.6 3.6 4.4C8.6 8 9.6 5.4 12 3z" fill="currentColor" fill-opacity="0.28"/><path d="M12 10.5v7.5"/></symbol>
+    <symbol id="i-gambler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.2" fill="currentColor" fill-opacity="0.18"/><circle cx="8.8" cy="8.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.2" cy="8.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.8" cy="15.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.2" cy="15.2" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-mirror" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18" stroke-dasharray="2.5 2.5"/><path d="M9.5 6.5L4.5 12l5 5.5z" fill="currentColor" fill-opacity="0.3"/><path d="M14.5 6.5L19.5 12l-5 5.5z"/></symbol>
+    <symbol id="i-acrobat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5c3.5-6.8 9.2-9.5 16-8.2"/><path d="M15.8 5.2L20 8.5l-3.6 3.4"/><path d="M4.5 19.5h15" opacity="0.6"/></symbol>
+    <symbol id="i-baseline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5h17"/><path d="M12 16V5.5"/><path d="M7.5 9.8L12 5.2l4.5 4.6"/></symbol>
+    <symbol id="i-clutch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M14.5 5H19v4.5"/><path d="M19 19L5 5M9.5 5H5v4.5"/></symbol>
+    <symbol id="i-assassin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 4.5L9.5 14.5l-2-2 10-10 2 2z" fill="currentColor" fill-opacity="0.32"/><path d="M6.2 13.8l4 4M4.5 19.5l3.7-3.7"/></symbol>
+    <symbol id="i-chrono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12M6 20.5h12"/><path d="M7.5 3.5v3.2c0 2.4 4.5 4.3 4.5 5.3s-4.5 2.9-4.5 5.3v3.2"/><path d="M16.5 3.5v3.2c0 2.4-4.5 4.3-4.5 5.3s4.5 2.9 4.5 5.3v3.2"/></symbol>
+    <symbol id="i-gravity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4.2" fill="currentColor" fill-opacity="0.28"/><path d="M7.2 15.2l4.8 4.6 4.8-4.6M9.2 12.6l2.8 2.7 2.8-2.7"/></symbol>
+    <symbol id="i-blink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 7.5-5 7.5-5-7.5 5-7.5z" fill="currentColor" fill-opacity="0.28"/><path d="M3.5 9h5M2.5 12h6M3.5 15h5"/></symbol>
+    <symbol id="i-overclock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5v4.5h-4.5"/><path d="M12.6 8.2L9.8 12.5h2.6l-1 3.3 3.4-4.4h-2.6l.4-3.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-mirage" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17c1.8-6 4.2-10 7-10s5.2 4 7 10c-2-1.5-4.4-1.5-7 0-2.6-1.5-5-1.5-7 0z" fill="currentColor" fill-opacity="0.25"/><path d="M3 13.5c2-4.8 4.4-7.5 7-7.5" opacity="0.55"/><circle cx="10.2" cy="11.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="13.8" cy="11.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-thunder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.2L4.2 13.2h6.6L8.8 21.8 19.8 10.6h-6.6l.3-8.4z" fill="currentColor"/><path d="M3.5 6.5l2 1.2M18.5 17.2l2 1.2"/></symbol>
+    <symbol id="i-sacrifice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.2-4.6-7.2-10a4.2 4.2 0 0 1 7.2-2.9 4.2 4.2 0 0 1 7.2 2.9c0 5.4-7.2 10-7.2 10z" fill="currentColor" fill-opacity="0.25"/><path d="M12 8.2c1.2 1.6 1.8 2.8 1.2 4.4-.4 1-1.2 1.6-1.2 1.6s-.8-.6-1.2-1.6c-.6-1.6 0-2.8 1.2-4.4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-vortex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 12c0-1.5 1.3-2.5 2.6-2.2 2 .4 3 2.5 2.4 4.5-.8 2.8-3.9 4.2-6.7 3.4-3.7-1.1-5.6-5.1-4.5-8.8C7.1 4.4 11.8 2.2 16.3 3.6"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-zen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2c-2.6 3.5-4.2 5.7-4.2 8a4.2 4.2 0 0 0 8.4 0c0-2.3-1.6-4.5-4.2-8z" fill="currentColor" fill-opacity="0.28"/><ellipse cx="12" cy="18.2" rx="7.5" ry="2.2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.8a4 4 0 0 1 8 0V11"/></symbol>
+    <symbol id="i-stat-stamina" viewBox="0 0 24 24" fill="none"><path d="M12 20.6C12 20.6 3.6 15.2 3.6 9.1c0-2.8 2.2-5 4.9-5 1.6 0 3 .8 3.5 2 .5-1.2 1.9-2 3.5-2 2.7 0 4.9 2.2 4.9 5 0 6.1-8.4 11.5-8.4 11.5z" fill="currentColor" opacity="0.28"/><path d="M12 20.4s-8.2-5.2-8.2-11.2a4.8 4.8 0 0 1 8.2-3.3 4.8 4.8 0 0 1 8.2 3.3c0 6-8.2 11.2-8.2 11.2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.8 11.6h2.6l1.4-2.8 2.1 5.2 1.5-2.4h2.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-stat-react" viewBox="0 0 24 24" fill="none"><path d="M13.6 2.5L5.4 13h5.8l-1.4 8.5L18.6 11h-5.8l.8-8.5z" fill="currentColor"/><path d="M18.8 5.2a8.5 8.5 0 0 1 2.2 4.2M5.2 18.8a8.5 8.5 0 0 1-2.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.72"/></symbol>
+    <symbol id="i-stat-speed" viewBox="0 0 24 24" fill="none"><path d="M11.6 5.2L19.4 12l-7.8 6.8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 7.4L12.2 12l-5.7 4.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/><path d="M3 12h7.2M4.4 8.5h2.4M4.4 15.5h2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.65"/></symbol>
+    <symbol id="i-stat-power" viewBox="0 0 24 24" fill="none"><path d="M12 2.2l2.3 5.2 5.6-1.4-2.7 5 4.8 3-5.6 1.2.8 5.7-5.2-2.8-5.2 2.8.8-5.7L2 14l4.8-3-2.7-5 5.6 1.4L12 2.2z" fill="currentColor" opacity="0.28"/><path d="M12 3.2l2 4.8 5-1.1-2.4 4.5 4.2 2.6-5 1.1.7 4.9-4.5-2.4L7.5 20l.7-4.9-5-1.1 4.2-2.6L5 6.9l5 1.1 2-4.8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2l1.8 3.8-1.8 3.8-1.8-3.8L12 8.2z" fill="currentColor"/></symbol>
+    <symbol id="i-stat-aim" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2.2v3.2M12 18.6v3.2M2.2 12h3.2M18.6 12h3.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></symbol>
+  </defs>
+</svg>
+<canvas id="scene"></canvas>
+
+<div id="ui">
+  <!-- ========== 主選單 ========== -->
+  <section id="menu" class="screen active">
+    <div class="menu-panel">
+      <div class="logo">
+        <span class="logo-sub"><svg class="logo-mark"><use href="#i-shuttle"/></svg>3D BADMINTON<i class="logo-rule"></i></span>
+        <h1 class="logo-brand"><span>SMASH</span><em>CROSS</em></h1>
+        <i class="logo-slash" aria-hidden="true"></i>
+      </div>
+
+      <nav class="menu-buttons">
+        <button class="btn btn-primary" data-action="modes">
+          <span class="btn-icon ic-play"><svg><use href="#i-play"/></svg></span>
+          <span class="btn-title">開始遊戲</span>
+          <svg class="btn-go-chev"><use href="#i-chev"/></svg>
+        </button>
+
+        <div class="menu-char-card" data-action="character" role="button" tabindex="0" aria-label="角色">
+          <div class="mcc-top">
+            <span class="btn-icon ic-char"><svg><use href="#i-user"/></svg></span>
+            <span class="btn-char-copy"><b>角色</b><small id="menu-char-name">玩家</small></span>
+            <span class="char-pts-pill" id="menu-char-pts">+100</span>
+            <svg class="chev"><use href="#i-chev"/></svg>
+          </div>
+          <div class="menu-statbar" id="menu-statbar"></div>
+        </div>
+
+        <div class="menu-subgrid">
+          <button class="btn btn-glass btn-compact" data-action="manual">
+            <span class="btn-icon ic-book"><svg><use href="#i-book"/></svg></span>
+            <span>操作手冊</span>
+          </button>
+          <button class="btn btn-glass btn-compact" data-action="settings">
+            <span class="btn-icon ic-gear"><svg><use href="#i-gear"/></svg></span>
+            <span>設定</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ========== 模式選擇 ========== -->
+  <section id="modes" class="screen">
+    <div class="modes-panel">
+      <header class="modes-head">
+        <button class="back-btn" data-action="home" aria-label="返回主選單"><svg><use href="#i-chev"/></svg></button>
+        <h2>選擇模式</h2>
+        <div class="mode-toast" id="mode-toast" aria-live="polite"></div>
+      </header>
+      <div class="mode-row" id="mode-row">
+        <div class="mode-card mode-free">
+          <button type="button" class="mode-main" data-action="start">
+            <span class="mode-tag">FREE PLAY</span>
+            <span class="mode-art"><svg><use href="#i-shuttle"/></svg></span>
+            <span class="mode-title">自由對打</span>
+            <span class="mode-sub">每球得分 · 沒有局數限制</span>
+          </button>
+          <div class="mode-controls">
+            <button type="button" class="mode-format" data-format-card="free" data-format="singles" title="切換單雙打">
+              <b class="mf-name">單打</b>
+              <span class="mf-badge">1v1</span>
+            </button>
+            <div class="mode-diff" id="mode-diff" title="滾輪或左右箭頭切換難度">
+              <button type="button" class="md-arrow" data-dir="-1" aria-label="上一個難度"><svg><use href="#i-chev"/></svg></button>
+              <button type="button" class="md-mid" data-action="difficulty">
+                <span class="md-label">難度</span>
+                <span class="md-name" id="mode-diff-name">校隊</span>
+                <span class="stars" id="mode-diff-stars">★★★☆☆</span>
+              </button>
+              <button type="button" class="md-arrow" data-dir="1" aria-label="下一個難度"><svg><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="mode-card mode-league">
+          <div class="mode-main">
+            <span class="mode-tag">LEAGUE</span>
+            <span class="mode-art"><svg><use href="#i-trophy"/></svg></span>
+            <span class="mode-title">聯賽</span>
+            <span class="mode-sub">即將開放 · 敬請期待</span>
+          </div>
+          <div class="mode-controls">
+            <button type="button" class="mode-format" data-format-card="league" data-format="singles" title="切換單雙打">
+              <b class="mf-name">單打</b>
+              <span class="mf-badge">1v1</span>
+            </button>
+            <div class="mode-diff mode-diff-locked">
+              <div class="md-mid md-mid-static">
+                <span class="md-label">賽制</span>
+                <span class="md-soon">即將開放</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 比賽畫面 ========== -->
+  <section id="hud" class="screen">
+    <div class="hud-bar">
+      <div class="hud-wing hud-wing-l">
+        <div class="hud-skills" id="hud-skill"></div>
+      </div>
+      <div class="hud-top">
+        <div class="team team-blue">
+          <div class="team-name" id="hud-me">玩家</div>
+          <div class="team-score" id="hud-score-me">0</div>
+          <div class="stamina"><i id="hud-stamina-me" style="width:100%"></i></div>
+        </div>
+        <div class="hud-game"><span>VS</span></div>
+        <div class="team team-red">
+          <div class="team-score" id="hud-score-cpu">0</div>
+          <div class="team-name" id="hud-cpu">電腦 · 校隊</div>
+          <div class="stamina"><i id="hud-stamina-cpu" style="width:100%"></i></div>
+        </div>
+      </div>
+      <div class="hud-wing hud-wing-r">
+        <div class="hud-skills hud-skills-cpu" id="hud-skill-cpu"></div>
+      </div>
+    </div>
+    <div class="hud-hotbar" id="hud-hotbar" aria-label="主動技能列"></div>
+    <div class="hud-hotbar hud-hotbar-cpu" id="hud-hotbar-cpu" aria-label="電腦技能列"></div>
+    <div class="hud-msg" id="hud-msg"><b></b><span></span></div>
+    <div id="popups"></div>
+    <div class="charge" id="charge"><i></i></div>
+    <div class="shuttle-ind" id="shuttle-ind"><i>➤</i><b>0 m</b></div>
+    <button class="touch-pause touch-only" data-action="togglePause" aria-label="暫停"><svg><use href="#i-pause"/></svg></button>
+    <div class="touch-keys touch-only">
+      <span><b>↑</b> 快撥 殺球 · 慢推 高遠球／挑高</span>
+      <span><b>↓</b> 下滑 吊球／放網</span>
+      <span><b>↗</b> 斜滑 控制左右</span>
+      <span>滑越長落點越深</span>
+    </div>
+    <div id="swipe-trail" class="swipe-trail"></div>
+    <div class="hud-keys">
+      <span><kbd>WASD</kbd>移動</span>
+      <span><kbd>Shift</kbd>衝刺</span>
+      <i class="hk-sep"></i>
+      <span><b class="mb mb-l" title="左鍵"></b>重擊 · 按住蓄力</span>
+      <span><b class="mb mb-r" title="右鍵"></b>輕擊 · 吊球、放網</span>
+      <i class="hk-sep"></i>
+      <span><kbd>空白</kbd>跳 · 空中左鍵跳殺</span>
+      <span><kbd>Esc</kbd>暫停</span>
+    </div>
+
+    <div class="pause" id="pause">
+      <div class="pause-box">
+        <h2>暫停</h2>
+        <button class="btn btn-primary" data-action="resume"><span class="btn-icon ic-play"><svg><use href="#i-play"/></svg></span>繼續比賽</button>
+        <button class="btn" data-action="manual"><span class="btn-icon ic-book"><svg><use href="#i-book"/></svg></span>操作手冊</button>
+        <button class="btn" data-action="settings"><span class="btn-icon ic-gear"><svg><use href="#i-gear"/></svg></span>設定</button>
+        <button class="btn" data-action="back"><span class="btn-icon ic-home"><svg style="transform:scaleX(-1)"><use href="#i-chev"/></svg></span>返回選擇模式</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 難度 ========== -->
+  <div class="modal" id="modal-difficulty" role="dialog" aria-labelledby="diff-title">
+    <div class="modal-box modal-wide">
+      <header>
+        <h2 id="diff-title">選擇難度</h2>
+        <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="diff-body">
+        <div class="diff-grid" id="diff-grid"></div>
+        <div class="custom-panel" id="custom-panel"></div>
+      </div>
+      <footer>
+        <button class="btn btn-primary btn-small" data-action="close">確定</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ========== 角色 ========== -->
+  <div class="modal" id="modal-character" role="dialog" aria-labelledby="char-title">
+    <div class="modal-box modal-char">
+      <header>
+        <h2 id="char-title">角色</h2>
+        <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="char-body">
+        <aside class="char-side">
+          <div class="char-card">
+            <div class="char-avatar"><svg><use href="#i-user"/></svg></div>
+            <label class="char-name-field">
+              <span>玩家名稱</span>
+              <input id="char-name" type="text" maxlength="10" placeholder="玩家">
+            </label>
+          </div>
+
+          <div class="char-equipped-card">
+            <div class="ce-head">
+              <span>攜帶的技能卡</span>
+              <small id="char-slot-cost">擴充 <svg class="sp-ic"><use href="#i-sp"/></svg>50 / 欄</small>
+            </div>
+            <div class="char-mini-slots" id="char-skill-slots"></div>
+          </div>
+
+          <div class="char-radar-card">
+            <div class="char-radar-wrap" id="char-radar"></div>
+            <div class="char-pts-box" id="char-pts-box">
+              <div class="char-pts-info">
+                <span class="char-pts-label">剩餘祈點</span>
+                <small id="char-pts-total">已配 250 / 350</small>
+              </div>
+              <b class="char-pts-num"><svg class="sp-ic sp-lg"><use href="#i-sp"/></svg><span id="char-pts">100</span></b>
+            </div>
+          </div>
+        </aside>
+
+        <section class="char-main" id="char-main">
+          <div class="char-sec-head">
+            <div class="char-pill-toggle" id="char-toggle" role="tablist" aria-label="角色分頁">
+              <span class="cpt-thumb" aria-hidden="true"></span>
+              <button type="button" role="tab" data-page="0" class="active" aria-selected="true">能力值</button>
+              <button type="button" role="tab" data-page="1" aria-selected="false">技能卡</button>
+            </div>
+            <span class="char-tab-sub" id="char-tab-sub">預設 50 · 範圍 0–150</span>
+          </div>
+          <div class="char-page active" id="char-page-stats">
+            <div class="char-stats" id="char-stats"></div>
+          </div>
+          <div class="char-page" id="char-page-skills">
+            <div class="skill-panel">
+              <div class="skill-lib-head">
+                <div class="skill-lib-left">
+                  <h5>技能卡圖鑑</h5>
+                  <div class="skill-filter-pill" id="char-skill-filter" data-filter="all" role="tablist" aria-label="篩選技能類型">
+                    <span class="sfp-thumb" aria-hidden="true"></span>
+                    <button type="button" role="tab" data-sf="all" class="active" aria-selected="true">全部</button>
+                    <button type="button" role="tab" data-sf="active" aria-selected="false">主動</button>
+                    <button type="button" role="tab" data-sf="passive" aria-selected="false">被動</button>
+                  </div>
+                </div>
+                <span id="char-skill-limit">單擊放大檢視 · 雙擊裝備／取消</span>
+              </div>
+              <div class="skill-grid" id="char-skill-list"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <button type="button" class="btn btn-small btn-reset" id="char-reset" title="所有能力值回到預設 50，恢復 100 剩餘祈點">重設祈點</button>
+        <button class="btn btn-primary btn-small" data-action="close">完成</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ========== 設定 ========== -->
+  <div class="modal" id="modal-settings" role="dialog" aria-labelledby="set-title">
+    <div class="modal-box">
+      <header>
+        <h2 id="set-title">設定</h2>
+        <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="settings">
+        <section class="set-group">
+          <h4>基本</h4>
+          <div class="row">
+            <span>音量</span>
+            <div class="ctl sens">
+              <input id="set-vol" class="rng" type="range" min="0" max="100" step="1" value="50" aria-label="音量">
+              <b id="set-vol-val">50%</b>
+            </div>
+          </div>
+          <div class="row">
+            <span>音效<small>擊球、腳步、按鈕</small></span>
+            <div class="ctl"><div class="seg" id="set-sound">
+              <button data-value="on">開</button>
+              <button data-value="off">關</button>
+            </div></div>
+          </div>
+        </section>
+        <section class="set-group">
+          <h4>遊戲</h4>
+          <div class="row">
+            <span>遊戲速度<small>球和球員的整體節奏</small></span>
+            <div class="ctl"><div class="seg" id="set-speed">
+              <button data-value="1">較慢</button>
+              <button data-value="1.15">標準</button>
+              <button data-value="1.3">快</button>
+            </div></div>
+          </div>
+          <div class="row">
+            <span>落點提示圈<small>地上顯示球會掉在哪裡</small></span>
+            <div class="ctl"><div class="seg" id="set-marker">
+              <button data-value="on">開</button>
+              <button data-value="off">關</button>
+            </div></div>
+          </div>
+          <div class="row pc-only">
+            <span>滑鼠靈敏度<small>準心跟隨滑鼠的速度</small></span>
+            <div class="ctl sens">
+              <input id="set-sens" class="rng" type="range" min="1" max="100" step="1" value="50" aria-label="滑鼠靈敏度">
+              <b id="set-sens-val">50%</b>
+            </div>
+          </div>
+        </section>
+        <section class="set-group">
+          <h4>語言</h4>
+          <div class="row">
+            <span>語言<small>介面與操作手冊</small></span>
+            <div class="ctl"><div class="seg" id="set-lang">
+              <button data-value="zh">中文</button>
+              <button data-value="en">English</button>
+            </div></div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <button type="button" class="btn btn-small btn-reset" id="set-reset" title="除了語言，全部改回預設值">恢復預設</button>
+        <button class="btn btn-primary btn-small" data-action="close">完成</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ========== 操作手冊 ========== -->
+  <div class="modal" id="modal-manual" role="dialog" aria-labelledby="man-title">
+    <div class="modal-box modal-wide manual">
+      <header>
+        <h2 id="man-title">操作手冊</h2>
+        <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="manual-body">
+        <nav class="tabs" id="manual-tabs">
+          <div class="tab-sec" data-group="pc">
+            <button type="button" class="tab-group" aria-expanded="true"><span class="tg-ic"><svg><use href="#i-pc"/></svg></span>電腦玩法<svg class="tg-chev"><use href="#i-chev"/></svg></button>
+            <div class="tab-list">
+              <button data-tab="start">快速上手</button>
+              <button data-tab="controls">按鍵</button>
+              <button data-tab="shots">球路與落點</button>
+              <button data-tab="timing">蓄力與時機</button>
+              <button data-tab="serve">發球</button>
+              <button data-tab="character">角色</button>
+              <button data-tab="rules">規則與技巧</button>
+            </div>
+          </div>
+          <div class="tab-sec" data-group="mobile">
+            <button type="button" class="tab-group" aria-expanded="true"><span class="tg-ic"><svg><use href="#i-phone"/></svg></span>手機玩法<svg class="tg-chev"><use href="#i-chev"/></svg></button>
+            <div class="tab-list">
+              <button data-tab="m-start">快速上手</button>
+              <button data-tab="m-shots">手勢與球路</button>
+              <button data-tab="m-serve">時機與發球</button>
+              <button data-tab="character">角色</button>
+              <button data-tab="rules">規則與技巧</button>
+            </div>
+          </div>
+        </nav>
+
+        <div class="tab-pages">
+          <!-- ======== 電腦玩法 ======== -->
+          <article lang="zh" data-page="start">
+            <p class="crumb">電腦玩法 ›</p>
+            <h3>三步驟打一球</h3>
+            <ol class="steps">
+              <li><b>跑過去</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動，球進入範圍時腳下會亮光圈</span></li>
+              <li><b>瞄落點</b><span>移動<span class="mouse">滑鼠</span>，對面場地的準心就是玩家要打的位置</span></li>
+              <li><b>出手</b><span><span class="mouse">左鍵</span>重擊（殺球、高遠）、<span class="mouse">右鍵</span>輕擊（吊球、放網）</span></li>
+            </ol>
+            <p class="note">打出哪一種球，看三件事：<b>球在多高</b>、<b>按哪個鍵</b>、<b>準心離網多遠</b>。詳細請看「球路與落點」。</p>
+          </article>
+
+          <article lang="zh" data-page="controls">
+            <p class="crumb">電腦玩法 ›</p>
+            <h3>左手跑、右手打</h3>
+            <table class="keys">
+              <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ／ 方向鍵</td><td>移動（<kbd>W</kbd> 往網前、<kbd>S</kbd> 往後場）</td></tr>
+              <tr><td><kbd>Shift</kbd> 按住</td><td>衝刺：比較快，但很耗體力</td></tr>
+              <tr><td><span class="mouse">滑鼠移動</span></td><td>移動準心（落點）。速度可在「設定 → 滑鼠靈敏度」調整</td></tr>
+              <tr><td><span class="mouse">左鍵</span> 按住→放開</td><td>重擊：殺球、高遠、平抽、挑球。按住蓄力，放開出手</td></tr>
+              <tr><td><span class="mouse">右鍵</span></td><td>輕擊：吊球、放網、擋網。蓄力中按右鍵 = 取消蓄力改打吊球（假動作）</td></tr>
+              <tr><td><kbd class="wide">空白鍵</kbd></td><td>跳。在空中按左鍵 = 跳殺</td></tr>
+              <tr><td>跑動中按 <span class="mouse">左／右鍵</span></td><td>魚躍救球：球快落地、手搆不到但還撲得到時才會撲</td></tr>
+              <tr><td><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>（上排數字鍵）</td><td>觸發對應卡槽的<b>主動技能</b>（未裝備主動技能的欄位按了無效果）</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>暫停，放開游標</td></tr>
+            </table>
+          </article>
+
+          <article lang="zh" data-page="shots">
+            <p class="crumb">電腦玩法 ›</p>
+            <h3>頭頂高的球（上手）</h3>
+            <div class="court-row">
+              <svg class="court-svg" viewBox="0 0 599 407" role="img" aria-label="頭頂高的球：游標離網多遠就打多遠">
+<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
+<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
+<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
+<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
+<text x="222.5" y="387.0" class="cs-net">網子（玩家在網子這一側）</text>
+<line x1="70" y1="316.0" x2="585.0" y2="316.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="320.0" class="cs-mark">0.9</text>
+<line x1="70" y1="201.0" x2="585.0" y2="201.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="205.0" class="cs-mark strong">3.2</text>
+<line x1="70" y1="151.0" x2="585.0" y2="151.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="155.0" class="cs-mark strong">4.2</text>
+<line x1="70" y1="26.0" x2="585.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="30.0" class="cs-mark">6.7</text>
+<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="407.0" y="201.0" width="44" height="115.0" rx="7" fill="#13b38a" opacity=".92"/>
+<text x="429.0" y="263.5" class="cs-col">吊球</text>
+<text x="429.0" y="387.0" class="cs-colnote">右鍵</text>
+<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="471.0" y="151.0" width="44" height="210.0" rx="7" fill="#ff4d5e" opacity=".92"/>
+<text x="493.0" y="261.0" class="cs-col">殺球</text>
+<text x="493.0" y="387.0" class="cs-colnote">左鍵</text>
+<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="535.0" y="26.0" width="44" height="125.0" rx="7" fill="#2f7bff" opacity=".92"/>
+<text x="557.0" y="93.5" class="cs-col">高遠</text>
+<text x="557.0" y="387.0" class="cs-colnote">左鍵</text>
+<text x="222.5" y="48.0" class="cs-name">底線 6.7 m</text>
+<text x="222.5" y="280.0" class="cs-name">前發球線 1.98 m</text>
+</svg>
+              <div class="court-text">
+                <p>球在<b>頭頂</b>時，<b>準心離網多遠，球就落多遠</b>：</p>
+                <ul>
+                  <li><b class="tag t-green">吊球</b> 右鍵。最近 0.9 m、最遠 <b>3.2 m</b>（大約前發球線再往後 1.2 m）。準心放得更深也只會到 3.2 m</li>
+                  <li><b class="tag t-red">殺球</b> 左鍵，準心在 <b>4.2 m 以內</b>。蓄力一半以上是重殺，不到一半是點殺（較慢、落點近、角度利）</li>
+                  <li><b class="tag t-blue">高遠</b> 左鍵，準心在 <b>4.2 m 以後</b>。準心超過底線（6.7 m）就會出界</li>
+                  <li><b class="tag t-red">跳殺</b> 空白鍵起跳後按左鍵，不管準心在哪都是跳殺</li>
+                </ul>
+              </div>
+            </div>
+
+            <h3>胸口以下的球（下手）</h3>
+            <div class="court-row">
+              <svg class="court-svg" viewBox="0 0 663 407" role="img" aria-label="胸口以下的球">
+<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
+<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
+<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
+<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
+<text x="222.5" y="387.0" class="cs-net">網子（玩家在網子這一側）</text>
+<line x1="70" y1="326.0" x2="649.0" y2="326.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="330.0" class="cs-mark">0.7</text>
+<line x1="70" y1="291.0" x2="649.0" y2="291.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="295.0" class="cs-mark strong">1.4</text>
+<line x1="70" y1="231.0" x2="649.0" y2="231.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="235.0" class="cs-mark strong">2.6</text>
+<line x1="70" y1="131.00000000000003" x2="649.0" y2="131.00000000000003" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="135.00000000000003" class="cs-mark strong">4.6</text>
+<line x1="70" y1="26.0" x2="649.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="30.0" class="cs-mark">6.7</text>
+<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="407.0" y="291.0" width="44" height="35.0" rx="7" fill="#13b38a" opacity=".92"/>
+<text x="429.0" y="313.5" class="cs-col">放網</text>
+<text x="429.0" y="387.0" class="cs-colnote">右鍵</text>
+<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="471.0" y="231.0" width="44" height="90.0" rx="7" fill="#f0a400" opacity=".92"/>
+<text x="493.0" y="281.0" class="cs-col">擋網</text>
+<text x="493.0" y="387.0" class="cs-colnote">右鍵</text>
+<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="535.0" y="26.0" width="44" height="335.0" rx="7" fill="#8b5cf6" opacity=".92"/>
+<text x="557.0" y="198.5" class="cs-col">平抽</text>
+<text x="557.0" y="387.0" class="cs-colnote">左鍵</text>
+<rect x="593.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="599.0" y="26.0" width="44" height="105.00000000000003" rx="7" fill="#2f7bff" opacity=".92"/>
+<text x="621.0" y="83.50000000000001" class="cs-col">挑球</text>
+<text x="621.0" y="387.0" class="cs-colnote">左鍵</text>
+<text x="222.5" y="48.0" class="cs-name">底線 6.7 m</text>
+<text x="222.5" y="280.0" class="cs-name">前發球線 1.98 m</text>
+</svg>
+              <div class="court-text">
+                <ul>
+                  <li><b class="tag t-green">放網</b> 玩家在網前、球很低時按右鍵。落在 0.7–1.4 m，貼著網過去</li>
+                  <li><b class="tag t-yellow">擋網</b> 其他位置按右鍵。胸口高的球落 0.8–2.4 m、腰部以下落 1.2–2.6 m</li>
+                  <li><b class="tag t-purple">平抽</b> 球在胸口高度、玩家不在網前時按左鍵。打到準心的位置，前後都可以</li>
+                  <li><b class="tag t-blue">挑球</b> 球在腰部以下按左鍵，或玩家在網前時球在胸口以下按左鍵。一定往後場挑，最近 <b>4.6 m</b>，準心放更深就更深</li>
+                </ul>
+              </div>
+            </div>
+
+            <h3>準心放網前按左鍵會怎樣？</h3>
+            <table class="keys">
+              <tr><td>球在頭頂</td><td><b class="tag t-red">殺球</b>（或點殺），球直接往下砸在網前，角度最陡</td></tr>
+              <tr><td>球在胸口、玩家在中後場</td><td><b class="tag t-purple">平抽</b>，平平地打到網前</td></tr>
+              <tr><td>球在腰部以下，或玩家在網前</td><td><b class="tag t-blue">挑球</b>，準心在網前也會挑到 4.6 m 以後</td></tr>
+            </table>
+            <p class="note">左右方向照準心的位置。所有距離都是從網子往對手底線量。</p>
+          </article>
+
+          <article lang="zh" data-page="timing">
+            <p class="crumb">電腦玩法 ›</p>
+            <h3>蓄力（左鍵按住）</h3>
+            <ul>
+              <li>蓄力條約 0.8 秒滿格，滿格停一下就往下掉，要抓在滿的時候放開</li>
+              <li><b>殺球</b>：蓄越滿越快；超過一半是重殺，不到一半是點殺</li>
+              <li><b>高遠、挑球</b>：蓄越滿越平、越快到；蓄得少是又高又慢的防守球</li>
+              <li>按住左鍵跑去接低球，球快落地時會自動挑起來</li>
+              <li>蓄力中按右鍵：取消蓄力，改打吊球</li>
+            </ul>
+            <h3>擊球時機</h3>
+            <div class="timing">
+              <span class="t-perfect">PERFECT</span><span>球進入揮拍範圍（腳下光圈亮起）前後 0.06 秒內放開：最快、最準</span>
+              <span class="t-good">GOOD</span><span>前後 0.14 秒內：正常</span>
+              <span class="t-early">EARLY</span><span>太早放開：球變慢、落點會偏；再早就揮空</span>
+              <span class="t-late">LATE</span><span>球到了才放開，太晚：球更慢、更偏，可能出界</span>
+            </div>
+            <p class="note">低球（胸口以下）時機比較寬：PERFECT 前後 0.08 秒、GOOD 前後 0.2 秒。</p>
+            <h3>吊球的時機</h3>
+            <ul>
+              <li><b>PERFECT</b>：弧線最低最平。擊球點夠高（跳起來、或球還在高處就打）會直接往下（快吊）；落點可能比準心深一點（最多 1 m）</li>
+              <li><b>GOOD</b>：弧線稍微高一點，比較好接</li>
+              <li><b>EARLY／LATE</b>：倉促出手，球會飄高、不準，甚至出界</li>
+              <li>擊球點越低，越要往上挑才過得了網：在後場低點吊，弧線一定比較高</li>
+            </ul>
+          </article>
+
+          <article lang="zh" data-page="serve">
+            <p class="crumb">電腦玩法 ›</p>
+            <h3>發球操作</h3>
+            <table class="keys">
+              <tr><td><span class="mouse">左鍵</span> 按住→放開</td><td><b>高遠發球</b>：又高又深，最安全</td></tr>
+              <tr><td><span class="mouse">右鍵</span></td><td><b>短發球</b>：剛好過網，落在前發球線後面</td></tr>
+              <tr><td><span class="mouse">滑鼠</span></td><td>瞄準<b>斜對角</b>的發球區：準心黃色 = 會進，紅色 = 發球失誤</td></tr>
+              <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>發球前可在自己的發球區內移動站位（不能出區、不能跳）；站得遠，發球會自動加力</td></tr>
+            </table>
+            <p class="note">發球規則（站哪一邊、發球區範圍）請看「規則與技巧」。</p>
+          </article>
+
+          <!-- ======== 手機玩法 ======== -->
+          <article lang="zh" data-page="m-start">
+            <p class="crumb">手機玩法 ›</p>
+            <h3>角色自動跑，玩家只管滑</h3>
+            <ol class="steps">
+              <li><b>直著拿</b><span>手機打開就會自動切成觸控玩法</span></li>
+              <li><b>看球</b><span>角色會自己跑到球的位置，不用操作移動</span></li>
+              <li><b>滑一下</b><span>球飛過來時，在畫面<b>任何地方</b>用手指滑一下就會出手</span></li>
+            </ol>
+            <p class="note">往上滑是重擊（殺球、高遠、挑球），往下滑是輕擊（吊球、放網）。方向照手指，長短決定深淺。</p>
+            <ul>
+              <li>畫面上的 <b>❚❚</b> 按鈕暫停</li>
+            </ul>
+          </article>
+
+          <article lang="zh" data-page="m-shots">
+            <p class="crumb">手機玩法 ›</p>
+            <h3>手勢對應的球路</h3>
+            <table class="shots">
+              <thead><tr><th>手勢</th><th>球在頭頂</th><th>球在胸口以下</th></tr></thead>
+              <tr><td><b class="tag t-red">往上快撥</b></td><td>殺球（短撥 = 點殺、長撥 = 重殺）</td><td>挑球（中場胸口高 = 平抽）</td></tr>
+              <tr><td><b class="tag t-blue">往上慢推</b></td><td>高遠球</td><td>挑球</td></tr>
+              <tr><td><b class="tag t-green">往下滑</b></td><td>吊球</td><td>放網／擋網</td></tr>
+            </table>
+            <h3>落點</h3>
+            <ul>
+              <li><b>方向</b>：球照手指的方向飛；直直滑就沿著球場直線打，斜太多會出界。吊球、放網的左右會比手指收一點</li>
+              <li><b>長短</b>：滑越長落點越深；輕輕往下一撥是貼網小球，往下長滑會吊到中場</li>
+              <li><b>落點圈</b>：滑的時候地上會出現，黃色 = 界內、紅色 = 出界，手指還沒放開可以調整</li>
+              <li><b>快慢</b>：滑越快殺球越用力</li>
+            </ul>
+          </article>
+
+          <article lang="zh" data-page="m-serve">
+            <p class="crumb">手機玩法 ›</p>
+            <h3>時機</h3>
+            <ul>
+              <li>球飛過來之後就可以先滑，球到了角色會自動出手</li>
+              <li>球到之前 0.4 秒內滑最準（PERFECT），0.9 秒內是 GOOD；更早滑會變 EARLY，球比較軟、比較不準</li>
+              <li>PERFECT 的吊球弧線最低最平（擊球點高時直接往下），GOOD 稍高，EARLY 會飄高、不準</li>
+            </ul>
+            <h3>發球</h3>
+            <ul>
+              <li>往上滑 = 高遠發球，往下滑 = 短發球，斜滑改變左右</li>
+              <li>手機發球一定會進發球區（只有對打時滑出去才會出界）</li>
+            </ul>
+          </article>
+
+          <!-- ======== 共通 ======== -->
+          <article lang="zh" data-page="rules">
+            <h3>計分（自由對打）</h3>
+            <ul>
+              <li>每一球都計分，得分的人下一球發球，沒有局數限制</li>
+              <li>失分：球落在自己場地、打出界、沒過網或卡網、發球沒進對角發球區</li>
+              <li>壓線算界內</li>
+            </ul>
+            <h3>發球規則（單打）</h3>
+            <ul>
+              <li>發球方分數<b>偶數</b>站<b>右邊</b>發，<b>奇數</b>站<b>左邊</b>發，要打到<b>斜對角</b>的發球區</li>
+              <li>發球區：前發球線（1.98 m）到底線（6.7 m）之間、中線到單打邊線之間；壓線算界內</li>
+            </ul>
+            <h3>看球</h3>
+            <ul>
+              <li><b>影子</b>就是球的位置，影子離球越近代表球越低</li>
+              <li>球飛出畫面時，邊緣會出現箭頭和高度</li>
+              <li>落點提示圈可在「設定」開關，熟練後關掉更有挑戰</li>
+            </ul>
+            <h3>打法</h3>
+            <ul>
+              <li><b>打完回中</b>：每次擊球後回到場地中央</li>
+              <li><b>前後調動</b>：高遠＋吊球輪流打，對手會累</li>
+              <li><b>假動作</b>：吊球的動作和高遠很像，電腦一開始常往後退</li>
+              <li><b>打空檔</b>：對手在後場就吊網前，對手上網就壓後場</li>
+            </ul>
+            <h3>電腦對手</h3>
+            <ul>
+              <li>明顯出界的球它會讓掉；越弱的電腦越容易把壓線球看錯</li>
+              <li>建議從「新手」或「業餘」開始</li>
+            </ul>
+          </article>
+
+          <article lang="zh" data-page="character">
+            <div class="man-char-bar">
+              <div class="char-pill-toggle man-char-toggle" data-page="0" role="tablist" aria-label="角色說明分頁">
+                <span class="cpt-thumb" aria-hidden="true"></span>
+                <button type="button" role="tab" data-mpage="0" class="active" aria-selected="true">能力值</button>
+                <button type="button" role="tab" data-mpage="1" aria-selected="false">技能卡</button>
+              </div>
+              <span class="man-char-hint">上方快速觀念 · 下方完整明細</span>
+            </div>
+
+            <!-- 角色子頁 1：能力值與體力 -->
+            <div class="man-subpane active" data-mpane="0">
+              <div class="man-overview">
+                <h3>快速觀念：能力值、祈點與體力</h3>
+                <ul>
+                  <li>在主選單「角色」中可自由分配五項能力：<b>體力、反應、速度、力量、控制</b>（預設各 <b>50</b>，單項 <b>0～150</b>，自訂對手最高 <b>200</b>）。</li>
+                  <li>每位玩家共有 <b>350</b> 祈點配額（含額外 <b>100</b> 自由祈點），可用於強化五項能力、擴充第 2／3 技能卡槽，或裝備技能卡，隨時可免費重設調整。</li>
+                  <li><b>體力條</b>位在比分下方（滿格 100）：拉鋸戰中衝刺、跳殺與魚躍會快速消耗體力，體力變黃變紅後會變慢、變軟且打不準；<b>電腦也會累</b>，前後調動能消耗對手體力。</li>
+                </ul>
+              </div>
+
+              <h3>五項能力值影響一覽</h3>
+              <table class="keys">
+                <tr><td><b class="tag t-purple">體力</b></td><td>減少衝刺、跳躍、魚躍與擊球的體力消耗，並加快站立、走動與死球時的體力回復。</td></tr>
+                <tr><td><b class="tag t-yellow">反應</b></td><td>放寬 PERFECT／GOOD 擊球時機窗、擴大揮拍與魚躍救球範圍、縮短魚躍起身時間（手機模式亦加快自動跑位反應）。</td></tr>
+                <tr><td><b class="tag t-blue">速度</b></td><td>提高基礎走路與衝刺跑速、加快起步與急停加速，並小幅提升魚躍滑行速度。</td></tr>
+                <tr><td><b class="tag t-red">力量</b></td><td>增強各種球路的出球速度、提高跳殺起跳初速，並加快左鍵蓄力條充能速度。</td></tr>
+                <tr><td><b class="tag t-green">控制</b></td><td>縮小擊球落點誤差，並讓吊球／放網過網弧線更低、更貼網。</td></tr>
+              </table>
+
+              <h3>體力條狀態速覽</h3>
+              <div class="timing">
+                <span class="t-stam-hi">綠色</span><span>55 以上：狀態正常</span>
+                <span class="t-stam-mid">黃色</span><span>30～55：跑得慢一點（低於 50 開始）、球變輕（低於 40 開始）</span>
+                <span class="t-stam-low">紅色</span><span>30 以下：還會打不準，越低越偏</span>
+                <span class="t-stam-out">閃紅框</span><span>體力用光：不能衝刺，要回到 25 才能再衝</span>
+              </div>
+
+              <div class="man-divider">詳細數值與公式</div>
+
+              <h3>體力消耗與回復明細</h3>
+              <table class="keys">
+                <tr><td>衝刺／跳／魚躍</td><td>衝刺每秒 <b>13</b>、跳躍每次 <b>7</b>、魚躍救球每次 <b>13</b></td></tr>
+                <tr><td>各球路消耗</td><td>跳殺 <b>12</b>、殺球 <b>6</b>、點殺 <b>3.5</b>、高遠／挑球／平抽 <b>3</b>、吊球 <b>2</b>、放網／擋網 <b>1.5</b></td></tr>
+                <tr><td>回復速度</td><td>死球／準備發球每秒 <b>16</b>（最快）、對打中站立每秒 <b>6</b>、走動每秒 <b>2</b></td></tr>
+                <tr><td>電腦體力機制</td><td>電腦跑動與擊球套用相同耗體規則；自由對打電腦與玩家共用同一套能力公式（傳奇為各項 <b>100</b>）。</td></tr>
+              </table>
+
+              <h3>邊際效應（超過 100 開始遞減，玩家與電腦皆適用）</h3>
+              <p>能力值在 <b>0 ～ 100</b> 之間每一點都是 <b>100% 完整效果</b>；超過 <b>100</b> 後依然會變強，但堆得越高、每一點的實際增益會逐漸變少：</p>
+              <div class="formula-box">
+                <div><b>① 先算「有效點數」</b>（100 以下不變，超過 100 才套用邊際遞減）：</div>
+                <div><code>100 以下</code>：<code>有效點數 = 能力值</code></div>
+                <div><code>100 以上</code>：<code>有效點數 = 100 + 超出點數 ÷ (1 + 超出點數 ÷ 100)</code></div>
+                <div style="margin-top:6px;color:#4b5778">實際對照：<b>100 → 100</b>　｜　<b>125 → 120</b>　｜　<b>150 → 133.3</b>　｜　<b>200 → 150</b></div>
+              </div>
+
+              <h3>怎麼換算成比賽倍率？（白話版）</h3>
+              <p>全部以 <b>50 = 1.00×（100%）</b> 當基準，超過 50 時<b>每多 10 有效點數</b>的固定增益如下：</p>
+              <div class="formula-box">
+                <div><b>② 再算「能力倍率」</b>：<code>倍率 = 1.00 + (有效點數 − 50) ÷ 10 × 每 10 點增幅</code></div>
+                <div style="margin-top:4px;color:#4b5778">（低於 50 時，則依下表從 50 往 0 等比例遞減）</div>
+              </div>
+
+              <table class="shots">
+                <thead><tr><th>能力</th><th>每多 10 有效點（50 以上）</th><th>實際倍率（0 / 50基準 / 100 / 150 / 200）</th></tr></thead>
+                <tr>
+                  <td><b class="tag t-purple">體力</b></td>
+                  <td>耗體 <b>−5.5%</b>、回體 <b>+5.5%</b></td>
+                  <td>耗體：1.45× / 1.00× / 0.73× / 0.54× / 0.45×<br>回體：0.70× / 1.00× / 1.28× / 1.46× / 1.55×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-yellow">反應</b></td>
+                  <td>時機窗 <b>+4.5%</b>、揮拍/魚躍範圍 <b>+2.0%</b><br>魚躍起身時間 <b>−2.8%</b></td>
+                  <td>時機：0.75× / 1.00× / 1.23× / 1.38× / 1.45×<br>範圍：0.88× / 1.00× / 1.10× / 1.17× / 1.20×<br>起身：1.25× / 1.00× / 0.86× / 0.77× / 0.72×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-blue">速度</b></td>
+                  <td>跑速 <b>+3.2%</b>、起步加速 <b>+3.5%</b><br>（魚躍滑行速度為 <code>√跑速倍率</code>）</td>
+                  <td>跑速：0.78× / 1.00× / 1.16× / 1.27× / 1.32×<br>加速：0.80× / 1.00× / 1.18× / 1.29× / 1.35×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-red">力量</b></td>
+                  <td>球速 <b>+2.4%</b>、起跳初速 <b>+1.8%</b><br>蓄力充能速度 <b>+3.0%</b></td>
+                  <td>球速：0.84× / 1.00× / 1.12× / 1.20× / 1.24×<br>起跳：0.88× / 1.00× / 1.09× / 1.15× / 1.18×<br>蓄力：0.80× / 1.00× / 1.15× / 1.25× / 1.30×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-green">控制</b></td>
+                  <td>落點誤差 <b>−6.5%</b><br>吊球／放網過網餘裕 <b>−3.0%</b>（越低越貼網）</td>
+                  <td>誤差：1.55× / 1.00× / 0.68× / 0.46× / 0.35×<br>過網：1.35× / 1.00× / 0.85× / 0.75× / 0.70×</td>
+                </tr>
+              </table>
+
+              <h3>套用到比賽中的算式</h3>
+              <table class="keys">
+                <tr><td>移動速度</td><td>走路 <code>4.0</code>／衝刺 <code>5.7 m/s</code> × 跑速倍率 × 體力移速係數（體力低於 50 開始降速，最低 0.72×）</td></tr>
+                <tr><td>擊球速度</td><td>球路基礎速 × 擊球時機倍率 × 力量球速倍率 × 體力力量係數（體力低於 40 開始變軟，最低 0.84×）</td></tr>
+                <tr><td>落點誤差</td><td>時機基礎誤差（PERFECT <code>0.12 m</code>／GOOD <code>0.45 m</code>）× 控制誤差倍率（體力低於 30 會再額外偏移）</td></tr>
+                <tr><td>時機與揮拍</td><td>時機窗 = 基礎時機窗 × 反應時機倍率；揮拍半徑 = <code>1.0 m</code>（低球 <code>1.3 m</code>）× 反應範圍倍率</td></tr>
+                <tr><td>體力消耗／回復</td><td>各項體力消耗 × 體力耗體倍率；各項體力回復 × 體力回體倍率</td></tr>
+                <tr><td>技能獨立乘區</td><td>技能卡的百分比增強直接乘於最終能力倍率，<b>不受 100 以上遞減影響</b></td></tr>
+              </table>
+            </div>
+
+            <!-- 角色子頁 2：技能卡 -->
+            <div class="man-subpane" data-mpane="1">
+              <div class="man-overview">
+                <h3>快速觀念：技能卡系統</h3>
+                <ul>
+                  <li>技能卡分為<b>主動技能</b>與<b>被動技能</b>兩大類，每張卡都包含<b>代價</b>（祈點、能力扣減、耗體或條件限制）與強力<b>增益</b>。</li>
+                  <li><b>主動技能</b>於比賽中按鍵盤上排 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>（或點擊左側技能圖示）啟動，具持續時間與冷卻；<b>被動技能</b>裝備後自動生效或達標即觸發。</li>
+                  <li>每位角色最多攜帶 <b>3 張</b>：第 1 槽<b>永久免費常駐</b>，第 2、3 槽各可花費 <b>50</b> 祈點獨立解鎖，且隨時可退回領回祈點。</li>
+                </ul>
+              </div>
+
+              <h3>主動 vs 被動差在哪？</h3>
+              <table class="keys">
+                <tr><td><b class="tag t-yellow">主動技能</b></td><td>依裝備卡槽對應上排 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 鍵施放（非數字鍵盤）。包含爆發強化、子彈時間減速球、瞬移救球、壓制對手、隱藏落點、縮短冷卻等多元戰術。</td></tr>
+                <tr><td><b class="tag t-blue">被動技能</b></td><td>無需手動按鍵，整場常駐或隨條件自動觸發（例如連擊疊加、落後爆發、低體力加速、網前／後場專精、擊球吸血、力竭重生、每球抽籤等）。</td></tr>
+              </table>
+
+              <div class="man-divider">詳細操作與規則</div>
+
+              <h3>圖鑑與裝備操作</h3>
+              <table class="keys">
+                <tr><td>圖鑑檢視</td><td>上方可用「<b>全部／主動／被動</b>」篩選；<b>單擊</b>卡片放大看詳情，詳情內支援<b>滑鼠滾輪、左右拖曳、左右箭頭與方向鍵</b>切換上下張。</td></tr>
+                <tr><td>裝備／卸下</td><td>在圖鑑內<b>雙擊卡片</b>、<b>拖曳到卡槽</b>，或在詳情內按裝備鍵即可裝備；卡槽全滿時需先卸下現有卡片才能裝新卡（不會自動覆蓋）。</td></tr>
+                <tr><td>管理攜帶技能</td><td>已裝備的卡槽可<b>拖曳互換位置</b>（調整對應 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 按鍵）；<b>單擊</b>檢視該卡詳情（鎖定單張）、<b>雙擊</b>直接取消裝備。</td></tr>
+                <tr><td>自訂對手技能</td><td>在「自訂難度 → 技能卡」中可為電腦配置最多 3 張技能卡（不花費祈點），電腦也會依戰況智慧啟動主動技能。</td></tr>
+              </table>
+
+              <h3>比賽內介面與計算規則</h3>
+              <ul>
+                <li><b>左右兩側快捷列</b>：畫面左側為玩家 1／2／3 卡槽、右側為電腦 1／2／3 卡槽；非主動技能或空槽會呈現暗化，主動技則即時顯示就緒、持續進度與冷卻倒數。</li>
+                <li><b>記分板兩側狀態欄</b>：主動技能僅在「開啟作用中」或「後遺症虛弱中」出現並同步讀秒；條件型被動會在觸發時亮起顯示當前增益或層數。</li>
+                <li><b>獨立乘區結算</b>：技能卡的百分比增益（如「閃耀」全屬性 +30%）套用於<b>獨立乘區</b>，完整生效、不受能力超過 100 的遞減影響；同時觸發多張百分比增益時會先加算再一次相乘。</li>
+              </ul>
+
+              <h3>常見搭配方向</h3>
+              <table class="keys">
+                <tr><td><b class="tag t-red">快攻爆發</b></td><td><b>奇襲</b>＋<b>雷殛</b>＋<b>瞬步</b>：搶前 3 拍高速高壓終結回合。</td></tr>
+                <tr><td><b class="tag t-purple">長回合拉鋸</b></td><td><b>枷鎖</b>＋<b>連韻</b>＋<b>嗜血</b>／<b>止水</b>：拍數越長越強，耗乾對手體力。</td></tr>
+                <tr><td><b class="tag t-yellow">逆風反打</b></td><td><b>燃血</b>＋<b>飛燕</b>＋<b>鳳凰</b>／<b>破曉</b>：落後或殘體力時越戰越勇。</td></tr>
+                <tr><td><b class="tag t-green">戰術控場</b></td><td><b>時滯</b>＋<b>重壓</b>＋<b>幻影</b>／<b>鏡像</b>：干擾對手節奏與落點判斷、反制對手開技。</td></tr>
+              </table>
+            </div>
+          </article>
+          <!-- ======== English ======== -->
+          <article lang="en" data-page="start">
+            <p class="crumb">PC ›</p>
+            <h3>Three steps to hit a shot</h3>
+            <ol class="steps">
+              <li><b>Run to it</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move. A ring lights up under your feet when the shuttle is in reach</span></li>
+              <li><b>Aim</b><span>Move the <span class="mouse">mouse</span>. The crosshair on the other side is where your shot goes</span></li>
+              <li><b>Swing</b><span><span class="mouse">Left click</span> hits hard (smash, clear), <span class="mouse">right click</span> hits soft (drop, net shot)</span></li>
+            </ol>
+            <p class="note">Which shot you play depends on three things: <b>how high the shuttle is</b>, <b>which button you press</b> and <b>how far your aim is from the net</b>. See “Shots &amp; targets”.</p>
+          </article>
+
+          <article lang="en" data-page="controls">
+            <p class="crumb">PC ›</p>
+            <h3>Left hand runs, right hand hits</h3>
+            <table class="keys">
+              <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>Move (<kbd>W</kbd> toward the net, <kbd>S</kbd> toward the back)</td></tr>
+              <tr><td>Hold <kbd>Shift</kbd></td><td>Sprint: faster, but drains stamina</td></tr>
+              <tr><td><span class="mouse">Move mouse</span></td><td>Move the aim. Change its speed in Settings → Mouse sensitivity</td></tr>
+              <tr><td>Hold → release <span class="mouse">left click</span></td><td>Power shots: smash, clear, drive, lift. Hold to charge, release to hit</td></tr>
+              <tr><td><span class="mouse">Right click</span></td><td>Soft shots: drop, net shot, block. Right click while charging = cancel and drop instead (a feint)</td></tr>
+              <tr><td><kbd class="wide">Space</kbd></td><td>Jump. Left click in the air = jump smash</td></tr>
+              <tr><td><span class="mouse">Left / right click</span> while running</td><td>Dive: only when the shuttle is about to land out of reach but close enough to dive for</td></tr>
+              <tr><td><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (top row)</td><td>Activate the <b>active skill</b> in slot 1–3 (slots without an active skill do nothing)</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Pause and release the cursor</td></tr>
+            </table>
+          </article>
+
+          <article lang="en" data-page="shots">
+            <p class="crumb">PC ›</p>
+            <h3>Overhead shuttles</h3>
+            <div class="court-row">
+              <svg class="court-svg" viewBox="0 0 599 407" role="img" aria-label="Overhead shots: the further your aim from the net, the deeper the shot">
+<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
+<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
+<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
+<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
+<text x="222.5" y="387.0" class="cs-net">Net (you are on this side)</text>
+<line x1="70" y1="316.0" x2="585.0" y2="316.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="320.0" class="cs-mark">0.9</text>
+<line x1="70" y1="201.0" x2="585.0" y2="201.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="205.0" class="cs-mark strong">3.2</text>
+<line x1="70" y1="151.0" x2="585.0" y2="151.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="155.0" class="cs-mark strong">4.2</text>
+<line x1="70" y1="26.0" x2="585.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="30.0" class="cs-mark">6.7</text>
+<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="407.0" y="201.0" width="44" height="115.0" rx="7" fill="#13b38a" opacity=".92"/>
+<text x="429.0" y="263.5" class="cs-col">Drop</text>
+<text x="429.0" y="387.0" class="cs-colnote">Right</text>
+<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="471.0" y="151.0" width="44" height="210.0" rx="7" fill="#ff4d5e" opacity=".92"/>
+<text x="493.0" y="261.0" class="cs-col">Smash</text>
+<text x="493.0" y="387.0" class="cs-colnote">Left</text>
+<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="535.0" y="26.0" width="44" height="125.0" rx="7" fill="#2f7bff" opacity=".92"/>
+<text x="557.0" y="93.5" class="cs-col">Clear</text>
+<text x="557.0" y="387.0" class="cs-colnote">Left</text>
+<text x="222.5" y="48.0" class="cs-name">Back line 6.7 m</text>
+<text x="222.5" y="280.0" class="cs-name">Short service line 1.98 m</text>
+</svg>
+              <div class="court-text">
+                <p>When the shuttle is <b>above your head</b>, <b>the further your aim from the net, the deeper it lands</b>:</p>
+                <ul>
+                  <li><b class="tag t-green">Drop</b> Right click. From 0.9 m up to <b>3.2 m</b> (about 1.2 m behind the short service line). Aiming deeper still stops at 3.2 m</li>
+                  <li><b class="tag t-red">Smash</b> Left click with the aim <b>within 4.2 m</b>. Over half charge is a full smash, under half a half smash (slower, shorter, sharper)</li>
+                  <li><b class="tag t-blue">Clear</b> Left click with the aim <b>beyond 4.2 m</b>. Past the back line (6.7 m) it goes out</li>
+                  <li><b class="tag t-red">Jump smash</b> Jump with Space, then left click. Always a jump smash wherever you aim</li>
+                </ul>
+              </div>
+            </div>
+
+            <h3>Below chest height (underhand)</h3>
+            <div class="court-row">
+              <svg class="court-svg" viewBox="0 0 663 407" role="img" aria-label="Shots below chest height">
+<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
+<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
+<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
+<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
+<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
+<text x="222.5" y="387.0" class="cs-net">Net (you are on this side)</text>
+<line x1="70" y1="326.0" x2="649.0" y2="326.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="330.0" class="cs-mark">0.7</text>
+<line x1="70" y1="291.0" x2="649.0" y2="291.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="295.0" class="cs-mark strong">1.4</text>
+<line x1="70" y1="231.0" x2="649.0" y2="231.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="235.0" class="cs-mark strong">2.6</text>
+<line x1="70" y1="131.00000000000003" x2="649.0" y2="131.00000000000003" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
+<text x="62" y="135.00000000000003" class="cs-mark strong">4.6</text>
+<line x1="70" y1="26.0" x2="649.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
+<text x="62" y="30.0" class="cs-mark">6.7</text>
+<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="407.0" y="291.0" width="44" height="35.0" rx="7" fill="#13b38a" opacity=".92"/>
+<text x="429.0" y="313.5" class="cs-col">Net</text>
+<text x="429.0" y="387.0" class="cs-colnote">Right</text>
+<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="471.0" y="231.0" width="44" height="90.0" rx="7" fill="#f0a400" opacity=".92"/>
+<text x="493.0" y="281.0" class="cs-col">Block</text>
+<text x="493.0" y="387.0" class="cs-colnote">Right</text>
+<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="535.0" y="26.0" width="44" height="335.0" rx="7" fill="#8b5cf6" opacity=".92"/>
+<text x="557.0" y="198.5" class="cs-col">Drive</text>
+<text x="557.0" y="387.0" class="cs-colnote">Left</text>
+<rect x="593.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
+<rect x="599.0" y="26.0" width="44" height="105.00000000000003" rx="7" fill="#2f7bff" opacity=".92"/>
+<text x="621.0" y="83.50000000000001" class="cs-col">Lift</text>
+<text x="621.0" y="387.0" class="cs-colnote">Left</text>
+<text x="222.5" y="48.0" class="cs-name">Back line 6.7 m</text>
+<text x="222.5" y="280.0" class="cs-name">Short service line 1.98 m</text>
+</svg>
+              <div class="court-text">
+                <ul>
+                  <li><b class="tag t-green">Net shot</b> Right click at the net when the shuttle is low. Lands 0.7–1.4 m, skimming the tape</li>
+                  <li><b class="tag t-yellow">Block</b> Right click anywhere else. Chest-high lands 0.8–2.4 m, below the waist 1.2–2.6 m</li>
+                  <li><b class="tag t-purple">Drive</b> Left click with the shuttle at chest height when you are not at the net. Goes to your aim, short or deep</li>
+                  <li><b class="tag t-blue">Lift</b> Left click below the waist, or below the chest at the net. Always goes deep: at least <b>4.6 m</b>, deeper if you aim deeper</li>
+                </ul>
+              </div>
+            </div>
+
+            <h3>Aim near the net and left click?</h3>
+            <table class="keys">
+              <tr><td>Shuttle overhead</td><td><b class="tag t-red">Smash</b> (or half smash) straight down near the net, the steepest angle</td></tr>
+              <tr><td>Chest height, mid or back court</td><td><b class="tag t-purple">Drive</b>, flat to the front</td></tr>
+              <tr><td>Below the waist, or you are at the net</td><td><b class="tag t-blue">Lift</b>, to 4.6 m or deeper even when aiming at the net</td></tr>
+            </table>
+            <p class="note">Left and right follow your aim. All distances are measured from the net toward the opponent's back line.</p>
+          </article>
+
+          <article lang="en" data-page="timing">
+            <p class="crumb">PC ›</p>
+            <h3>Charging (hold left click)</h3>
+            <ul>
+              <li>The bar fills in about 0.8 s, holds briefly, then drops. Release when it is full</li>
+              <li><b>Smash</b>: more charge, more speed. Over half is a full smash, under half a half smash</li>
+              <li><b>Clear and lift</b>: more charge makes it flatter and faster; little charge is a high, slow defensive shot</li>
+              <li>Hold left click while running to a low shuttle and it lifts automatically just before it lands</li>
+              <li>Right click while charging: cancel and play a drop</li>
+            </ul>
+            <h3>Hit timing</h3>
+            <div class="timing">
+              <span class="t-perfect">PERFECT</span><span>Release within 0.06 s of the shuttle entering your reach (when the ring under your feet lights up): fastest and most accurate</span>
+              <span class="t-good">GOOD</span><span>Within 0.14 s: normal</span>
+              <span class="t-early">EARLY</span><span>Released too soon: slower and off target. Even earlier is a miss</span>
+              <span class="t-late">LATE</span><span>Released after the shuttle arrived: slower still, off target, may go out</span>
+            </div>
+            <p class="note">Low shuttles (below the chest) are more forgiving: PERFECT within 0.08 s, GOOD within 0.2 s.</p>
+            <h3>Drop timing</h3>
+            <ul>
+              <li><b>PERFECT</b>: the lowest, flattest arc. Hit high enough (jumping, or taking it early) and it goes straight down (fast drop); it may land up to 1 m deeper than your aim</li>
+              <li><b>GOOD</b>: a slightly higher arc, easier to return</li>
+              <li><b>EARLY / LATE</b>: a rushed shot that floats high, misses the target, maybe out</li>
+              <li>The lower your contact point, the more it must rise to clear the net: a low drop from the back court always arcs higher</li>
+            </ul>
+          </article>
+
+          <article lang="en" data-page="serve">
+            <p class="crumb">PC ›</p>
+            <h3>Serving</h3>
+            <table class="keys">
+              <tr><td>Hold → release <span class="mouse">left click</span></td><td><b>High serve</b>: high and deep, the safest</td></tr>
+              <tr><td><span class="mouse">Right click</span></td><td><b>Short serve</b>: just clears the net, lands past the short service line</td></tr>
+              <tr><td><span class="mouse">Mouse</span></td><td>Aim at the <b>diagonal</b> service court: yellow aim = in, red = fault</td></tr>
+              <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Move within your own service court before serving (no leaving it, no jumping). Serving from deeper adds power automatically</td></tr>
+            </table>
+            <p class="note">For serving rules (which side, service court size) see “Rules &amp; tips”.</p>
+          </article>
+
+          <article lang="en" data-page="m-start">
+            <p class="crumb">Mobile ›</p>
+            <h3>Your player runs, you just swipe</h3>
+            <ol class="steps">
+              <li><b>Hold it upright</b><span>Touch controls switch on automatically on a phone</span></li>
+              <li><b>Watch</b><span>Your player runs to the shuttle by itself</span></li>
+              <li><b>Swipe</b><span>When the shuttle comes, swipe <b>anywhere</b> on the screen to hit</span></li>
+            </ol>
+            <p class="note">Swipe up for power shots (smash, clear, lift), down for soft shots (drop, net shot). Direction follows your finger; length sets the depth.</p>
+            <ul>
+              <li>Tap the <b>❚❚</b> button to pause</li>
+            </ul>
+          </article>
+
+          <article lang="en" data-page="m-shots">
+            <p class="crumb">Mobile ›</p>
+            <h3>Gestures and shots</h3>
+            <table class="shots">
+              <thead><tr><th>Gesture</th><th>Overhead</th><th>Below chest</th></tr></thead>
+              <tr><td><b class="tag t-red">Quick flick up</b></td><td>Smash (short = half smash, long = full smash)</td><td>Lift (chest height mid-court = drive)</td></tr>
+              <tr><td><b class="tag t-blue">Slow push up</b></td><td>Clear</td><td>Lift</td></tr>
+              <tr><td><b class="tag t-green">Swipe down</b></td><td>Drop</td><td>Net shot / block</td></tr>
+            </table>
+            <h3>Where it lands</h3>
+            <ul>
+              <li><b>Direction</b>: the shuttle follows your finger. Straight swipes go down the line; too diagonal goes out. Drops and net shots turn a little less than your finger</li>
+              <li><b>Length</b>: a longer swipe lands deeper. A small flick down is a tight net shot, a long swipe down drops to mid-court</li>
+              <li><b>Landing ring</b>: appears while swiping. Yellow = in, red = out. Adjust before lifting your finger</li>
+              <li><b>Speed</b>: a faster swipe smashes harder</li>
+            </ul>
+          </article>
+
+          <article lang="en" data-page="m-serve">
+            <p class="crumb">Mobile ›</p>
+            <h3>Timing</h3>
+            <ul>
+              <li>You can swipe as soon as the shuttle is coming; your player hits when it arrives</li>
+              <li>Swiping within 0.4 s of it arriving is the most accurate (PERFECT), within 0.9 s is GOOD. Earlier becomes EARLY: softer and less accurate</li>
+              <li>A PERFECT drop has the lowest, flattest arc (straight down when hit high); GOOD is a bit higher; EARLY floats and misses</li>
+            </ul>
+            <h3>Serving</h3>
+            <ul>
+              <li>Swipe up = high serve, swipe down = short serve, diagonal changes left/right</li>
+              <li>On mobile, serves always land in the service court (only rally shots can go out)</li>
+            </ul>
+          </article>
+
+          <article lang="en" data-page="rules">
+            <h3>Scoring (free play)</h3>
+            <ul>
+              <li>Every rally scores a point. The winner serves next. No game limit</li>
+              <li>You lose the point if the shuttle lands on your side, you hit it out, it fails to cross or catches the net, or your serve misses the diagonal service court</li>
+              <li>On the line is in</li>
+            </ul>
+            <h3>Serving rules (singles)</h3>
+            <ul>
+              <li>Server's score <b>even</b>: serve from the <b>right</b>. <b>Odd</b>: from the <b>left</b>. Serve to the <b>diagonal</b> service court</li>
+              <li>Service court: from the short service line (1.98 m) to the back line (6.7 m), between the center line and the singles side line. Lines are in</li>
+            </ul>
+            <h3>Reading the shuttle</h3>
+            <ul>
+              <li>The <b>shadow</b> shows where the shuttle is; the closer the shadow, the lower the shuttle</li>
+              <li>When the shuttle leaves the screen, an arrow with its height appears at the edge</li>
+              <li>Turn the landing marker on or off in Settings. Turn it off for more challenge</li>
+            </ul>
+            <h3>Tactics</h3>
+            <ul>
+              <li><b>Recover to center</b> after every shot</li>
+              <li><b>Move them front and back</b>: mix clears and drops to tire your opponent</li>
+              <li><b>Feint</b>: a drop looks like a clear, so the CPU often steps back first</li>
+              <li><b>Hit the gaps</b>: drop when they are deep, push deep when they come to the net</li>
+            </ul>
+            <h3>CPU opponent</h3>
+            <ul>
+              <li>It leaves shuttles that are clearly out; weaker CPUs misjudge line shots more often</li>
+              <li>Start with Rookie or Amateur</li>
+            </ul>
+          </article>
+          <article lang="en" data-page="character">
+            <div class="man-char-bar">
+              <div class="char-pill-toggle man-char-toggle" data-page="0" role="tablist" aria-label="Character guide tabs">
+                <span class="cpt-thumb" aria-hidden="true"></span>
+                <button type="button" role="tab" data-mpage="0" class="active" aria-selected="true">Stats</button>
+                <button type="button" role="tab" data-mpage="1" aria-selected="false">Skill Cards</button>
+              </div>
+              <span class="man-char-hint">Quick overview first · Details below</span>
+            </div>
+
+            <div class="man-subpane active" data-mpane="0">
+              <div class="man-overview">
+                <h3>Quick Overview: Stats, Points &amp; Stamina</h3>
+                <ul>
+                  <li>Open <b>Character</b> from the main menu to distribute five stats: <b>Stamina, React, Speed, Power, Control</b> (default <b>50</b>, range <b>0–150</b>; Custom CPU up to <b>200</b>).</li>
+                  <li>Your total budget is <b>350 points</b> (including <b>100 bonus points</b>), shared across stats, extra skill slots, and skill card costs — freely refundable anytime.</li>
+                  <li><b>Stamina bar</b> sits under each score (100 max): sprinting, jumping, diving, and hard hits drain stamina. Low stamina slows movement, softens shots, and widens scatter; the <b>CPU tires by the same rules</b>.</li>
+                </ul>
+              </div>
+
+              <h3>What each stat affects</h3>
+              <table class="keys">
+                <tr><td><b class="tag t-purple">Stamina</b></td><td>Reduces stamina drain from sprinting, jumping, diving, and hitting, and speeds up stamina recovery.</td></tr>
+                <tr><td><b class="tag t-yellow">React</b></td><td>Widens PERFECT / GOOD hit timing windows, increases swing and dive reach, and shortens dive recovery (plus faster auto-move reaction on mobile).</td></tr>
+                <tr><td><b class="tag t-blue">Speed</b></td><td>Increases base walk and sprint speed, improves acceleration/stopping, and slightly boosts dive slide speed.</td></tr>
+                <tr><td><b class="tag t-red">Power</b></td><td>Increases shot velocity across strokes, raises jump height for jump smashes, and speeds up charge bar fill rate.</td></tr>
+                <tr><td><b class="tag t-green">Control</b></td><td>Reduces random landing scatter and keeps drops and net shots lower and tighter over the tape.</td></tr>
+              </table>
+
+              <h3>Stamina zones</h3>
+              <div class="timing">
+                <span class="t-stam-hi">Green</span><span>55 and up: normal</span>
+                <span class="t-stam-mid">Yellow</span><span>30–55: slower running (from 50) and softer shots (from 40)</span>
+                <span class="t-stam-low">Red</span><span>Below 30: shots also lose accuracy, more the lower it goes</span>
+                <span class="t-stam-out">Flashing</span><span>Out of stamina: no sprinting until it is back to 25</span>
+              </div>
+
+              <div class="man-divider">Detailed Numbers &amp; Formulas</div>
+
+              <h3>Stamina costs &amp; recovery</h3>
+              <table class="keys">
+                <tr><td>Move actions</td><td>Sprint <b>13/s</b>, Jump <b>7</b>, Dive <b>13</b></td></tr>
+                <tr><td>Shots</td><td>Jump smash <b>12</b>, smash <b>6</b>, half smash <b>3.5</b>, clear / lift / drive <b>3</b>, drop <b>2</b>, net / block <b>1.5</b></td></tr>
+                <tr><td>Recovery</td><td>Between rallies / serve <b>16/s</b> (fastest), standing still <b>6/s</b>, walking <b>2/s</b></td></tr>
+                <tr><td>CPU stamina</td><td>CPUs follow identical stamina rules and stat formulas (Legend = <b>100</b> in every stat).</td></tr>
+              </table>
+
+              <h3>Diminishing returns (above 100, Player &amp; CPU)</h3>
+              <p>Every point from <b>0 to 100</b> gives <b>100% full value</b>. Above <b>100</b>, extra points still help, but each additional point gives gradually less:</p>
+              <div class="formula-box">
+                <div><b>Step 1 — Effective Points:</b></div>
+                <div><code>Up to 100</code>: <code>effective = stat</code></div>
+                <div><code>Above 100</code>: <code>effective = 100 + excess ÷ (1 + excess ÷ 100)</code></div>
+                <div style="margin-top:6px;color:#4b5778">Examples: <b>100 → 100</b> · <b>125 → 120</b> · <b>150 → 133.3</b> · <b>200 → 150</b></div>
+              </div>
+
+              <h3>How points become multipliers (simple rule)</h3>
+              <p><b>50 points = 1.00×</b>. Above 50, every <b>+10 effective points</b> adds a fixed percentage:</p>
+              <div class="formula-box">
+                <div><b>Step 2 — Multiplier:</b> <code>mult = 1.00 + (effective − 50) ÷ 10 × gain per 10 pts</code></div>
+                <div style="margin-top:4px;color:#4b5778">(Below 50, it scales linearly down toward the 0-point value in the table below.)</div>
+              </div>
+
+              <table class="shots">
+                <thead><tr><th>Stat</th><th>Per +10 effective pts (above 50)</th><th>Multipliers (0 / 50 / 100 / 150 / 200)</th></tr></thead>
+                <tr>
+                  <td><b class="tag t-purple">Stamina</b></td>
+                  <td>Drain <b>−5.5%</b>, Regen <b>+5.5%</b></td>
+                  <td>Drain: 1.45× / 1.00× / 0.73× / 0.54× / 0.45×<br>Regen: 0.70× / 1.00× / 1.28× / 1.46× / 1.55×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-yellow">React</b></td>
+                  <td>Timing window <b>+4.5%</b>, Reach <b>+2.0%</b><br>Dive recovery time <b>−2.8%</b></td>
+                  <td>Timing: 0.75× / 1.00× / 1.23× / 1.38× / 1.45×<br>Reach: 0.88× / 1.00× / 1.10× / 1.17× / 1.20×<br>Recovery: 1.25× / 1.00× / 0.86× / 0.77× / 0.72×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-blue">Speed</b></td>
+                  <td>Move speed <b>+3.2%</b>, Accel <b>+3.5%</b><br>(Dive slide scales by <code>√Move mult</code>)</td>
+                  <td>Move: 0.78× / 1.00× / 1.16× / 1.27× / 1.32×<br>Accel: 0.80× / 1.00× / 1.18× / 1.29× / 1.35×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-red">Power</b></td>
+                  <td>Shot speed <b>+2.4%</b>, Jump vel <b>+1.8%</b><br>Charge fill rate <b>+3.0%</b></td>
+                  <td>Shot: 0.84× / 1.00× / 1.12× / 1.20× / 1.24×<br>Jump: 0.88× / 1.00× / 1.09× / 1.15× / 1.18×<br>Charge: 0.80× / 1.00× / 1.15× / 1.25× / 1.30×</td>
+                </tr>
+                <tr>
+                  <td><b class="tag t-green">Control</b></td>
+                  <td>Landing scatter <b>−6.5%</b><br>Soft-shot net margin <b>−3.0%</b> (tighter)</td>
+                  <td>Scatter: 1.55× / 1.00× / 0.68× / 0.46× / 0.35×<br>Net margin: 1.35× / 1.00× / 0.85× / 0.75× / 0.70×</td>
+                </tr>
+              </table>
+
+              <h3>In-match formulas</h3>
+              <table class="keys">
+                <tr><td>Move speed</td><td>Walk <code>4.0</code> / Sprint <code>5.7 m/s</code> × Speed mult × Stamina speed factor (slows below 50 stamina, min 0.72×)</td></tr>
+                <tr><td>Shot speed</td><td>Stroke base × Timing mult × Power mult × Stamina power factor (softens below 40 stamina, min 0.84×)</td></tr>
+                <tr><td>Landing scatter</td><td>Timing base scatter (PERFECT <code>0.12 m</code> / GOOD <code>0.45 m</code>) × Control scatter mult (+ extra error below 30 stamina)</td></tr>
+                <tr><td>Timing &amp; reach</td><td>Timing window = base × React timing mult; Reach = <code>1.0 m</code> (<code>1.3 m</code> low) × React reach mult</td></tr>
+                <tr><td>Stamina</td><td>Drain = base drain × Stamina drain mult; Regen = base regen × Stamina regen mult</td></tr>
+                <tr><td>Skill Multiplier</td><td>Percentage buffs from skills apply in an <b>independent multiplier zone</b> and bypass diminishing returns</td></tr>
+              </table>
+            </div>
+
+            <div class="man-subpane" data-mpane="1">
+              <div class="man-overview">
+                <h3>Quick Overview: Skill Cards</h3>
+                <ul>
+                  <li>Skill cards come in <b>Active</b> and <b>Passive</b> types, each pairing a clear <b>Cost</b> (points, stat tradeoff, stamina, or downside) with a strong <b>Bonus</b>.</li>
+                  <li><b>Active skills</b> are triggered with top-row keys <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (or clicking the left hotbar) with a duration and cooldown; <b>Passive skills</b> work automatically or trigger on conditions.</li>
+                  <li>Carry up to <b>3 cards</b>: Slot 1 is permanently free; Slots 2 &amp; 3 can be unlocked independently for <b>50 pts</b> each (refundable anytime).</li>
+                </ul>
+              </div>
+
+              <h3>Active vs Passive</h3>
+              <table class="keys">
+                <tr><td><b class="tag t-yellow">Active</b></td><td>Cast with top-row <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> matching slot order — all-stat bursts, bullet-time slow-mo, instant teleport rescue, gravity debuff, mirage marker hide, cooldown reduction, and more.</td></tr>
+                <tr><td><b class="tag t-blue">Passive</b></td><td>Always-on or conditional triggers — rally stacks, comeback scaling, low-stamina agility, net/baseline mastery, stamina leech, exhaustion rebirth, per-rally rolls, and more.</td></tr>
+              </table>
+
+              <div class="man-divider">Detailed Controls &amp; Mechanics</div>
+
+              <h3>Library &amp; Slot Controls</h3>
+              <table class="keys">
+                <tr><td>Browsing</td><td>Filter by <b>All / Active / Passive</b>; <b>single-click</b> any library card to inspect details and browse with scroll wheel, drag, arrows, or left/right keys.</td></tr>
+                <tr><td>Equipping</td><td><b>Double-click</b> or <b>drag</b> a library card into an empty unlocked slot (full slots must be unequipped first — existing cards are never overwritten).</td></tr>
+                <tr><td>Equipped slots</td><td><b>Drag</b> equipped slots to swap <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> order; <b>single-click</b> to inspect that card (locked view); <b>double-click</b> to unequip.</td></tr>
+                <tr><td>Custom CPU</td><td>Equip up to 3 free skill cards on Custom opponents — CPUs activate them tactically during rallies.</td></tr>
+              </table>
+
+              <h3>HUD &amp; Multiplier Rules</h3>
+              <ul>
+                <li><b>Side hotbars</b>: Player slots 1–3 on the left, CPU slots 1–3 on the right. Non-active or empty slots dim out; active skills display ready state, active timer, and cooldown.</li>
+                <li><b>Scoreboard status chips</b>: Active skills appear beside the scoreboard only while active or weakened; conditional passives light up when triggered.</li>
+                <li><b>Independent multiplier zone</b>: Percentage buffs from skills multiply final stat output directly without hitting 100+ diminishing returns (multiple buffs add together first).</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 技能卡放大檢視 ========== -->
+  <div class="skill-zoom" id="skill-zoom" role="dialog" aria-modal="true" aria-label="技能卡詳情">
+    <div class="sz-stage" id="skill-zoom-stage"></div>
+  </div>
+</div>
+
+<div id="rotate-hint"><div><i>📱</i>請把手機轉成直向來玩</div></div>
+<script>
+  // 直接點兩下 index.html（file://）時瀏覽器不准載入遊戲程式，改顯示說明
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#16203d;color:#fff;font:700 18px/1.8 sans-serif;text-align:center;padding:24px">' +
+        '<div><div style="font-size:32px;margin-bottom:12px">要用「開始遊戲.bat」開啟</div>' +
+        '直接點兩下 index.html 時，瀏覽器不讓遊戲程式執行。<br>請回到 badminton3d 資料夾，點兩下 <b style="color:#ffd84a">開始遊戲.bat</b>。</div></div>';
+    });
+  }
+</script>
+<script type="module" src="js/main.js?v=20"></script>
+</body>
+</html>

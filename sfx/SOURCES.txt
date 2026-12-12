@@ -1,0 +1,6 @@
+音效來源：Freesound.org，授權 CC0（公眾領域，可自由使用）。以下為切取、正規化、轉成 32 kHz 單聲道後的片段。
+hit1-6.wav   ← freesound.org/s/497962  (01_Badminton-6.wav)
+hit7.wav     ← freesound.org/s/418533  (Badminton hit.WAV)
+hit8.wav     ← freesound.org/s/457039  (Hit a ball)
+swish.wav    ← freesound.org/s/838769  (SWSH_Badminton Racquet_Recording_03_JW Audio)
+squeak1-7.wav← freesound.org/s/88502   (sneaker squeak rubber.wav)
