@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=27">
+<link rel="stylesheet" href="css/style.css?v=28">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -708,7 +708,7 @@
               <div class="man-overview">
                 <h3>快速觀念：能力值、祈點與體力</h3>
                 <ul>
-                  <li>在主選單「角色」中可自由分配五項能力：<b>體力、反應、速度、力量、控制</b>（預設各 <b>50</b>，單項 <b>0～150</b>，自訂對手最高 <b>200</b>）。</li>
+                  <li>在主選單「角色」中可自由分配五項能力：<b>耐力、反應、速度、力量、控制</b>（預設各 <b>50</b>，單項 <b>0～150</b>，自訂對手最高 <b>200</b>）。</li>
                   <li>每位玩家共有 <b>350</b> 祈點配額（含額外 <b>100</b> 自由祈點），可用於強化五項能力、擴充第 2／3 技能卡槽，或裝備技能卡，隨時可免費重設調整。</li>
                   <li><b>體力條</b>位在比分下方（滿格 100）：拉鋸戰中衝刺、跳殺與魚躍會快速消耗體力，體力變黃變紅後會變慢、變軟且打不準；<b>電腦也會累</b>，前後調動能消耗對手體力。</li>
                 </ul>
@@ -716,7 +716,7 @@
 
               <h3>五項能力值影響一覽</h3>
               <table class="keys">
-                <tr><td><b class="tag t-purple">體力</b></td><td>減少衝刺、跳躍、魚躍與擊球的體力消耗，並加快站立、走動與死球時的體力回復。</td></tr>
+                <tr><td><b class="tag t-purple">耐力</b></td><td>減少衝刺、跳躍、魚躍與擊球的體力消耗，並加快站立、走動與死球時的體力回復。</td></tr>
                 <tr><td><b class="tag t-yellow">反應</b></td><td>放寬 PERFECT／GOOD 擊球時機窗、擴大揮拍與魚躍救球範圍、縮短魚躍起身時間（手機模式亦加快自動跑位反應）。</td></tr>
                 <tr><td><b class="tag t-blue">速度</b></td><td>提高基礎走路與衝刺跑速、加快起步與急停加速，並小幅提升魚躍滑行速度。</td></tr>
                 <tr><td><b class="tag t-red">力量</b></td><td>增強各種球路的出球速度、提高跳殺起跳初速，並加快左鍵蓄力條充能速度。</td></tr>
@@ -760,7 +760,7 @@
               <table class="shots">
                 <thead><tr><th>能力</th><th>每多 10 有效點（50 以上）</th><th>實際倍率（0 / 50基準 / 100 / 150 / 200）</th></tr></thead>
                 <tr>
-                  <td><b class="tag t-purple">體力</b></td>
+                  <td><b class="tag t-purple">耐力</b></td>
                   <td>耗體 <b>−5.5%</b>、回體 <b>+5.5%</b></td>
                   <td>耗體：1.45× / 1.00× / 0.73× / 0.54× / 0.45×<br>回體：0.70× / 1.00× / 1.28× / 1.46× / 1.55×</td>
                 </tr>
@@ -792,7 +792,7 @@
                 <tr><td>擊球速度</td><td>球路基礎速 × 擊球時機倍率 × 力量球速倍率 × 體力力量係數（體力低於 40 開始變軟，最低 0.84×）</td></tr>
                 <tr><td>落點誤差</td><td>時機基礎誤差（PERFECT <code>0.12 m</code>／GOOD <code>0.45 m</code>）× 控制誤差倍率（體力低於 30 會再額外偏移）</td></tr>
                 <tr><td>時機與揮拍</td><td>時機窗 = 基礎時機窗 × 反應時機倍率；揮拍半徑 = <code>1.0 m</code>（低球 <code>1.3 m</code>）× 反應範圍倍率</td></tr>
-                <tr><td>體力消耗／回復</td><td>各項體力消耗 × 體力耗體倍率；各項體力回復 × 體力回體倍率</td></tr>
+                <tr><td>體力消耗／回復</td><td>各項體力消耗 × 耐力耗體倍率；各項體力回復 × 耐力回體倍率</td></tr>
                 <tr><td>技能獨立乘區</td><td>技能卡的百分比增強直接乘於最終能力倍率，<b>不受 100 以上遞減影響</b></td></tr>
               </table>
             </div>
@@ -1100,7 +1100,7 @@
               <div class="man-overview">
                 <h3>Quick Overview: Stats, Points &amp; Stamina</h3>
                 <ul>
-                  <li>Open <b>Character</b> from the main menu to distribute five stats: <b>Stamina, React, Speed, Power, Control</b> (default <b>50</b>, range <b>0–150</b>; Custom CPU up to <b>200</b>).</li>
+                  <li>Open <b>Character</b> from the main menu to distribute five stats: <b>Endurance, React, Speed, Power, Control</b> (default <b>50</b>, range <b>0–150</b>; Custom CPU up to <b>200</b>).</li>
                   <li>Your total budget is <b>350 points</b> (including <b>100 bonus points</b>), shared across stats, extra skill slots, and skill card costs — freely refundable anytime.</li>
                   <li><b>Stamina bar</b> sits under each score (100 max): sprinting, jumping, diving, and hard hits drain stamina. Low stamina slows movement, softens shots, and widens scatter; the <b>CPU tires by the same rules</b>.</li>
                 </ul>
@@ -1108,7 +1108,7 @@
 
               <h3>What each stat affects</h3>
               <table class="keys">
-                <tr><td><b class="tag t-purple">Stamina</b></td><td>Reduces stamina drain from sprinting, jumping, diving, and hitting, and speeds up stamina recovery.</td></tr>
+                <tr><td><b class="tag t-purple">Endurance</b></td><td>Reduces stamina drain from sprinting, jumping, diving, and hitting, and speeds up stamina recovery.</td></tr>
                 <tr><td><b class="tag t-yellow">React</b></td><td>Widens PERFECT / GOOD hit timing windows, increases swing and dive reach, and shortens dive recovery (plus faster auto-move reaction on mobile).</td></tr>
                 <tr><td><b class="tag t-blue">Speed</b></td><td>Increases base walk and sprint speed, improves acceleration/stopping, and slightly boosts dive slide speed.</td></tr>
                 <tr><td><b class="tag t-red">Power</b></td><td>Increases shot velocity across strokes, raises jump height for jump smashes, and speeds up charge bar fill rate.</td></tr>
@@ -1152,7 +1152,7 @@
               <table class="shots">
                 <thead><tr><th>Stat</th><th>Per +10 effective pts (above 50)</th><th>Multipliers (0 / 50 / 100 / 150 / 200)</th></tr></thead>
                 <tr>
-                  <td><b class="tag t-purple">Stamina</b></td>
+                  <td><b class="tag t-purple">Endurance</b></td>
                   <td>Drain <b>−5.5%</b>, Regen <b>+5.5%</b></td>
                   <td>Drain: 1.45× / 1.00× / 0.73× / 0.54× / 0.45×<br>Regen: 0.70× / 1.00× / 1.28× / 1.46× / 1.55×</td>
                 </tr>
@@ -1184,7 +1184,7 @@
                 <tr><td>Shot speed</td><td>Stroke base × Timing mult × Power mult × Stamina power factor (softens below 40 stamina, min 0.84×)</td></tr>
                 <tr><td>Landing scatter</td><td>Timing base scatter (PERFECT <code>0.12 m</code> / GOOD <code>0.45 m</code>) × Control scatter mult (+ extra error below 30 stamina)</td></tr>
                 <tr><td>Timing &amp; reach</td><td>Timing window = base × React timing mult; Reach = <code>1.0 m</code> (<code>1.3 m</code> low) × React reach mult</td></tr>
-                <tr><td>Stamina</td><td>Drain = base drain × Stamina drain mult; Regen = base regen × Stamina regen mult</td></tr>
+                <tr><td>Stamina</td><td>Drain = base drain × Endurance drain mult; Regen = base regen × Endurance regen mult</td></tr>
                 <tr><td>Skill Multiplier</td><td>Percentage buffs from skills apply in an <b>independent multiplier zone</b> and bypass diminishing returns</td></tr>
               </table>
             </div>
@@ -1245,7 +1245,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=27"></script></script>
+<script type="module" src="js/main.js?v=28"></script></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

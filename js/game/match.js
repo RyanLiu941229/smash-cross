@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=4';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
-import { Cpu } from './cpu.js?v=25';
+import { Cpu } from './cpu.js?v=28';
 import { Fx } from './fx.js?v=4';
 import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
-import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=25';
+import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=28';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=25';
+import { t } from '../ui/i18n.js?v=28';
 import { AutoMover, touchShot } from './mobile.js?v=27';
 
 const DT = 1 / 120;

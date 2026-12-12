@@ -9,7 +9,7 @@ const EN = {
   '切換單雙打': 'Switch Singles / Doubles', '雙打模式尚未實裝，敬請期待': 'Doubles mode is not yet available',
   '賽制': 'Mode', '即將開放': 'Coming Soon',
   '滾輪或左右箭頭切換難度': 'Scroll or use the arrows to change difficulty',
-  '上一個難度': 'Previous difficulty', '下一個難度': 'Next difficulty', '體力': 'Stamina', '難度': 'Difficulty', '操作手冊': 'How to Play', '設定': 'Settings',
+  '上一個難度': 'Previous difficulty', '下一個難度': 'Next difficulty', '耐力': 'Endurance', '體力': 'Stamina', '難度': 'Difficulty', '操作手冊': 'How to Play', '設定': 'Settings',
   '電腦版 · 鍵盤＋滑鼠': 'PC · Keyboard + mouse', '手機版 · 觸控滑動': 'Mobile · Touch swipe',
   // 比賽畫面
   '暫停': 'Pause', '繼續比賽': 'Resume',
@@ -63,7 +63,7 @@ const EN = {
   '主動開啟全屬性': 'Activate for all stats', '持續': 'for',
   '比分落後時每差 1 分全屬性': 'Trailing: per point behind, all stats', '（最高 +36%）': '(max +36%)',
   '同回合每連續擊球 1 拍全屬性': 'Per consecutive rally hit, all stats', '（最高 +40%，得分重置）': '(max +40%, resets on point)',
-  '立即回復': 'Restore', '體力並解除力竭，體力': 'stamina & clear exhaustion; Stamina',
+  '立即回復': 'Restore', '體力並解除力竭，耐力': 'stamina & clear exhaustion; Endurance',
   '比分落後時全屬性': 'While trailing, all stats', '打出 EARLY／LATE 額外消耗體力': 'EARLY / LATE costs extra stamina:',
   '體力高於 60 時力量': 'Above 60 stamina, Power', '期間每秒額外消耗體力': 'Extra stamina drain per sec:',
   '開啟時體力高於 50 會先降至 50': 'Caps stamina at 50 if above 50 on cast',

@@ -997,7 +997,7 @@ button.mode-main:hover { filter: brightness(1.05); }
 
 .mode-diff {
   margin: 0; height: 100%; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(16, 24, 52, 0.72);
+  background: rgba(16, 24, 52, 0.72); touch-action: pan-y;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px rgba(4, 10, 32, 0.22); overflow: hidden;
 }
 .mode-diff-locked {
@@ -1019,7 +1019,8 @@ button.mode-main:hover { filter: brightness(1.05); }
   .mode-art svg { width: 52px; height: 52px; }
   .mode-controls { height: 52px; }
 }
-.md-mid { min-width: 0; gap: 6px; padding: 0 4px; white-space: nowrap; }
+.md-mid { min-width: 0; gap: 6px; padding: 0 4px; white-space: nowrap; cursor: grab; }
+.md-mid:active { cursor: grabbing; }
 .md-mid > * { white-space: nowrap; flex: none; }
 .md-arrow { width: 32px; }
 
@@ -2967,20 +2968,20 @@ button.mode-main:hover { filter: brightness(1.05); }
   .hs-bar { display: none; }
   .hud-msg b { top: 22%; font-size: 34px; }
   .hud-msg span { bottom: 56px; font-size: 11px; max-width: 92vw; white-space: normal; }
-  /* 玩家技能按鈕：手機版放大並橫放於下方（對手右側技能列不動） */
+  /* 玩家技能按鈕：手機版放大並橫放置中於下方（對手右側技能列不動） */
   .hud-hotbar:not(.hud-hotbar-cpu) {
-    left: max(12px, env(safe-area-inset-left));
+    left: 50%;
     top: auto;
     bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
-    transform: none;
+    transform: translateX(-50%);
     flex-direction: row;
-    gap: 10px;
+    gap: 8px;
     z-index: 6;
   }
   .hud-hotbar:not(.hud-hotbar-cpu) .hh-slot {
-    width: 62px;
-    height: 64px;
-    padding: 6px 5px 6px;
+    width: clamp(54px, 14.8vw, 62px);
+    height: clamp(56px, 15.4vw, 64px);
+    padding: 5px 4px 6px;
     border-radius: 16px;
     touch-action: manipulation;
   }
@@ -3000,9 +3001,9 @@ button.mode-main:hover { filter: brightness(1.05); }
   .touch-pause {
     top: auto;
     bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
-    right: max(14px, env(safe-area-inset-right));
-    width: 56px;
-    height: 56px;
+    right: max(12px, env(safe-area-inset-right));
+    width: clamp(50px, 13.5vw, 56px);
+    height: clamp(50px, 13.5vw, 56px);
     border-radius: 18px;
     border: 1.5px solid rgba(165, 205, 255, 0.58);
     background: linear-gradient(155deg, rgba(34, 56, 128, 0.9), rgba(12, 20, 52, 0.92));
@@ -3016,10 +3017,15 @@ button.mode-main:hover { filter: brightness(1.05); }
   .touch-keys {
     width: calc(100vw - 24px);
     font-size: 10.5px;
+    line-height: 1.35;
     padding: 4px 10px;
     bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
   }
-  .hud-msg span { bottom: max(124px, calc(env(safe-area-inset-bottom) + 118px)); }
+  .hud-msg span {
+    bottom: max(150px, calc(env(safe-area-inset-bottom) + 144px));
+    line-height: 1.35;
+    padding: 3px 10px;
+  }
   body.touch .team-red { margin-right: 0; }
   .pause-box {
     width: min(340px, calc(100vw - 28px));

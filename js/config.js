@@ -3,31 +3,31 @@ export const DIFFICULTIES = [
   {
     level: 1, name: '新手', en: 'ROOKIE', color: '#4cd964',
     desc: '電腦反應慢、跑位保守、幾乎不殺球。適合第一次熟悉操作。',
-    stats: { 體力: 20, 反應: 15, 速度: 18, 力量: 8, 控制: 20 },
+    stats: { 耐力: 20, 反應: 15, 速度: 18, 力量: 8, 控制: 20 },
     cpuStats: { stamina: 20, react: 15, speed: 18, power: 8, aim: 20 },
   },
   {
     level: 2, name: '業餘', en: 'AMATEUR', color: '#a3d838',
     desc: '會打基本的長球與吊球，偶爾殺球，失誤仍然不少。',
-    stats: { 體力: 40, 反應: 40, 速度: 42, 力量: 30, 控制: 45 },
+    stats: { 耐力: 40, 反應: 40, 速度: 42, 力量: 30, 控制: 45 },
     cpuStats: { stamina: 40, react: 40, speed: 42, power: 30, aim: 45 },
   },
   {
     level: 3, name: '校隊', en: 'VARSITY', color: '#ffc531',
     desc: '跑位積極、會打回中，懂得把球送到你的空檔。',
-    stats: { 體力: 62, 反應: 60, 速度: 60, 力量: 52, 控制: 65 },
+    stats: { 耐力: 62, 反應: 60, 速度: 60, 力量: 52, 控制: 65 },
     cpuStats: { stamina: 62, react: 60, speed: 60, power: 52, aim: 65 },
   },
   {
     level: 4, name: '職業', en: 'PRO', color: '#ff8a2a',
     desc: '反應快、殺球兇狠、失誤少，會看你的站位打空檔，偶爾跳殺。',
-    stats: { 體力: 82, 反應: 82, 速度: 84, 力量: 76, 控制: 85 },
+    stats: { 耐力: 82, 反應: 82, 速度: 84, 力量: 76, 控制: 85 },
     cpuStats: { stamina: 82, react: 82, speed: 84, power: 76, aim: 85 },
   },
   {
     level: 5, name: '傳奇', en: 'LEGEND', color: '#ff3b5c',
     desc: '腳步極快、判斷精準、幾乎不失誤。專打你的空檔：你在後場就吊、你上網就壓後場，還會跳殺。',
-    stats: { 體力: 100, 反應: 100, 速度: 100, 力量: 100, 控制: 100 },
+    stats: { 耐力: 100, 反應: 100, 速度: 100, 力量: 100, 控制: 100 },
     cpuStats: { stamina: 100, react: 100, speed: 100, power: 100, aim: 100 },
   },
   {
@@ -41,7 +41,7 @@ export const DIFFICULTIES = [
 export const CUSTOM_MAX = 200;
 export const CUSTOM_LEGEND = 100;
 export const CUSTOM_KEYS = [
-  { key: 'stamina', name: '體力' },
+  { key: 'stamina', name: '耐力' },
   { key: 'react', name: '反應' },
   { key: 'speed', name: '速度' },
   { key: 'attack', name: '力量' },     // 力量（存檔鍵名沿用 attack）
@@ -160,7 +160,7 @@ export const PLAYER_STAT_MAX = 150;
 export const PLAYER_STAT_DEFAULT = 50;
 export const PLAYER_STAT_BONUS = 100;
 export const PLAYER_STAT_KEYS = [
-  { key: 'stamina', name: '體力', desc: '減少體力消耗並加快回復' },
+  { key: 'stamina', name: '耐力', desc: '減少體力消耗並加快回復' },
   { key: 'react',   name: '反應', desc: '放寬擊球時機與揮拍救球範圍' },
   { key: 'speed',   name: '速度', desc: '提升移動、衝刺與起步速度' },
   { key: 'power',   name: '力量', desc: '增強擊球速度、跳躍與蓄力效率' },
