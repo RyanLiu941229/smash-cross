@@ -15,6 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd4ff; fon
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; -webkit-user-select: none; user-select: none; }
 #ui button, #ui input { font-family: inherit; }
+#ui button, #ui [role="button"], .skill-card, .cm-slot, .cp-slot-card, .diff-card { touch-action: manipulation; }
 #ui input[type="text"], #ui input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
 }
@@ -55,10 +56,6 @@ kbd.wide { min-width: 5em; }
   text-shadow: 0 6px 0 var(--ink), 0 10px 24px rgba(0, 0, 0, 0.3);
 }
 .logo h1 em { font-style: normal; color: var(--yellow); }
-.logo-tag {
-  display: inline-block; padding: 5px 12px; border-radius: 8px; background: var(--red);
-  font: 900 14px/1 var(--font-display); letter-spacing: 0.25em; text-shadow: none; transform: skew(-8deg);
-}
 
 .menu-buttons { display: flex; flex-direction: column; gap: 12px; }
 .btn {
@@ -109,13 +106,8 @@ kbd.wide { min-width: 5em; }
 .btn-primary .btn-icon { width: 48px; height: 48px; border-radius: 15px; color: #ff8a00; background: #fff; box-shadow: 0 3px 0 rgba(160, 90, 0, 0.25); }
 .btn-primary .btn-icon svg { width: 26px; height: 26px; filter: none; }
 .btn .hint { margin-left: auto; font-size: 12px; opacity: 0.7; }
-.btn-value { margin-left: auto; font-size: 16px; display: flex; gap: 8px; align-items: center; color: #4b5778; }
-.btn-value #diff-name { padding: 3px 10px; border-radius: 999px; background: #efe9ff; color: #6d3fe0; font-size: 14px; }
 .btn-small { width: auto; padding: 10px 22px; font-size: 16px; }
 .stars { letter-spacing: 0.05em; font-size: 15px; color: #ffb020; }
-
-.menu-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; }
-.menu-foot span { padding: 5px 11px; border-radius: 999px; background: rgba(10, 20, 60, 0.56); color: #e6efff; border: 1px solid rgba(255, 255, 255, 0.16); }
 .logo-sub { display: inline-flex; align-items: center; gap: 8px; }
 .logo-mark { width: 24px; height: 24px; color: #fff; filter: drop-shadow(0 2px 0 rgba(10, 20, 60, 0.35)); transform: rotate(-20deg); }
 
@@ -323,7 +315,6 @@ body.rallying .hud-keys { opacity: 0; }
   background: #f4f7ff; border-radius: 26px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 8px 0 #9aa8cc, 0 40px 80px rgba(0, 0, 0, 0.4);
   transform: translateY(14px) scale(0.975); transition: transform 0.18s cubic-bezier(.22, 1, .36, 1);
-  will-change: transform;
 }
 .modal.open .modal-box { transform: none; }
 .modal-wide { width: min(1080px, 100%); }
@@ -738,13 +729,6 @@ button.mode-main { cursor: pointer; }
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25));
 }
 .mode-sub { position: relative; font-size: 14px; font-weight: 700; opacity: 0.9; }
-.mode-go {
-  position: relative; margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border-radius: 999px;
-  background: linear-gradient(180deg, #ffe066, #ffb020); color: #3a2100; font-size: 16px; font-weight: 900;
-  box-shadow: 0 4px 0 #c27b00, 0 10px 20px rgba(0, 0, 0, 0.2); transition: transform 0.15s;
-}
-.mode-go svg { width: 18px; height: 18px; }
-.mode-main:hover .mode-go { transform: translateY(-2px); }
 
 /* 自由對打卡片下方的難度列 */
 .mode-diff {
@@ -1566,10 +1550,6 @@ button.mode-main:hover { filter: brightness(1.05); }
   filter: drop-shadow(0 1px 3px rgba(236, 72, 153, 0.34));
 }
 .sp-ic.sp-lg { width: 20px; height: 20px; vertical-align: 0; }
-.char-pts-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-}
-.char-pts-pill .sp-ic { width: 14px; height: 14px; vertical-align: 0; }
 
 .char-main {
   display: flex; flex-direction: column; background: #fff; border-radius: 18px;
@@ -1733,7 +1713,6 @@ button.mode-main:hover { filter: brightness(1.05); }
   background: linear-gradient(160deg, #ffffff, #f3efff); color: #fff;
   box-shadow: 0 4px 0 #cfc6ee, 0 8px 18px rgba(34, 24, 78, 0.14);
   transition: transform 0.14s cubic-bezier(.22, 1.2, .4, 1), border-color 0.14s;
-  will-change: transform;
 }
 .skill-card:hover {
   transform: translateY(-4px) scale(1.025); border-color: #a87bff;
@@ -2029,7 +2008,6 @@ button.mode-main:hover { filter: brightness(1.05); }
 .sc-corner b { font: 900 8.5px/1 var(--font-display); letter-spacing: 0.04em; }
 .sc-corner svg { width: 10px; height: 10px; }
 .sc-top { top: 4px; left: 5px; }
-.sc-bot { bottom: 5px; right: 5px; transform: rotate(180deg); opacity: 0.72; }
 .sc-eq-badge {
   position: absolute; top: 4px; right: 4px; width: 17px; height: 17px; border-radius: 50%;
   display: grid; place-items: center; color: #3a2100;
@@ -2121,13 +2099,6 @@ button.mode-main:hover { filter: brightness(1.05); }
   border-color: #ffc54d;
   box-shadow: 0 28px 64px rgba(109, 63, 224, 0.52), 0 0 0 3px rgba(255, 197, 77, 0.45);
 }
-.zc-close {
-  position: absolute; top: -13px; right: -13px; z-index: 4; width: 32px; height: 32px; border-radius: 50%;
-  border: 2px solid #fff; background: #1d2648; color: #fff; cursor: pointer; display: grid; place-items: center;
-  box-shadow: 0 6px 14px rgba(6, 12, 38, 0.38); transition: transform 0.12s, background 0.12s;
-}
-.zc-close:hover { background: #ff4d5e; transform: scale(1.08); }
-.zc-close svg { width: 15px; height: 15px; }
 .zc-frame {
   position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 15px;
   overflow: hidden; border: 1.5px solid #dfd5fa;

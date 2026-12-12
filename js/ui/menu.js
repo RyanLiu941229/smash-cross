@@ -434,11 +434,18 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
   let zoomState = null; // { id, mode: 'player' | 'cpu', locked?: boolean }
   let cardClickTimer = null;
   let lastCardClick = null; // { key, time }
+  let lastPtrType = 'mouse';
+  document.addEventListener('pointerdown', (e) => { if (e.pointerType) lastPtrType = e.pointerType; }, { passive: true, capture: true });
 
   function handleSkillCardClick(id, mode, el, e) {
+    // 觸控裝置單擊立即展開詳情（0ms 延遲、徹底消除卡頓感）
+    if (lastPtrType === 'touch') {
+      openSkillZoom(id, mode, el, false);
+      return;
+    }
     const key = `lib:${mode}:${id}`;
     const now = performance.now();
-    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 320);
+    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 250);
     if (isDouble) {
       clearTimeout(cardClickTimer);
       cardClickTimer = null;
@@ -453,14 +460,18 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
       cardClickTimer = null;
       lastCardClick = null;
       openSkillZoom(id, mode, el, false);
-    }, 260);
+    }, 165);
   }
 
-  // 攜帶的技能槽：單擊開啟該卡詳情（鎖定單張、不可左右滑動），雙擊直接取消裝備
+  // 攜帶的技能槽：單擊開啟該卡詳情（鎖定單張、不可左右滑動），電腦雙擊直接取消裝備
   function handleEquippedSlotClick(mode, slotIdx, cardId, el, e) {
+    if (lastPtrType === 'touch') {
+      openSkillZoom(cardId, mode, el, true);
+      return;
+    }
     const key = `slot:${mode}:${slotIdx}:${cardId}`;
     const now = performance.now();
-    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 320);
+    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 250);
     if (isDouble) {
       clearTimeout(cardClickTimer);
       cardClickTimer = null;
@@ -485,7 +496,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
       cardClickTimer = null;
       lastCardClick = null;
       openSkillZoom(cardId, mode, el, true);
-    }, 260);
+    }, 165);
   }
 
   function renderSkillZoom(animateFromEl = null, slideDir = null) {

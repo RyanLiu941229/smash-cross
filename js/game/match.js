@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=4';
-import { chooseShot, executeShot, QUALITY } from './shots.js?v=4';
-import { Cpu } from './cpu.js?v=20';
+import { chooseShot, executeShot, QUALITY } from './shots.js?v=24';
+import { Cpu } from './cpu.js?v=24';
 import { Fx } from './fx.js?v=4';
 import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
 import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=20';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=21';
-import { AutoMover, touchShot } from './mobile.js?v=4';
+import { AutoMover, touchShot } from './mobile.js?v=24';
 
 const DT = 1 / 120;
 const REACH = 1.0;                 // 揮拍可及的水平半徑（公尺）
@@ -1512,42 +1512,52 @@ export class Match {
   // 做法：從球正下方的地面點，沿手指方向在畫面上走一小段，投影回地面得到球場上的方向，再延伸到目標深度。
   // 吊球、放網、擋網的左右幅度打 65 折（比較不會出界，方向會比手指稍微正一點）。
   swipeTargetX(sw, type) {
-    if (sw.ux === undefined) return sw.sx * 2.3;
-    const from = new THREE.Vector3(sw.fromX ?? this.pos.x, 0, sw.fromZ ?? this.pos.z);   // 預覽時用預計擊球點
-    const hs = from.clone().project(this.camera);
+    const maxX = type === 'net' ? 2.15 : RALLY_AIM.maxX;
+    if (sw.ux === undefined) return THREE.MathUtils.clamp(sw.sx * maxX, -maxX, maxX);
+    this._swFrom ??= new THREE.Vector3();
+    this._swHs ??= new THREE.Vector3();
+    this._swFwd ??= new THREE.Vector3();
+    this._swHit ??= new THREE.Vector3();
+    const from = this._swFrom.set(sw.fromX ?? this.pos.x, 0, sw.fromZ ?? this.pos.z);
+    const hs = this._swHs.copy(from).project(this.camera);
     const W = window.innerWidth, H = window.innerHeight;
-    // 「直直滑」= 沿著球場直線打。透視會讓球場直線在畫面上往中間收，
-    // 所以先算出這一點的直線在畫面上的方向 s0，手指的角度是相對 s0 量的（不然站邊上直滑會往外飛出界）
-    const fwd = new THREE.Vector3(from.x, 0, from.z - 1).project(this.camera);
-    let s0x = (fwd.x - hs.x) * W / 2, s0y = -(fwd.y - hs.y) * H / 2;           // 像素座標（y 往下）
+    // 「直直滑」= 沿著球場直線打；手指角度相對球場直線投影量測
+    const fwd = this._swFwd.set(from.x, 0, from.z - 1).project(this.camera);
+    let s0x = (fwd.x - hs.x) * W / 2, s0y = -(fwd.y - hs.y) * H / 2;
     const s0l = Math.hypot(s0x, s0y) || 1; s0x /= s0l; s0y /= s0l;
     // 下滑（吊球類）一樣往對面飛：上下方向一律當成往上
-    const al = Math.atan2(sw.ux, Math.abs(sw.uy));                              // 手指偏離正上的角度（右為正）
+    const al = Math.atan2(sw.ux, Math.abs(sw.uy));
     const dxp = s0x * Math.cos(al) - s0y * Math.sin(al), dyp = s0x * Math.sin(al) + s0y * Math.cos(al);
     const ndx = dxp * 2 / W, ndy = -dyp * 2 / H;
-    const k = 0.25 / Math.hypot(ndx, ndy);
+    const k = 0.25 / (Math.hypot(ndx, ndy) || 1);
     this.ray.setFromCamera({ x: hs.x + ndx * k, y: hs.y + ndy * k }, this.camera);
-    const hit = this.ray.ray.intersectPlane(this.ground, new THREE.Vector3());
+    const hit = this.ray.ray.intersectPlane(this.ground, this._swHit);
     let dx, dz;
     if (hit && hit.z < from.z - 0.05) { dx = hit.x - from.x; dz = hit.z - from.z; }
-    else { dx = Math.sign(sw.ux) || 1; dz = -0.05; }             // 幾乎橫著滑：往旁邊飛出去
+    else { dx = Math.sign(sw.ux) || 1; dz = -0.05; }
     const targetZ = -(sw.depth ?? 4);
     let x = from.x + dx * ((targetZ - from.z) / dz);
     const soft = type === 'drop' || type === 'net' || type === 'block';
     if (soft) x = from.x + (x - from.x) * 0.65;
-    return THREE.MathUtils.clamp(x, -8, 8);
+    // 比照電腦版 RALLY_AIM 限制在單打界內安全邊距，不再因斜滑輕易飛出邊線
+    return THREE.MathUtils.clamp(x, -maxX, maxX);
   }
 
   // 依滑動算出「會打出什麼球、落在哪」（擊球和預覽共用）
   touchPlan(sw, rel, hitterZ, y) {
     const pick = touchShot(sw, rel, hitterZ, y);
+    pick.target.z = THREE.MathUtils.clamp(pick.target.z, RALLY_AIM.minZ, RALLY_AIM.maxZ);
+    pick.depth = -pick.target.z;
     pick.target.x = this.swipeTargetX({ ...sw, depth: pick.depth }, pick.type);
     return pick;
   }
 
-  // 手指還在滑的時候：在球場上即時顯示落點（界外變紅色）
+  // 手指還在滑的時候：在球場上即時顯示落點（節流至 ~30fps 避免手機拖曳卡頓）
   previewSwipe(s) {
     if (!s || !this.active || this.paused || !this.touchMode) { this.touchPreview = null; return; }
+    const now = performance.now();
+    if (this._lastPrevT && now - this._lastPrevT < 32) return;
+    this._lastPrevT = now;
     let p;
     if (this.state === 'serve' && this.server === 'me') {
       p = this.serveTouchTarget(s);
@@ -1559,9 +1569,7 @@ export class Match {
     const y = plan ? plan.y : this.pos.y;
     const hz = plan ? plan.z + 0.2 : this.P.me.root.position.z;
     const pick = this.touchPlan(plan ? { ...s, fromX: plan.x, fromZ: plan.z } : s, y - this.jump.me.y, hz, y);
-    // 實際算一次飛行（不加隨機誤差），落點圈才會跟真正落點一致（殺球太平會比瞄準點深）
     let t = pick.target;
-    // 只有殺球、平抽這類「會比瞄準點深」的球需要實算；其他球就落在瞄準點
     if (plan && ['smash', 'halfSmash', 'jumpSmash', 'drive'].includes(pick.type)) {
       const sol = executeShot({ ...pick, from: new THREE.Vector3(plan.x, plan.y, plan.z), charge: s.power,
         quality: 'perfect', extraError: -QUALITY.perfect.error });
@@ -1745,6 +1753,7 @@ export class Match {
           walk: WALK * this.pMods.moveSpeed * fx.move,
           sprint: SPRINT * this.pMods.moveSpeed * fx.move,
           delay: this.pMods.autoDelay,
+          reach: REACH * this.pMods.reachMul,
         });
       }
     }

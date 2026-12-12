@@ -3,21 +3,23 @@ import { toon, canvasTexture } from './materials.js?v=4';
 
 // 場館：看台、觀眾、廣告看板、背景大玻璃牆外的風景
 
-function backdropTexture() {
-  return canvasTexture(2048, 1024, (ctx, w, h) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
+function backdropTexture(mobile = false) {
+  return canvasTexture(mobile ? 1024 : 2048, mobile ? 512 : 1024, (ctx, w, h) => {
+    if (mobile) ctx.scale(0.5, 0.5);
+    const W = 2048, H = 1024;
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#4fa8f0');
     sky.addColorStop(0.55, '#9fd4ff');
     sky.addColorStop(0.85, '#ffe3c2');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, W, H);
 
     // 太陽光暈
-    const sun = ctx.createRadialGradient(w * 0.72, h * 0.42, 10, w * 0.72, h * 0.42, 260);
+    const sun = ctx.createRadialGradient(W * 0.72, H * 0.42, 10, W * 0.72, H * 0.42, 260);
     sun.addColorStop(0, 'rgba(255,250,220,0.95)');
     sun.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, W, H);
 
     // 雲
     const cloud = (x, y, s) => {
@@ -32,12 +34,12 @@ function backdropTexture() {
     const ridge = (base, amp, color, seed) => {
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 16) {
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 16) {
         const y = base - amp * (0.55 + 0.45 * Math.sin(x * 0.004 + seed) * Math.sin(x * 0.0017 + seed * 2));
         ctx.lineTo(x, y);
       }
-      ctx.lineTo(w, h);
+      ctx.lineTo(W, H);
       ctx.fill();
     };
     ridge(760, 220, '#86a9da', 1.3);
@@ -45,7 +47,7 @@ function backdropTexture() {
 
     // 城市剪影
     let x = 0;
-    while (x < w) {
+    while (x < W) {
       const bw = 40 + Math.random() * 70;
       const bh = 60 + Math.random() * 170;
       ctx.fillStyle = Math.random() < 0.5 ? '#5a7fbf' : '#4e72b2';
@@ -63,7 +65,7 @@ function backdropTexture() {
     for (let i = 0; i < 70; i++) {
       ctx.fillStyle = ['#3f9a6a', '#4fae72', '#358a5f'][i % 3];
       ctx.beginPath();
-      ctx.arc(Math.random() * w, 930 + Math.random() * 60, 40 + Math.random() * 50, 0, Math.PI * 2);
+      ctx.arc(Math.random() * W, 930 + Math.random() * 60, 40 + Math.random() * 50, 0, Math.PI * 2);
       ctx.fill();
     }
   });
@@ -348,7 +350,7 @@ function createHallStructure() {
   return g;
 }
 
-export function createArena() {
+export function createArena(mobile = false) {
   const g = new THREE.Group();
 
   // 場館地板（帶柔和運動地坪紋理與防閃爍深度偏移）
@@ -416,7 +418,6 @@ export function createArena() {
     const board = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.88, 0.14), [toon('#18224c'), toon('#18224c'), toon('#253573'), toon('#18224c'), m, toon('#18224c')]);
     board.position.set(...b.pos);
     board.rotation.y = b.ry;
-    board.castShadow = true;
     g.add(board);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.04, 0.035, 0.16), ledStrip);
     cap.position.set(b.pos[0], 0.91, b.pos[2]);
@@ -440,25 +441,43 @@ export function createArena() {
   g.add(frameAccent);
 
   // 背景大玻璃牆外的風景
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 45), new THREE.MeshBasicMaterial({ map: backdropTexture(), fog: false }));
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 45), new THREE.MeshBasicMaterial({ map: backdropTexture(mobile), fog: false }));
   backdrop.position.set(0, 14, -26);
   g.add(backdrop);
 
+  // 先初始化一次完整矩陣；後續只直接改 Y 偏移並降頻更新，大幅減少 CPU 與 GPU 上傳開銷
   const dummy = new THREE.Object3D();
-  function update(t) {
-    crowd.forEach((c, i) => {
+  for (let i = 0; i < crowd.length; i++) {
+    const c = crowd[i];
+    dummy.position.set(c.p.x, c.p.y + 0.38, c.p.z);
+    dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix);
+    dummy.position.y += 0.42;
+    dummy.updateMatrix();
+    heads.setMatrixAt(i, dummy.matrix);
+  }
+  bodies.instanceMatrix.needsUpdate = true;
+  heads.instanceMatrix.needsUpdate = true;
+
+  const bArr = bodies.instanceMatrix.array;
+  const hArr = heads.instanceMatrix.array;
+  let lastCrowdT = -1;
+  function update(t, isMobile = mobile) {
+    const step = isMobile ? 0.085 : 0.045;
+    if (lastCrowdT >= 0 && t - lastCrowdT < step) return;
+    lastCrowdT = t;
+    for (let i = 0; i < crowd.length; i++) {
+      const c = crowd[i];
       const hop = c.cheer ? Math.max(0, Math.sin(t * c.speed + c.phase)) * 0.12 : Math.sin(t * 1.5 + c.phase) * 0.015;
-      dummy.position.set(c.p.x, c.p.y + 0.38 + hop, c.p.z);
-      dummy.updateMatrix();
-      bodies.setMatrixAt(i, dummy.matrix);
-      dummy.position.y += 0.42;
-      dummy.updateMatrix();
-      heads.setMatrixAt(i, dummy.matrix);
-    });
+      const by = c.p.y + 0.38 + hop;
+      const off = i * 16 + 13;
+      bArr[off] = by;
+      hArr[off] = by + 0.42;
+    }
     bodies.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
   }
-  update(0);
+  update(0, mobile);
 
   return { group: g, update };
 }

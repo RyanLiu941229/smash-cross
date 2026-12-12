@@ -1,23 +1,24 @@
 import * as THREE from 'three';
 import { crowdAmbience, setVolume, unlockAudio } from './ui/sound.js?v=4';
 import { createCourt } from './scene/court.js?v=8';
-import { createArena } from './scene/arena.js?v=8';
+import { createArena } from './scene/arena.js?v=9';
 import { createPlayer } from './scene/player.js?v=4';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=4';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=23';
+import { initUI } from './ui/menu.js?v=24';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=21';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=4';
+import { Match } from './game/match.js?v=24';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=24';
 
-let fpsT = 0, fpsN = 0, quality = 1.5;     // 手機解析度（自動調整，見 adaptQuality）
+const initialMobile = isTouchDevice();
+let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
 let lastSize = '';                         // 上次的畫布尺寸，沒變就不重設
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !initialMobile, powerPreference: 'high-performance', stencil: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, initialMobile ? quality : 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = initialMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9fd4ff');
@@ -30,14 +31,14 @@ scene.add(new THREE.HemisphereLight('#e6f3ff', '#3b4670', 1.6));
 const sun = new THREE.DirectionalLight('#fff4e0', 2.4);
 sun.position.set(-5, 12, 6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(initialMobile ? 512 : 2048, initialMobile ? 512 : 2048);
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.02;
 scene.add(sun);
 
 // 場景
-const arena = createArena();
+const arena = createArena(initialMobile);
 scene.add(arena.group);
 scene.add(createCourt(renderer));
 
@@ -60,10 +61,12 @@ function setTouchMode(on) {
   match.touchMode = on;
   document.body.classList.toggle('touch', on);
   if (on) {
-    // 手機效能：解析度與陰影品質降一點
-    sun.shadow.mapSize.set(1024, 1024);
+    // 手機效能：陰影貼圖改 512 並切換較省資源的濾波
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sun.shadow.mapSize.set(512, 512);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
+    if (quality > 1.25) quality = 1.25;
     resize();
   }
 }
@@ -108,8 +111,8 @@ function adaptQuality(dt) {
   if (fpsT < 2) return;
   const fps = fpsN / fpsT;
   fpsT = 0; fpsN = 0;
-  // 只往下調、不再調回去（以前調上調下會讓畫面每 2 秒閃一次）；最多降兩次
-  if (fps < 40 && quality > 1.0) { quality -= 0.25; resize(); }
+  // 只往下調、不再調回去（避免畫面閃爍）；手機太卡可降至 0.85
+  if (fps < 42 && quality > 0.85) { quality = Math.max(0.85, +(quality - 0.2).toFixed(2)); resize(); }
 }
 
 function resize() {
@@ -126,7 +129,7 @@ resize();
 
 let last = performance.now();
 let time = 0;
-let modalThrottle = 0;
+let audioTick = 0;
 // 臨界阻尼彈簧（同 Unity SmoothDamp）：位置和速度都連續
 const camVel = { x: 0, z: 0 };
 function smoothDamp(cur, target, vel, k, smoothTime, dt) {
@@ -141,19 +144,20 @@ function frame(now) {
   // 手機掉格時也照真實時間跑（以前每格最多算 1/20 秒，掉到 20 fps 以下遊戲就會變慢）
   const dt = Math.min((now - last) / 1000, 1 / 8);
   last = now;
-  // 視窗開啟時降低背景 3D 重繪頻率，讓角色／難度／技能卡介面維持流暢 60fps
+  // 視窗開啟時暫停背景 3D 繪製，讓角色／難度／技能卡介面在手機與電腦都維持滿幀流暢
   if (!match.active && document.body.classList.contains('modal-open')) {
-    modalThrottle += dt;
-    if (modalThrottle < 0.14) { requestAnimationFrame(frame); return; }
-    modalThrottle = 0;
-  } else {
-    modalThrottle = 0;
+    requestAnimationFrame(frame);
+    return;
   }
   time += dt;
-  crowdAmbience(ui.settings, match.active ? match.crowdLevel() : (document.hidden ? 0 : 0.3));
+  audioTick += dt;
+  if (audioTick >= 0.15) {
+    audioTick = 0;
+    crowdAmbience(ui.settings, match.active ? match.crowdLevel() : (document.hidden ? 0 : 0.3));
+  }
   if (match.active) match.update(dt);
   else demo.update(dt);
-  arena.update(time);
+  arena.update(time, match.touchMode);
   // 鏡頭平滑跟隨：用彈簧（速度連續），目標突然換位置也不會頓一下
   const fz = match.active ? match.cameraFocusZ() : me.root.position.z;
   rig.focusX = smoothDamp(rig.focusX, me.root.position.x, camVel, 'x', 0.32, dt);

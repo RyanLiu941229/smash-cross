@@ -65,8 +65,8 @@ export class TouchControls {
       dir: dy <= 0 ? 'up' : 'down',
       sx: Math.sign(ang) * side,
       ux: dx / dist, uy: dy / dist,        // 滑動的實際方向（螢幕座標）
-      // 深淺看滑的總長度：約 0.8 個畫面短邊（直向）就是底線，再長就出界
-      m: clamp(dist / Math.min(window.innerHeight * 0.45, window.innerWidth * 0.8), 0, 1.6),
+      // 深淺看滑的總長度：0..1 對應場內近到遠（比照電腦版瞄準框，不再輕易拉出界）
+      m: clamp(dist / Math.min(window.innerHeight * 0.42, window.innerWidth * 0.78), 0, 1),
       power: clamp((dist / minDim / dur - 0.8) / 3, 0.2, 1),
       // 滑動速度（每秒滑過幾個畫面短邊）：快速一撥 = 殺球，慢慢推 = 高遠球
       fast: dist / minDim / dur >= FAST_SWIPE,
@@ -130,24 +130,26 @@ export class AutoMover {
   onSelfHit() { this.pts = null; this.plan = null; }
 
   pick() {
-    if (!this.pts?.length) { this.plan = null; return; }
+    if (!this.pts?.length) { this.plan = null; this.sprint = false; return; }
     const r = this.p.root.position;
-    const { walk, sprint } = this.speeds;
+    const { walk, sprint, reach = 1.0 } = this.speeds;
     let pick = null, needSprint = false;
     for (const q of this.pts) {
       const remain = q.t - this.elapsed - Math.max(0, this.delay);
       if (remain <= 0) continue;
-      const travel = Math.max(0, Math.hypot(q.x - 0.3 - r.x, q.z + 0.2 - r.z) - 0.6);
-      if (travel / walk <= remain) { pick = q; needSprint = false; break; }
+      // 扣除角色實際可揮拍半徑，避免明明走得到卻白白衝刺耗體力
+      const hitReach = reach + (q.y < 1.0 ? 0.25 : 0) - 0.15;
+      const travel = Math.max(0, Math.hypot(q.x - 0.3 - r.x, q.z + 0.2 - r.z) - hitReach);
+      if (travel / walk <= remain - 0.04) { pick = q; needSprint = false; break; }
       if (travel / sprint <= remain) { pick = q; needSprint = true; break; }
     }
-    // 怎樣都趕不到：還是往最後的落點衝（夠近的話會自動魚躍）
+    // 怎樣都趕不到：還是往最後的落點衝刺（夠近的話會自動魚躍救球）
     if (!pick) { pick = this.pts[this.pts.length - 1]; needSprint = true; }
     this.plan = pick;
     this.sprint = needSprint;
   }
 
-  // 回傳想要的移動方向與是否衝刺
+  // 回傳想要的移動方向與是否衝刺（必要時才衝刺，一進步行可及距離就切回走路省體力）
   update(dt) {
     let tx = BASE.x, tz = BASE.z, sprint = false;
     if (this.pts) {
@@ -166,6 +168,10 @@ export class AutoMover {
     const dx = tx - r.x, dz = tz - r.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.06) return { x: 0, z: 0, sprint: false };
+    if (sprint && this.plan && this.speeds) {
+      const rem = this.plan.t - this.elapsed;
+      if (d < 0.35 || (rem > 0.08 && d <= this.speeds.walk * (rem - 0.06))) sprint = false;
+    }
     const k = Math.min(1, d / 0.35);     // 接近目標時放慢，不會來回抖動
     return { x: (dx / d) * k, z: (dz / d) * k, sprint };
   }
@@ -185,25 +191,25 @@ export function touchShot(swipe, rel, hitterZ, y = 2.5) {
   if (dir === 'up') {
     if (rel >= 1.75) {
       // 頭頂的球：站在底線（被動）就打高遠；網前只比網高一點的球壓不下去，改推後場；其他殺球
-      if (hitterZ < 2.4 && y < 2.05) { type = 'lift'; depth = 5.0 + m * 1.4; }
+      if (hitterZ < 2.4 && y < 2.05) { type = 'lift'; depth = 4.7 + m * 1.75; }
       // 慢慢往上推 = 高遠球；快速一撥 = 殺球（短撥點殺、長撥重殺）
-      else if (!swipe.fast) { type = 'clear'; depth = 5.5 + m * 0.9; }
-      // 短滑 = 點殺（慢一點、落點近、角度利）；長滑 = 重殺（快、落點深）
-      else if (m < 0.45) { type = 'halfSmash'; depth = 2.0 + m * 2.0; }
-      else { type = 'smash'; depth = 2.6 + m * 2.8; }
+      else if (!swipe.fast) { type = 'clear'; depth = 5.1 + m * 1.35; }
+      // 短滑 = 點殺（慢一點、落點近、角度利）；長滑 = 重殺（預留飛行延伸餘裕避免出底線）
+      else if (m < 0.45) { type = 'halfSmash'; depth = 1.9 + m * 2.1; }
+      else { type = 'smash'; depth = 2.5 + m * 3.1; }
     } else if (rel >= 0.95 && !(front && rel < 1.45)) {
-      type = 'drive'; depth = 3.6 + m * 2.4;
+      type = 'drive'; depth = 3.1 + m * 2.9;
     } else {
-      type = 'lift'; depth = 5.0 + m * 1.4;           // 被動：挑高
+      type = 'lift'; depth = 4.7 + m * 1.75;           // 被動：挑高
     }
   } else if (rel >= 1.75) {
     type = 'drop'; depth = 1.0 + m * 2.0;
   } else if (rel >= 0.95) {
-    type = 'block'; depth = 1.0 + m * 1.4;
+    type = 'block'; depth = 0.9 + m * 1.5;
   } else if (front) {
     type = 'net'; depth = 0.7 + m * 0.7;
   } else {
-    type = 'block'; depth = 1.2 + m * 1.4;
+    type = 'block'; depth = 1.1 + m * 1.4;
   }
   // x 只是備用值，實際左右由 match.js 依滑動方向投影到球場上決定
   const x = sx * (type === 'net' ? 1.6 : 2.3);

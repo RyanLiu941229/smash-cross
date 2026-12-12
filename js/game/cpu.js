@@ -1,5 +1,5 @@
 import { predict, NET_CLEAR } from './physics.js?v=4';
-import { QUALITY } from './shots.js?v=4';
+import { QUALITY } from './shots.js?v=24';
 import { COURT } from '../scene/court.js?v=8';
 import { BASE_WALK, BASE_SPRINT } from '../config.js?v=20';
 

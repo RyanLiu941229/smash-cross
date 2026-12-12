@@ -57,11 +57,11 @@ function lowDrop(from, t, quality, style, marginMul = 1) {
     const score = (top - from.y) + Math.max(0, err - 0.3) * st.errW;
     if (!best || score < best.score) best = { vel, landing: { x: land.x, y: 0, z: land.z }, time: r.t, ok: true, speed: sp, score, deg };
   };
-  // 先粗找，再在最好的附近細找（手機上也夠快）
-  for (let deg = -14; deg <= 30; deg += 2) for (let sp = st.spMin ?? 7; sp <= 34; sp += 1.5) tryShot(deg, sp);
+  // 先粗找（減量節省手機 CPU），再在最好的附近細找
+  for (let deg = -14; deg <= 30; deg += 3) for (let sp = st.spMin ?? 7; sp <= 34; sp += 2.5) tryShot(deg, sp);
   if (best) {
     const d0 = best.deg, s0 = best.speed;
-    for (let deg = d0 - 1.5; deg <= d0 + 1.5; deg += 0.5) for (let sp = s0 - 1.5; sp <= s0 + 1.5; sp += 0.5) tryShot(deg, sp);
+    for (let deg = d0 - 2; deg <= d0 + 2; deg += 0.5) for (let sp = s0 - 1.5; sp <= s0 + 1.5; sp += 0.5) tryShot(deg, sp);
   }
   return best;
 }
