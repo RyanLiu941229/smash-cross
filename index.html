@@ -6,12 +6,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Smash Cross</title>
-<meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Five difficulty levels, a control manual and endless rally-point scoring.">
+<meta name="description" content="Smash Cross：3D 羽球對打遊戲。電腦用鍵盤滑鼠、手機用滑動操作，六種難度（含自訂）。">
+<meta name="theme-color" content="#2a57dc">
+<meta name="apple-mobile-web-app-title" content="Smash Cross">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
 <link rel="stylesheet" href="css/style.css?v=19">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "./vendor/three.module.min.js"
 } }
 </script>
 </head>
@@ -1258,5 +1264,11 @@
   }
 </script>
 <script type="module" src="js/main.js?v=20"></script>
+<script>
+  // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
+  if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+</script>
 </body>
 </html>
