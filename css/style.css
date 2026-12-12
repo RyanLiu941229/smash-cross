@@ -10,11 +10,21 @@
   --font-display: "Segoe UI", var(--font);
 }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd4ff; font-family: var(--font); color: var(--ink); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd4ff; font-family: var(--font); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; -webkit-user-select: none; user-select: none; }
 #ui button, #ui input { font-family: inherit; }
+#ui input[type="text"], #ui input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+#ui button:focus, #ui button:focus-visible,
+#ui [role="button"]:focus, #ui [role="button"]:focus-visible,
+#ui [tabindex]:focus, #ui [tabindex]:focus-visible,
+#ui a:focus, #ui a:focus-visible,
+#ui input[type="range"]:focus, #ui input[type="range"]:focus-visible {
+  outline: none;
+}
 
 kbd {
   display: inline-block; min-width: 1.9em; padding: 0.12em 0.45em; margin: 0 0.12em;
@@ -473,12 +483,12 @@ body.touch .btn .hint { display: none; }
 .court-row { display: grid; grid-template-columns: minmax(300px, 1.15fr) 1fr; gap: 18px; align-items: start; }
 .court-svg { width: 100%; height: auto; background: #fff; border-radius: 16px; box-shadow: 0 2px 0 #dfe6f5; padding: 8px; }
 .court-svg text { font-family: var(--font); font-weight: 800; text-anchor: middle; }
-.cs-net { font-size: 19px; fill: #5b6789; }
-.cs-name { font-size: 18px; fill: #fff; opacity: .9; }
-.cs-mark { font-size: 20px; fill: #7a86a8; text-anchor: end !important; }
-.cs-mark.strong { fill: #c98600; font-size: 24px; }
-.cs-col { font-size: 22px; fill: #fff; writing-mode: vertical-rl; letter-spacing: 2px; }
-.cs-colnote { font-size: 19px; fill: #5b6789; }
+.cs-net { font-size: 18px; fill: #3c486b; font-weight: 900; }
+.cs-name { font-size: 16px; fill: #fff; font-weight: 800; }
+.cs-mark { font-size: 17px; fill: #6e7da2; text-anchor: end !important; font-variant-numeric: tabular-nums; }
+.cs-mark.strong { fill: #c98200; font-size: 19px; font-weight: 900; }
+.cs-col { font-size: 20px; fill: #fff; writing-mode: vertical-rl; letter-spacing: 2px; font-weight: 900; }
+.cs-colnote { font-size: 17px; fill: #4a577a; font-weight: 800; }
 .court-text ul { margin-top: 4px; }
 .court-text li { margin-bottom: 8px; }
 @media (max-width: 900px) {

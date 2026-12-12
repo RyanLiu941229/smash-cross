@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -287,7 +287,7 @@
           <div class="char-equipped-card">
             <div class="ce-head">
               <span>攜帶的技能卡</span>
-              <small id="char-slot-cost">擴充 <svg class="sp-ic"><use href="#i-sp"/></svg>50 / 欄</small>
+              <small id="char-slot-cost">擴充 50<svg class="sp-ic"><use href="#i-sp"/></svg> / 欄</small>
             </div>
             <div class="char-mini-slots" id="char-skill-slots"></div>
           </div>
@@ -464,7 +464,7 @@
               <tr><td><kbd>Shift</kbd> 按住</td><td>衝刺：比較快，但很耗體力</td></tr>
               <tr><td><span class="mouse">滑鼠移動</span></td><td>移動準心（落點）。速度可在「設定 → 滑鼠靈敏度」調整</td></tr>
               <tr><td><span class="mouse">左鍵</span> 按住→放開</td><td>重擊：殺球、高遠、平抽、挑球。按住蓄力，放開出手</td></tr>
-              <tr><td><span class="mouse">右鍵</span></td><td>輕擊：吊球、放網、擋網。蓄力中按右鍵 = 取消蓄力改打吊球（假動作）</td></tr>
+              <tr><td><span class="mouse">右鍵</span></td><td>輕擊：吊球、放網、擋網。蓄力中按右鍵 = 取消蓄力改打輕球（假動作）</td></tr>
               <tr><td><kbd class="wide">空白鍵</kbd></td><td>跳。在空中按左鍵 = 跳殺</td></tr>
               <tr><td>跑動中按 <span class="mouse">左／右鍵</span></td><td>魚躍救球：球快落地、手搆不到但還撲得到時才會撲</td></tr>
               <tr><td><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>（上排數字鍵）</td><td>觸發對應卡槽的<b>主動技能</b>（未裝備主動技能的欄位按了無效果）</td></tr>
@@ -474,139 +474,130 @@
 
           <article lang="zh" data-page="shots">
             <p class="crumb">電腦玩法 ›</p>
-            <h3>頭頂高的球（上手）</h3>
+            <h3>頭頂高球（≥ 1.75 m，上手）</h3>
             <div class="court-row">
-              <svg class="court-svg" viewBox="0 0 599 407" role="img" aria-label="頭頂高的球：游標離網多遠就打多遠">
-<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
-<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
-<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
-<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
-<text x="222.5" y="387.0" class="cs-net">網子（玩家在網子這一側）</text>
-<line x1="70" y1="316.0" x2="585.0" y2="316.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="320.0" class="cs-mark">0.9</text>
-<line x1="70" y1="201.0" x2="585.0" y2="201.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="205.0" class="cs-mark strong">3.2</text>
-<line x1="70" y1="151.0" x2="585.0" y2="151.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="155.0" class="cs-mark strong">4.2</text>
-<line x1="70" y1="26.0" x2="585.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="30.0" class="cs-mark">6.7</text>
-<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="407.0" y="201.0" width="44" height="115.0" rx="7" fill="#13b38a" opacity=".92"/>
-<text x="429.0" y="263.5" class="cs-col">吊球</text>
-<text x="429.0" y="387.0" class="cs-colnote">右鍵</text>
-<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="471.0" y="151.0" width="44" height="210.0" rx="7" fill="#ff4d5e" opacity=".92"/>
-<text x="493.0" y="261.0" class="cs-col">殺球</text>
-<text x="493.0" y="387.0" class="cs-colnote">左鍵</text>
-<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="535.0" y="26.0" width="44" height="125.0" rx="7" fill="#2f7bff" opacity=".92"/>
-<text x="557.0" y="93.5" class="cs-col">高遠</text>
-<text x="557.0" y="387.0" class="cs-colnote">左鍵</text>
-<text x="222.5" y="48.0" class="cs-name">底線 6.7 m</text>
-<text x="222.5" y="280.0" class="cs-name">前發球線 1.98 m</text>
+              <svg class="court-svg" viewBox="0 0 612 412" role="img" aria-label="頭頂高球落點示意圖：準心離球網越遠，落點越深">
+<rect x="78" y="26" width="304" height="335" rx="6" fill="#1e9465"/>
+<rect x="101" y="26" width="258" height="335" fill="#23ab75"/>
+<rect x="78" y="26" width="304" height="335" rx="6" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="101" y1="26" x2="101" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="359" y1="26" x2="359" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="262" x2="382" y2="262" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="64" x2="382" y2="64" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" opacity=".55"/>
+<line x1="230" y1="26" x2="230" y2="262" stroke="#fff" stroke-width="2.2"/>
+<rect x="70" y="357" width="320" height="9" rx="4" fill="#1b2442"/>
+<text x="230" y="392" class="cs-net">球網（玩家側）</text>
+<line x1="78" y1="316" x2="594" y2="316" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="321" class="cs-mark">0.9m</text>
+<line x1="78" y1="201" x2="594" y2="201" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="206" class="cs-mark strong">3.2m</text>
+<line x1="78" y1="151" x2="594" y2="151" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="156" class="cs-mark strong">4.2m</text>
+<line x1="78" y1="26" x2="594" y2="26" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="31" class="cs-mark">6.7m</text>
+<rect x="408" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="414" y="201" width="44" height="115" rx="7" fill="#13b38a"/>
+<text x="436" y="259" class="cs-col" dominant-baseline="central">吊球</text>
+<text x="436" y="392" class="cs-colnote">右鍵</text>
+<rect x="472" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="478" y="151" width="44" height="210" rx="7" fill="#ff4d5e"/>
+<text x="500" y="256" class="cs-col" dominant-baseline="central">殺球</text>
+<text x="500" y="392" class="cs-colnote">左鍵</text>
+<rect x="536" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="542" y="26" width="44" height="125" rx="7" fill="#2f7bff"/>
+<text x="564" y="89" class="cs-col" dominant-baseline="central">高遠</text>
+<text x="564" y="392" class="cs-colnote">左鍵</text>
+<rect x="166" y="34" width="128" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="51" class="cs-name">底線 6.7 m</text>
+<rect x="148" y="268" width="164" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="285" class="cs-name">前發球線 1.98 m</text>
 </svg>
               <div class="court-text">
-                <p>球在<b>頭頂</b>時，<b>準心離網多遠，球就落多遠</b>：</p>
+                <p>擊球點在<b>頭頂以上</b>時，<b>準心離球網越遠，落點越深</b>：</p>
                 <ul>
-                  <li><b class="tag t-green">吊球</b> 右鍵。最近 0.9 m、最遠 <b>3.2 m</b>（大約前發球線再往後 1.2 m）。準心放得更深也只會到 3.2 m</li>
-                  <li><b class="tag t-red">殺球</b> 左鍵，準心在 <b>4.2 m 以內</b>。蓄力一半以上是重殺，不到一半是點殺（較慢、落點近、角度利）</li>
-                  <li><b class="tag t-blue">高遠</b> 左鍵，準心在 <b>4.2 m 以後</b>。準心超過底線（6.7 m）就會出界</li>
-                  <li><b class="tag t-red">跳殺</b> 空白鍵起跳後按左鍵，不管準心在哪都是跳殺</li>
+                  <li><b class="tag t-green">吊球</b> 按右鍵。落點範圍 <b>0.9～3.2 m</b>（超過 3.2 m 仍會收在 3.2 m 內）。</li>
+                  <li><b class="tag t-red">殺球</b> 準心在 <b>4.2 m 以內</b>（中前場）放開左鍵；蓄力達一半左右為<b>重殺</b>，未滿則為<b>點殺</b>（出手較快、角度較尖）。</li>
+                  <li><b class="tag t-blue">高遠球</b> 準心在 <b>4.2 m 以外</b>（中後場）放開左鍵；瞄超過底線（6.7 m）會出界。</li>
+                  <li><b class="tag t-red">跳殺</b> 按空白鍵起跳後於空中放開左鍵，不受 4.2 m 限制（前提是起跳後球仍在頭頂以上）。</li>
                 </ul>
               </div>
             </div>
 
-            <h3>胸口以下的球（下手）</h3>
+            <h3>中低球（&lt; 1.75 m，中／下手）</h3>
             <div class="court-row">
-              <svg class="court-svg" viewBox="0 0 663 407" role="img" aria-label="胸口以下的球">
-<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
-<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
-<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
-<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
-<text x="222.5" y="387.0" class="cs-net">網子（玩家在網子這一側）</text>
-<line x1="70" y1="326.0" x2="649.0" y2="326.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="330.0" class="cs-mark">0.7</text>
-<line x1="70" y1="291.0" x2="649.0" y2="291.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="295.0" class="cs-mark strong">1.4</text>
-<line x1="70" y1="231.0" x2="649.0" y2="231.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="235.0" class="cs-mark strong">2.6</text>
-<line x1="70" y1="131.00000000000003" x2="649.0" y2="131.00000000000003" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="135.00000000000003" class="cs-mark strong">4.6</text>
-<line x1="70" y1="26.0" x2="649.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="30.0" class="cs-mark">6.7</text>
-<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="407.0" y="291.0" width="44" height="35.0" rx="7" fill="#13b38a" opacity=".92"/>
-<text x="429.0" y="313.5" class="cs-col">放網</text>
-<text x="429.0" y="387.0" class="cs-colnote">右鍵</text>
-<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="471.0" y="231.0" width="44" height="90.0" rx="7" fill="#f0a400" opacity=".92"/>
-<text x="493.0" y="281.0" class="cs-col">擋網</text>
-<text x="493.0" y="387.0" class="cs-colnote">右鍵</text>
-<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="535.0" y="26.0" width="44" height="335.0" rx="7" fill="#8b5cf6" opacity=".92"/>
-<text x="557.0" y="198.5" class="cs-col">平抽</text>
-<text x="557.0" y="387.0" class="cs-colnote">左鍵</text>
-<rect x="593.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="599.0" y="26.0" width="44" height="105.00000000000003" rx="7" fill="#2f7bff" opacity=".92"/>
-<text x="621.0" y="83.50000000000001" class="cs-col">挑球</text>
-<text x="621.0" y="387.0" class="cs-colnote">左鍵</text>
-<text x="222.5" y="48.0" class="cs-name">底線 6.7 m</text>
-<text x="222.5" y="280.0" class="cs-name">前發球線 1.98 m</text>
+              <svg class="court-svg" viewBox="0 0 676 412" role="img" aria-label="中低球落點示意圖">
+<rect x="78" y="26" width="304" height="335" rx="6" fill="#1e9465"/>
+<rect x="101" y="26" width="258" height="335" fill="#23ab75"/>
+<rect x="78" y="26" width="304" height="335" rx="6" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="101" y1="26" x2="101" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="359" y1="26" x2="359" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="262" x2="382" y2="262" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="64" x2="382" y2="64" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" opacity=".55"/>
+<line x1="230" y1="26" x2="230" y2="262" stroke="#fff" stroke-width="2.2"/>
+<rect x="70" y="357" width="320" height="9" rx="4" fill="#1b2442"/>
+<text x="230" y="392" class="cs-net">球網（玩家側）</text>
+<line x1="78" y1="326" x2="658" y2="326" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="331" class="cs-mark">0.7m</text>
+<line x1="78" y1="291" x2="658" y2="291" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="296" class="cs-mark strong">1.4m</text>
+<line x1="78" y1="231" x2="658" y2="231" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="236" class="cs-mark strong">2.6m</text>
+<line x1="78" y1="131" x2="658" y2="131" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="136" class="cs-mark strong">4.6m</text>
+<line x1="78" y1="26" x2="658" y2="26" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="31" class="cs-mark">6.7m</text>
+<rect x="408" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="414" y="291" width="44" height="35" rx="7" fill="#13b38a"/>
+<text x="436" y="309" class="cs-col" dominant-baseline="central">放網</text>
+<text x="436" y="392" class="cs-colnote">右鍵</text>
+<rect x="472" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="478" y="231" width="44" height="90" rx="7" fill="#f0a400"/>
+<text x="500" y="276" class="cs-col" dominant-baseline="central">擋網</text>
+<text x="500" y="392" class="cs-colnote">右鍵</text>
+<rect x="536" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="542" y="26" width="44" height="335" rx="7" fill="#8b5cf6"/>
+<text x="564" y="194" class="cs-col" dominant-baseline="central">平抽</text>
+<text x="564" y="392" class="cs-colnote">左鍵</text>
+<rect x="600" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="606" y="26" width="44" height="105" rx="7" fill="#2f7bff"/>
+<text x="628" y="79" class="cs-col" dominant-baseline="central">挑球</text>
+<text x="628" y="392" class="cs-colnote">左鍵</text>
+<rect x="166" y="34" width="128" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="51" class="cs-name">底線 6.7 m</text>
+<rect x="148" y="268" width="164" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="285" class="cs-name">前發球線 1.98 m</text>
 </svg>
               <div class="court-text">
                 <ul>
-                  <li><b class="tag t-green">放網</b> 玩家在網前、球很低時按右鍵。落在 0.7–1.4 m，貼著網過去</li>
-                  <li><b class="tag t-yellow">擋網</b> 其他位置按右鍵。胸口高的球落 0.8–2.4 m、腰部以下落 1.2–2.6 m</li>
-                  <li><b class="tag t-purple">平抽</b> 球在胸口高度、玩家不在網前時按左鍵。打到準心的位置，前後都可以</li>
-                  <li><b class="tag t-blue">挑球</b> 球在腰部以下按左鍵，或玩家在網前時球在胸口以下按左鍵。一定往後場挑，最近 <b>4.6 m</b>，準心放更深就更深</li>
+                  <li><b class="tag t-green">放網</b> 站網前（離網 &lt; 2.6 m）且球在腰部以下按右鍵，貼網落在 <b>0.7～1.4 m</b>。</li>
+                  <li><b class="tag t-yellow">擋網</b> 其餘中低球按右鍵；胸口高度落在 <b>0.8～2.4 m</b>，腰部以下落在 <b>1.2～2.6 m</b>。</li>
+                  <li><b class="tag t-purple">平抽</b> 球在胸口高度且不在網前按左鍵，直飛向準心位置，前後場皆可。</li>
+                  <li><b class="tag t-blue">挑球</b> 球在腰部以下按左鍵（或貼網 &lt; 2.8 m 且球在胸口以下按左鍵）；一定挑往後場，最近 <b>4.6 m</b>，準心更深則更深。</li>
                 </ul>
               </div>
             </div>
-
-            <h3>準心放網前按左鍵會怎樣？</h3>
-            <table class="keys">
-              <tr><td>球在頭頂</td><td><b class="tag t-red">殺球</b>（或點殺），球直接往下砸在網前，角度最陡</td></tr>
-              <tr><td>球在胸口、玩家在中後場</td><td><b class="tag t-purple">平抽</b>，平平地打到網前</td></tr>
-              <tr><td>球在腰部以下，或玩家在網前</td><td><b class="tag t-blue">挑球</b>，準心在網前也會挑到 4.6 m 以後</td></tr>
-            </table>
-            <p class="note">左右方向照準心的位置。所有距離都是從網子往對手底線量。</p>
+            <p class="note">左右落點依準心位置決定；圖中距離皆為從球網往對手底線計算。</p>
           </article>
 
           <article lang="zh" data-page="timing">
             <p class="crumb">電腦玩法 ›</p>
-            <h3>蓄力（左鍵按住）</h3>
+            <h3>蓄力（按住左鍵）</h3>
             <ul>
-              <li>蓄力條約 0.8 秒滿格，滿格停一下就往下掉，要抓在滿的時候放開</li>
-              <li><b>殺球</b>：蓄越滿越快；超過一半是重殺，不到一半是點殺</li>
-              <li><b>高遠、挑球</b>：蓄越滿越平、越快到；蓄得少是又高又慢的防守球</li>
-              <li>按住左鍵跑去接低球，球快落地時會自動挑起來</li>
-              <li>蓄力中按右鍵：取消蓄力，改打吊球</li>
+              <li>按住左鍵時蓄力條會<b>來回擺動</b>：約 <b>0.8 秒</b>蓄滿、滿格短暫停留 <b>0.12 秒</b>後開始回落，放開即揮拍出手。</li>
+              <li><b>殺球</b>：蓄力越滿球速越快；約 <b>45% 以上</b>為<b>重殺</b>，未滿則為<b>點殺</b>（出手輕快、落點較近）。</li>
+              <li><b>高遠球／挑球</b>：蓄越滿弧線越平快（偏進攻平高球）；蓄得少則為高而慢的防守球，方便爭取回位時間。</li>
+              <li><b>低球自動挑球</b>：按住左鍵跑向低球時，球落到 <b>0.45 m 以下</b>且進入範圍會自動出手挑起（固定判 <b>GOOD</b>）。</li>
+              <li><b>假動作取消</b>：蓄力途中改按<b>右鍵</b>，會立刻取消蓄力改打輕球（吊球／放網／擋網）。</li>
             </ul>
             <h3>擊球時機</h3>
+            <p>時機以<b>「球剛進入揮拍範圍（腳下光圈亮起）的那一刻」</b>為基準，計算放開左鍵（或按右鍵）的早晚時間差：</p>
             <div class="timing">
-              <span class="t-perfect">PERFECT</span><span>球進入揮拍範圍（腳下光圈亮起）前後 0.06 秒內放開：最快、最準</span>
-              <span class="t-good">GOOD</span><span>前後 0.14 秒內：正常</span>
-              <span class="t-early">EARLY</span><span>太早放開：球變慢、落點會偏；再早就揮空</span>
-              <span class="t-late">LATE</span><span>球到了才放開，太晚：球更慢、更偏，可能出界</span>
+              <span class="t-perfect">PERFECT</span><span>上手 <b>±0.06 秒</b>／下手 <b>±0.08 秒</b>內出手：球速最快、落點最準、吊球弧線最貼網</span>
+              <span class="t-good">GOOD</span><span>上手 <b>±0.14 秒</b>／下手 <b>±0.20 秒</b>內：標準品質（自動挑球與魚躍救球固定為 GOOD）</span>
+              <span class="t-early">EARLY</span><span>球進範圍前過早揮拍：球速偏軟、落點偏離；再更早就直接揮空</span>
+              <span class="t-late">LATE</span><span>球已在範圍內停留過久才出手：球速更慢、誤差更大，容易飄高或出界</span>
             </div>
-            <p class="note">低球（胸口以下）時機比較寬：PERFECT 前後 0.08 秒、GOOD 前後 0.2 秒。</p>
-            <h3>吊球的時機</h3>
-            <ul>
-              <li><b>PERFECT</b>：弧線最低最平。擊球點夠高（跳起來、或球還在高處就打）會直接往下（快吊）；落點可能比準心深一點（最多 1 m）</li>
-              <li><b>GOOD</b>：弧線稍微高一點，比較好接</li>
-              <li><b>EARLY／LATE</b>：倉促出手，球會飄高、不準，甚至出界</li>
-              <li>擊球點越低，越要往上挑才過得了網：在後場低點吊，弧線一定比較高</li>
-            </ul>
+            <p class="note">小提醒：高空落下的球若人已站定，球經過頭頂（2.65 m）就開始計時，拖到掉下來才揮會判 <b>LATE</b>；接本來就偏低的來球或剛跑進範圍接球，才會套用較寬的下手時機窗。</p>
           </article>
 
           <article lang="zh" data-page="serve">
@@ -632,7 +623,8 @@
             </ol>
             <p class="note">往上滑是重擊（殺球、高遠、挑球），往下滑是輕擊（吊球、放網）。方向照手指，長短決定深淺。</p>
             <ul>
-              <li>畫面上的 <b>❚❚</b> 按鈕暫停</li>
+              <li>點左側<b>技能圖示</b>即可啟動對應主動技能</li>
+              <li>點右下角 <b>❚❚</b> 按鈕可暫停比賽</li>
             </ul>
           </article>
 
@@ -659,8 +651,7 @@
             <h3>時機</h3>
             <ul>
               <li>球飛過來之後就可以先滑，球到了角色會自動出手</li>
-              <li>球到之前 0.4 秒內滑最準（PERFECT），0.9 秒內是 GOOD；更早滑會變 EARLY，球比較軟、比較不準</li>
-              <li>PERFECT 的吊球弧線最低最平（擊球點高時直接往下），GOOD 稍高，EARLY 會飄高、不準</li>
+              <li>球到之前 0.4 秒內滑最準（PERFECT），0.9 秒內是 GOOD；更早滑會變 EARLY，球速偏軟、落點較偏</li>
             </ul>
             <h3>發球</h3>
             <ul>
@@ -692,7 +683,7 @@
             <ul>
               <li><b>打完回中</b>：每次擊球後回到場地中央</li>
               <li><b>前後調動</b>：高遠＋吊球輪流打，對手會累</li>
-              <li><b>假動作</b>：吊球的動作和高遠很像，電腦一開始常往後退</li>
+              <li><b>假動作</b>：吊球動作和高遠球相近，蓄力中按右鍵也能取消重擊改打輕球</li>
               <li><b>打空檔</b>：對手在後場就吊網前，對手上網就壓後場</li>
             </ul>
             <h3>電腦對手</h3>
@@ -813,7 +804,7 @@
                 <ul>
                   <li>技能卡分為<b>主動技能</b>與<b>被動技能</b>兩大類，每張卡都包含<b>代價</b>（祈點、能力扣減、耗體或條件限制）與強力<b>增益</b>。</li>
                   <li><b>主動技能</b>於比賽中按鍵盤上排 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>（或點擊左側技能圖示）啟動，具持續時間與冷卻；<b>被動技能</b>裝備後自動生效或達標即觸發。</li>
-                  <li>每位角色最多攜帶 <b>3 張</b>：第 1 槽<b>永久免費常駐</b>，第 2、3 槽各可花費 <b>50</b> 祈點獨立解鎖，且隨時可退回領回祈點。</li>
+                  <li>每位角色最多攜帶 <b>3 張</b>：第 1 槽<b>永久免費常駐</b>，第 2、3 槽可獨立擴充（<b>50<svg class="sp-ic"><use href="#i-sp"/></svg> / 欄</b>），隨時可退回。</li>
                 </ul>
               </div>
 
@@ -879,111 +870,108 @@
 
           <article lang="en" data-page="shots">
             <p class="crumb">PC ›</p>
-            <h3>Overhead shuttles</h3>
+            <h3>Overhead shuttles (≥ 1.75 m)</h3>
             <div class="court-row">
-              <svg class="court-svg" viewBox="0 0 599 407" role="img" aria-label="Overhead shots: the further your aim from the net, the deeper the shot">
-<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
-<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
-<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
-<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
-<text x="222.5" y="387.0" class="cs-net">Net (you are on this side)</text>
-<line x1="70" y1="316.0" x2="585.0" y2="316.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="320.0" class="cs-mark">0.9</text>
-<line x1="70" y1="201.0" x2="585.0" y2="201.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="205.0" class="cs-mark strong">3.2</text>
-<line x1="70" y1="151.0" x2="585.0" y2="151.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="155.0" class="cs-mark strong">4.2</text>
-<line x1="70" y1="26.0" x2="585.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="30.0" class="cs-mark">6.7</text>
-<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="407.0" y="201.0" width="44" height="115.0" rx="7" fill="#13b38a" opacity=".92"/>
-<text x="429.0" y="263.5" class="cs-col">Drop</text>
-<text x="429.0" y="387.0" class="cs-colnote">Right</text>
-<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="471.0" y="151.0" width="44" height="210.0" rx="7" fill="#ff4d5e" opacity=".92"/>
-<text x="493.0" y="261.0" class="cs-col">Smash</text>
-<text x="493.0" y="387.0" class="cs-colnote">Left</text>
-<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="535.0" y="26.0" width="44" height="125.0" rx="7" fill="#2f7bff" opacity=".92"/>
-<text x="557.0" y="93.5" class="cs-col">Clear</text>
-<text x="557.0" y="387.0" class="cs-colnote">Left</text>
-<text x="222.5" y="48.0" class="cs-name">Back line 6.7 m</text>
-<text x="222.5" y="280.0" class="cs-name">Short service line 1.98 m</text>
+              <svg class="court-svg" viewBox="0 0 612 412" role="img" aria-label="Overhead shots: the further your aim from the net, the deeper the shot">
+<rect x="78" y="26" width="304" height="335" rx="6" fill="#1e9465"/>
+<rect x="101" y="26" width="258" height="335" fill="#23ab75"/>
+<rect x="78" y="26" width="304" height="335" rx="6" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="101" y1="26" x2="101" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="359" y1="26" x2="359" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="262" x2="382" y2="262" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="64" x2="382" y2="64" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" opacity=".55"/>
+<line x1="230" y1="26" x2="230" y2="262" stroke="#fff" stroke-width="2.2"/>
+<rect x="70" y="357" width="320" height="9" rx="4" fill="#1b2442"/>
+<text x="230" y="392" class="cs-net">Net (your side)</text>
+<line x1="78" y1="316" x2="594" y2="316" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="321" class="cs-mark">0.9m</text>
+<line x1="78" y1="201" x2="594" y2="201" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="206" class="cs-mark strong">3.2m</text>
+<line x1="78" y1="151" x2="594" y2="151" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="156" class="cs-mark strong">4.2m</text>
+<line x1="78" y1="26" x2="594" y2="26" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="31" class="cs-mark">6.7m</text>
+<rect x="408" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="414" y="201" width="44" height="115" rx="7" fill="#13b38a"/>
+<text x="436" y="259" class="cs-col" dominant-baseline="central">Drop</text>
+<text x="436" y="392" class="cs-colnote">Right</text>
+<rect x="472" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="478" y="151" width="44" height="210" rx="7" fill="#ff4d5e"/>
+<text x="500" y="256" class="cs-col" dominant-baseline="central">Smash</text>
+<text x="500" y="392" class="cs-colnote">Left</text>
+<rect x="536" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="542" y="26" width="44" height="125" rx="7" fill="#2f7bff"/>
+<text x="564" y="89" class="cs-col" dominant-baseline="central">Clear</text>
+<text x="564" y="392" class="cs-colnote">Left</text>
+<rect x="160" y="34" width="140" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="51" class="cs-name">Back line 6.7 m</text>
+<rect x="134" y="268" width="192" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="285" class="cs-name">Short service 1.98 m</text>
 </svg>
               <div class="court-text">
                 <p>When the shuttle is <b>above your head</b>, <b>the further your aim from the net, the deeper it lands</b>:</p>
                 <ul>
-                  <li><b class="tag t-green">Drop</b> Right click. From 0.9 m up to <b>3.2 m</b> (about 1.2 m behind the short service line). Aiming deeper still stops at 3.2 m</li>
-                  <li><b class="tag t-red">Smash</b> Left click with the aim <b>within 4.2 m</b>. Over half charge is a full smash, under half a half smash (slower, shorter, sharper)</li>
-                  <li><b class="tag t-blue">Clear</b> Left click with the aim <b>beyond 4.2 m</b>. Past the back line (6.7 m) it goes out</li>
-                  <li><b class="tag t-red">Jump smash</b> Jump with Space, then left click. Always a jump smash wherever you aim</li>
+                  <li><b class="tag t-green">Drop</b> Right click. Lands within <b>0.9–3.2 m</b> (aiming deeper still clamps at 3.2 m).</li>
+                  <li><b class="tag t-red">Smash</b> Release left click with aim <b>within 4.2 m</b>; ~45%+ charge is a <b>full smash</b>, less is a quicker, sharper <b>half smash</b>.</li>
+                  <li><b class="tag t-blue">Clear</b> Release left click with aim <b>beyond 4.2 m</b>; aiming past the back line (6.7 m) goes out.</li>
+                  <li><b class="tag t-red">Jump smash</b> Jump with Space, then release left click — ignores the 4.2 m cutoff as long as the shuttle stays overhead.</li>
                 </ul>
               </div>
             </div>
 
-            <h3>Below chest height (underhand)</h3>
+            <h3>Mid &amp; low shuttles (&lt; 1.75 m)</h3>
             <div class="court-row">
-              <svg class="court-svg" viewBox="0 0 663 407" role="img" aria-label="Shots below chest height">
-<rect x="70" y="26" width="305.0" height="335.0" rx="4" fill="#1f9d6b"/>
-<rect x="93.0" y="26" width="259.0" height="335.0" fill="#22a873"/>
-<rect x="70" y="26" width="305.0" height="335.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="93.0" y1="26" x2="93.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="352.0" y1="26" x2="352.0" y2="361.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="262.0" x2="375.0" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<line x1="70" y1="64.0" x2="375.0" y2="64.0" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
-<line x1="222.5" y1="26" x2="222.5" y2="262.0" stroke="#fff" stroke-width="2.5" fill="none"/>
-<rect x="62" y="358.0" width="321.0" height="8" rx="3" fill="#1d2440"/>
-<text x="222.5" y="387.0" class="cs-net">Net (you are on this side)</text>
-<line x1="70" y1="326.0" x2="649.0" y2="326.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="330.0" class="cs-mark">0.7</text>
-<line x1="70" y1="291.0" x2="649.0" y2="291.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="295.0" class="cs-mark strong">1.4</text>
-<line x1="70" y1="231.0" x2="649.0" y2="231.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="235.0" class="cs-mark strong">2.6</text>
-<line x1="70" y1="131.00000000000003" x2="649.0" y2="131.00000000000003" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4" opacity="1"/>
-<text x="62" y="135.00000000000003" class="cs-mark strong">4.6</text>
-<line x1="70" y1="26.0" x2="649.0" y2="26.0" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 4" opacity="0.55"/>
-<text x="62" y="30.0" class="cs-mark">6.7</text>
-<rect x="401.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="407.0" y="291.0" width="44" height="35.0" rx="7" fill="#13b38a" opacity=".92"/>
-<text x="429.0" y="313.5" class="cs-col">Net</text>
-<text x="429.0" y="387.0" class="cs-colnote">Right</text>
-<rect x="465.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="471.0" y="231.0" width="44" height="90.0" rx="7" fill="#f0a400" opacity=".92"/>
-<text x="493.0" y="281.0" class="cs-col">Block</text>
-<text x="493.0" y="387.0" class="cs-colnote">Right</text>
-<rect x="529.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="535.0" y="26.0" width="44" height="335.0" rx="7" fill="#8b5cf6" opacity=".92"/>
-<text x="557.0" y="198.5" class="cs-col">Drive</text>
-<text x="557.0" y="387.0" class="cs-colnote">Left</text>
-<rect x="593.0" y="26" width="56" height="335.0" rx="8" fill="#eef2fb"/>
-<rect x="599.0" y="26.0" width="44" height="105.00000000000003" rx="7" fill="#2f7bff" opacity=".92"/>
-<text x="621.0" y="83.50000000000001" class="cs-col">Lift</text>
-<text x="621.0" y="387.0" class="cs-colnote">Left</text>
-<text x="222.5" y="48.0" class="cs-name">Back line 6.7 m</text>
-<text x="222.5" y="280.0" class="cs-name">Short service line 1.98 m</text>
+              <svg class="court-svg" viewBox="0 0 676 412" role="img" aria-label="Mid and low shot landing zones">
+<rect x="78" y="26" width="304" height="335" rx="6" fill="#1e9465"/>
+<rect x="101" y="26" width="258" height="335" fill="#23ab75"/>
+<rect x="78" y="26" width="304" height="335" rx="6" stroke="#fff" stroke-width="2.5" fill="none"/>
+<line x1="101" y1="26" x2="101" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="359" y1="26" x2="359" y2="361" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="262" x2="382" y2="262" stroke="#fff" stroke-width="2.2"/>
+<line x1="78" y1="64" x2="382" y2="64" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" opacity=".55"/>
+<line x1="230" y1="26" x2="230" y2="262" stroke="#fff" stroke-width="2.2"/>
+<rect x="70" y="357" width="320" height="9" rx="4" fill="#1b2442"/>
+<text x="230" y="392" class="cs-net">Net (your side)</text>
+<line x1="78" y1="326" x2="658" y2="326" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="331" class="cs-mark">0.7m</text>
+<line x1="78" y1="291" x2="658" y2="291" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="296" class="cs-mark strong">1.4m</text>
+<line x1="78" y1="231" x2="658" y2="231" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="236" class="cs-mark strong">2.6m</text>
+<line x1="78" y1="131" x2="658" y2="131" stroke="#f5b800" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="70" y="136" class="cs-mark strong">4.6m</text>
+<line x1="78" y1="26" x2="658" y2="26" stroke="#b9c6e4" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/>
+<text x="70" y="31" class="cs-mark">6.7m</text>
+<rect x="408" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="414" y="291" width="44" height="35" rx="7" fill="#13b38a"/>
+<text x="436" y="309" class="cs-col" dominant-baseline="central">Net</text>
+<text x="436" y="392" class="cs-colnote">Right</text>
+<rect x="472" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="478" y="231" width="44" height="90" rx="7" fill="#f0a400"/>
+<text x="500" y="276" class="cs-col" dominant-baseline="central">Block</text>
+<text x="500" y="392" class="cs-colnote">Right</text>
+<rect x="536" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="542" y="26" width="44" height="335" rx="7" fill="#8b5cf6"/>
+<text x="564" y="194" class="cs-col" dominant-baseline="central">Drive</text>
+<text x="564" y="392" class="cs-colnote">Left</text>
+<rect x="600" y="26" width="56" height="335" rx="10" fill="#eef3fc" stroke="#dce5f7" stroke-width="1.5"/>
+<rect x="606" y="26" width="44" height="105" rx="7" fill="#2f7bff"/>
+<text x="628" y="79" class="cs-col" dominant-baseline="central">Lift</text>
+<text x="628" y="392" class="cs-colnote">Left</text>
+<rect x="160" y="34" width="140" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="51" class="cs-name">Back line 6.7 m</text>
+<rect x="134" y="268" width="192" height="24" rx="12" fill="rgba(16, 30, 56, 0.52)"/>
+<text x="230" y="285" class="cs-name">Short service 1.98 m</text>
 </svg>
               <div class="court-text">
                 <ul>
-                  <li><b class="tag t-green">Net shot</b> Right click at the net when the shuttle is low. Lands 0.7–1.4 m, skimming the tape</li>
-                  <li><b class="tag t-yellow">Block</b> Right click anywhere else. Chest-high lands 0.8–2.4 m, below the waist 1.2–2.6 m</li>
-                  <li><b class="tag t-purple">Drive</b> Left click with the shuttle at chest height when you are not at the net. Goes to your aim, short or deep</li>
-                  <li><b class="tag t-blue">Lift</b> Left click below the waist, or below the chest at the net. Always goes deep: at least <b>4.6 m</b>, deeper if you aim deeper</li>
+                  <li><b class="tag t-green">Net shot</b> Right click near the net (&lt; 2.6 m) on a low shuttle; skims the tape into <b>0.7–1.4 m</b>.</li>
+                  <li><b class="tag t-yellow">Block</b> Right click anywhere else; chest-high lands <b>0.8–2.4 m</b>, waist-low lands <b>1.2–2.6 m</b>.</li>
+                  <li><b class="tag t-purple">Drive</b> Left click at chest height away from the net; travels flat to your aim, short or deep.</li>
+                  <li><b class="tag t-blue">Lift</b> Left click below the waist (or below the chest within 2.8 m of the net); always lifts deep to at least <b>4.6 m</b>.</li>
                 </ul>
               </div>
             </div>
-
-            <h3>Aim near the net and left click?</h3>
-            <table class="keys">
-              <tr><td>Shuttle overhead</td><td><b class="tag t-red">Smash</b> (or half smash) straight down near the net, the steepest angle</td></tr>
-              <tr><td>Chest height, mid or back court</td><td><b class="tag t-purple">Drive</b>, flat to the front</td></tr>
-              <tr><td>Below the waist, or you are at the net</td><td><b class="tag t-blue">Lift</b>, to 4.6 m or deeper even when aiming at the net</td></tr>
-            </table>
             <p class="note">Left and right follow your aim. All distances are measured from the net toward the opponent's back line.</p>
           </article>
 
@@ -991,27 +979,21 @@
             <p class="crumb">PC ›</p>
             <h3>Charging (hold left click)</h3>
             <ul>
-              <li>The bar fills in about 0.8 s, holds briefly, then drops. Release when it is full</li>
-              <li><b>Smash</b>: more charge, more speed. Over half is a full smash, under half a half smash</li>
-              <li><b>Clear and lift</b>: more charge makes it flatter and faster; little charge is a high, slow defensive shot</li>
-              <li>Hold left click while running to a low shuttle and it lifts automatically just before it lands</li>
-              <li>Right click while charging: cancel and play a drop</li>
+              <li>While holding left click, the bar <b>oscillates</b>: fills in ~<b>0.8 s</b>, pauses briefly (<b>0.12 s</b>) at peak, then falls back. Release to swing.</li>
+              <li><b>Smash</b>: higher charge hits faster; ~<b>45%+</b> is a <b>full smash</b>, below that is a quicker, sharper <b>half smash</b>.</li>
+              <li><b>Clear &amp; lift</b>: high charge sends a flatter, faster attack clear; low charge sends a high, slow defensive shot to buy recovery time.</li>
+              <li><b>Auto low lift</b>: holding left click while running to a low shuttle automatically lifts it below <b>0.45 m</b> (always rated <b>GOOD</b>).</li>
+              <li><b>Feint cancel</b>: right click while charging to cancel immediately into a soft shot (drop / net / block).</li>
             </ul>
             <h3>Hit timing</h3>
+            <p>Timing is measured from <b>the moment the shuttle enters your reach ring</b>:</p>
             <div class="timing">
-              <span class="t-perfect">PERFECT</span><span>Release within 0.06 s of the shuttle entering your reach (when the ring under your feet lights up): fastest and most accurate</span>
-              <span class="t-good">GOOD</span><span>Within 0.14 s: normal</span>
-              <span class="t-early">EARLY</span><span>Released too soon: slower and off target. Even earlier is a miss</span>
-              <span class="t-late">LATE</span><span>Released after the shuttle arrived: slower still, off target, may go out</span>
+              <span class="t-perfect">PERFECT</span><span>Within <b>±0.06 s</b> overhead / <b>±0.08 s</b> underhand: fastest, most accurate, tightest drop arc</span>
+              <span class="t-good">GOOD</span><span>Within <b>±0.14 s</b> overhead / <b>±0.20 s</b> underhand: normal (auto-lifts and dives are always GOOD)</span>
+              <span class="t-early">EARLY</span><span>Released too soon before arrival: slower and off target (even earlier whiffs)</span>
+              <span class="t-late">LATE</span><span>Held too long after the shuttle entered reach: slower, wider scatter, may float out</span>
             </div>
-            <p class="note">Low shuttles (below the chest) are more forgiving: PERFECT within 0.08 s, GOOD within 0.2 s.</p>
-            <h3>Drop timing</h3>
-            <ul>
-              <li><b>PERFECT</b>: the lowest, flattest arc. Hit high enough (jumping, or taking it early) and it goes straight down (fast drop); it may land up to 1 m deeper than your aim</li>
-              <li><b>GOOD</b>: a slightly higher arc, easier to return</li>
-              <li><b>EARLY / LATE</b>: a rushed shot that floats high, misses the target, maybe out</li>
-              <li>The lower your contact point, the more it must rise to clear the net: a low drop from the back court always arcs higher</li>
-            </ul>
+            <p class="note">Tip: if you stand under a high clear and let it drop past overhead (2.65 m), the timer is already running so waiting too long becomes <b>LATE</b>. Incoming low shots or running into reach late use the wider underhand window.</p>
           </article>
 
           <article lang="en" data-page="serve">
@@ -1036,7 +1018,8 @@
             </ol>
             <p class="note">Swipe up for power shots (smash, clear, lift), down for soft shots (drop, net shot). Direction follows your finger; length sets the depth.</p>
             <ul>
-              <li>Tap the <b>❚❚</b> button to pause</li>
+              <li>Tap the <b>skill icons</b> on the left to cast active skills</li>
+              <li>Tap the bottom-right <b>❚❚</b> button to pause</li>
             </ul>
           </article>
 
@@ -1064,7 +1047,6 @@
             <ul>
               <li>You can swipe as soon as the shuttle is coming; your player hits when it arrives</li>
               <li>Swiping within 0.4 s of it arriving is the most accurate (PERFECT), within 0.9 s is GOOD. Earlier becomes EARLY: softer and less accurate</li>
-              <li>A PERFECT drop has the lowest, flattest arc (straight down when hit high); GOOD is a bit higher; EARLY floats and misses</li>
             </ul>
             <h3>Serving</h3>
             <ul>
@@ -1213,7 +1195,7 @@
                 <ul>
                   <li>Skill cards come in <b>Active</b> and <b>Passive</b> types, each pairing a clear <b>Cost</b> (points, stat tradeoff, stamina, or downside) with a strong <b>Bonus</b>.</li>
                   <li><b>Active skills</b> are triggered with top-row keys <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (or clicking the left hotbar) with a duration and cooldown; <b>Passive skills</b> work automatically or trigger on conditions.</li>
-                  <li>Carry up to <b>3 cards</b>: Slot 1 is permanently free; Slots 2 &amp; 3 can be unlocked independently for <b>50 pts</b> each (refundable anytime).</li>
+                  <li>Carry up to <b>3 cards</b>: Slot 1 is permanently free; Slots 2 &amp; 3 unlock independently (<b>50<svg class="sp-ic"><use href="#i-sp"/></svg> / slot</b>) and are refundable anytime.</li>
                 </ul>
               </div>
 
@@ -1263,7 +1245,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=22"></script>
+<script type="module" src="js/main.js?v=23"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

@@ -1076,7 +1076,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     settings.equippedSkills = equipped;
     const rem = remainingPlayerPoints(settings.playerStats, mask, equipped);
     const costEl = $('#char-slot-cost');
-    if (costEl) costEl.innerHTML = `${t('擴充')} ${SP_IC}${SKILL_SLOT_COST} / ${t('欄')}`;
+    if (costEl) costEl.innerHTML = `${t('擴充')} ${SKILL_SLOT_COST}${SP_IC} / ${t('欄')}`;
     const limitEl = $('#char-skill-limit');
     if (limitEl) {
       limitEl.textContent = t('單擊放大 · 雙擊／拖曳裝備');

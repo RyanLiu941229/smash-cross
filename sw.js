@@ -1,20 +1,61 @@
 // 離線快取（PWA）
-// 有網路：一律先拿最新的檔案（改版馬上生效），順便存一份
-// 沒網路：拿上次存的那份，所以玩過一次之後離線也能玩
-const CACHE = 'smash-cross-v1';
+// 1. 安裝時一次預快取所有遊戲檔案（HTML / CSS / JS / Three.js / 音效 / 圖示，共 ~1.7 MB），連網開過一次即可完整離線遊玩
+// 2. 有網路時一律先抓最新檔案並更新快取；斷網時自動讀取快取（含 ignoreSearch 容錯）
+const CACHE = 'smash-cross-v23';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './css/style.css?v=23',
   './vendor/three.module.min.js',
+  './js/main.js?v=23',
+  './js/config.js?v=20',
+  './js/game/cpu.js?v=20',
+  './js/game/fx.js?v=4',
+  './js/game/input.js?v=4',
+  './js/game/match.js?v=21',
+  './js/game/mobile.js?v=4',
+  './js/game/physics.js?v=4',
+  './js/game/shots.js?v=4',
+  './js/scene/arena.js?v=8',
+  './js/scene/camera.js?v=4',
+  './js/scene/court.js?v=8',
+  './js/scene/demo.js?v=4',
+  './js/scene/materials.js?v=4',
+  './js/scene/player.js?v=4',
+  './js/scene/shuttle.js?v=4',
+  './js/ui/i18n.js?v=21',
+  './js/ui/menu.js?v=23',
+  './js/ui/sound.js?v=4',
+  './sfx/hit1.wav?v=1',
+  './sfx/hit2.wav?v=1',
+  './sfx/hit3.wav?v=1',
+  './sfx/hit4.wav?v=1',
+  './sfx/hit5.wav?v=1',
+  './sfx/hit6.wav?v=1',
+  './sfx/hit7.wav?v=1',
+  './sfx/hit8.wav?v=1',
+  './sfx/squeak1.wav?v=1',
+  './sfx/squeak2.wav?v=1',
+  './sfx/squeak3.wav?v=1',
+  './sfx/squeak4.wav?v=1',
+  './sfx/squeak5.wav?v=1',
+  './sfx/squeak6.wav?v=1',
+  './sfx/squeak7.wav?v=1',
+  './sfx/swish.wav?v=1',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon-64.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(CORE))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -37,7 +78,8 @@ self.addEventListener('fetch', (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: req.mode === 'navigate' })
+      .catch(() => caches.match(req)
+        .then((hit) => hit || caches.match(req, { ignoreSearch: true }))
         .then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))
         .then((hit) => hit || Response.error())),
   );
