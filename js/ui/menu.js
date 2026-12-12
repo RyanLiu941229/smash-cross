@@ -6,7 +6,7 @@ import {
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
 } from '../config.js?v=20';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang } from './i18n.js?v=20';
+import { t, applyLang } from './i18n.js?v=21';
 
 // 選單、難度、設定、操作手冊
 export function initUI({ onStart, onBack, onPause, onSettings }) {
@@ -42,12 +42,20 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     $('#hud-cpu').textContent = `${t('電腦')} · ${t(d.name)}`;
     const mName = $('#menu-char-name');
     if (mName) mName.textContent = pname;
-  const getUnlockedMask = () => normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-  const rem = remainingPlayerPoints(settings.playerStats, getUnlockedMask(), settings.equippedSkills);
-    const mPts = $('#menu-char-pts');
-    if (mPts) {
-      mPts.innerHTML = `<svg class="sp-ic"><use href="#i-sp"/></svg>+${rem}`;
-      mPts.classList.toggle('done', rem <= 0);
+    const mSlots = $('#menu-char-slots');
+    if (mSlots) {
+      const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+      const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
+      mSlots.innerHTML = Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
+        if (!mask[i]) {
+          return `<span class="mss-slot locked" title="${t('卡槽')} ${i + 1} · ${t('未解鎖')}"><svg><use href="#i-lock"/></svg></span>`;
+        }
+        const card = eq[i] ? getSkillCard(eq[i]) : null;
+        if (!card) {
+          return `<span class="mss-slot open" title="${t('卡槽')} ${i + 1} · ${t('空欄位')}"><i>+</i></span>`;
+        }
+        return `<span class="mss-slot filled theme-${card.theme || card.id}" title="${t(card.name)}"><svg><use href="#i-${card.icon}"/></svg></span>`;
+      }).join('');
     }
     const bar = $('#menu-statbar');
     if (bar) {
@@ -503,7 +511,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     const btnText = equipped
       ? t('卸下技能卡')
       : (!hasEmpty
-        ? t('卡槽已滿（請先取消現有技能）')
+        ? t('卡槽已滿')
         : (canAfford ? t('裝備技能卡') : t('剩餘祈點不足')));
 
     let fromStyle = '';

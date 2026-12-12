@@ -92,7 +92,7 @@ const EN = {
   '單擊放大 · 雙擊／拖曳裝備': 'Click to zoom · Double-click or drag to equip',
   '單擊放大檢視 · 雙擊或拖曳裝備／取消': 'Click to zoom · Double-click or drag to equip/remove',
   '點擊卸下 · 拖曳交換位置': 'Click to unequip · Drag to swap slots',
-  '卡槽已滿（請先取消現有技能）': 'All slots full (unequip one first)',
+  '卡槽已滿': 'All slots full',
   '點擊空白處關閉 · 雙擊卡片可直接裝備／取消': 'Click outside to close · Double-click card in library to equip',
   '技能卡詳情': 'Skill Card Details', '常駐': 'FREE', '擴充': 'Extra',
   '返回圖鑑': 'Back to cards', '裝備技能卡': 'Equip Card', '卸下技能卡': 'Unequip Card',

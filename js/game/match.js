@@ -7,7 +7,7 @@ import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
 import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=20';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=20';
+import { t } from '../ui/i18n.js?v=21';
 import { AutoMover, touchShot } from './mobile.js?v=4';
 
 const DT = 1 / 120;
