@@ -3,7 +3,7 @@ import { COURT } from '../scene/court.js?v=8';
 
 // 球路表：球速（m/s，c = 蓄力 0..1）、優先弧線
 export const SHOTS = {
-  clear:      { name: '高遠球', speed: (c) => 23 + 9 * c, prefer: 'high' },
+  clear:      { name: '長球', speed: (c) => 23 + 9 * c, prefer: 'high' },
   smash:      { name: '殺球',   speed: (c) => 36 + 12 * c, prefer: 'low', deepen: true, power: true },
   jumpSmash:  { name: '跳殺',   speed: (c) => 46 + 8 * c, prefer: 'low', deepen: true, power: true },
   halfSmash:  { name: '點殺',   speed: (c) => 24 + 9 * Math.min(1, c / 0.45), prefer: 'low', deepen: true },   // 蓄力不到一半：越多越快
@@ -12,7 +12,7 @@ export const SHOTS = {
   block:      { name: '擋網',   speed: () => 7, prefer: 'low' },
   lift:       { name: '挑球',   speed: (c) => 19 + 7 * c, prefer: 'high' },
   net:        { name: '放網',   speed: () => 6, prefer: 'high' },
-  serveHigh:  { name: '發高遠球', speed: (c) => 20 + 5 * c, prefer: 'high' },
+  serveHigh:  { name: '發長球', speed: (c) => 20 + 5 * c, prefer: 'high' },
   serveShort: { name: '發短球', speed: () => 6.5, prefer: 'low' },
 };
 

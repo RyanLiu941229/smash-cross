@@ -8,7 +8,7 @@ export const DIFFICULTIES = [
   },
   {
     level: 2, name: '業餘', en: 'AMATEUR', color: '#a3d838',
-    desc: '會打基本的高遠球與吊球，偶爾殺球，失誤仍然不少。',
+    desc: '會打基本的長球與吊球，偶爾殺球，失誤仍然不少。',
     stats: { 體力: 40, 反應: 40, 速度: 42, 力量: 30, 控制: 45 },
     cpuStats: { stamina: 40, react: 40, speed: 42, power: 30, aim: 45 },
   },

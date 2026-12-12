@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=4';
-import { chooseShot, executeShot, QUALITY } from './shots.js?v=24';
-import { Cpu } from './cpu.js?v=24';
+import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
+import { Cpu } from './cpu.js?v=25';
 import { Fx } from './fx.js?v=4';
 import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
-import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=20';
+import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=25';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=21';
+import { t } from '../ui/i18n.js?v=25';
 import { AutoMover, touchShot } from './mobile.js?v=24';
 
 const DT = 1 / 120;
@@ -955,8 +955,8 @@ export class Match {
 
     if (this.server === 'me') {
       this.message(t('你發球'), t(this.touchMode
-        ? '往上滑 高遠球 · 往下滑 短球 · 往左右斜滑改變落點'
-        : '左鍵 高遠球 · 右鍵 短球'));
+        ? '往上滑 長球 · 往下滑 短球 · 往左右斜滑改變落點'
+        : '左鍵 長球 · 右鍵 短球'));
     }
     else this.message(t('對手發球'));
   }

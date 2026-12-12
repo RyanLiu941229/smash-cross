@@ -13,7 +13,7 @@ const EN = {
   '電腦版 · 鍵盤＋滑鼠': 'PC · Keyboard + mouse', '手機版 · 觸控滑動': 'Mobile · Touch swipe',
   // 比賽畫面
   '暫停': 'Pause', '繼續比賽': 'Resume',
-  '快撥 殺球 · 慢推 高遠球／挑高': 'Flick: smash · Push: clear / lift',
+  '快撥 殺球 · 慢推 長球／挑高': 'Flick: smash · Push: clear / lift',
   '下滑 吊球／放網': 'Swipe down: drop / net shot',
   '斜滑 控制左右': 'Swipe diagonally to aim',
   '滑越長落點越深': 'Longer swipe = deeper',
@@ -27,7 +27,7 @@ const EN = {
   '新手': 'Rookie', '業餘': 'Amateur', '校隊': 'Varsity', '職業': 'Pro', '傳奇': 'Legend',
   '反應': 'React', '速度': 'Speed', '控制': 'Control', '力量': 'Power',
   '電腦反應慢、跑位保守、幾乎不殺球。適合第一次熟悉操作。': 'Slow to react, plays it safe and rarely smashes. Good for learning the controls.',
-  '會打基本的高遠球與吊球，偶爾殺球，失誤仍然不少。': 'Plays basic clears and drops, smashes now and then, still makes plenty of mistakes.',
+  '會打基本的長球與吊球，偶爾殺球，失誤仍然不少。': 'Plays basic clears and drops, smashes now and then, still makes plenty of mistakes.',
   '跑位積極、會打回中，懂得把球送到你的空檔。': 'Moves well, recovers to center and finds the gaps in your court.',
   '反應快、殺球兇狠、失誤少，會看你的站位打空檔，偶爾跳殺。': 'Quick, smashes hard, rarely errs, reads your position to hit the gaps, and sometimes jump smashes.',
   '腳步極快、判斷精準、幾乎不失誤。專打你的空檔：你在後場就吊、你上網就壓後場，還會跳殺。': 'Lightning footwork, precise reads, almost no errors. Drops when you are deep, pushes deep when you rush the net, and jump smashes.',
@@ -120,14 +120,14 @@ const EN = {
   '規則與技巧': 'Rules & tips', '手勢與球路': 'Gestures & shots', '時機與發球': 'Timing & serving',
   // 比賽中的訊息
   '你發球': 'Your serve', '對手發球': "Opponent's serve",
-  '往上滑 高遠球 · 往下滑 短球 · 往左右斜滑改變落點': 'Swipe up: high serve · Swipe down: short serve · Swipe diagonally to aim',
-  '左鍵 高遠球 · 右鍵 短球': 'Left click: high serve · Right click: short serve',
+  '往上滑 長球 · 往下滑 短球 · 往左右斜滑改變落點': 'Swipe up: high serve · Swipe down: short serve · Swipe diagonally to aim',
+  '左鍵 長球 · 右鍵 短球': 'Left click: high serve · Right click: short serve',
   '基本': 'General', '遊戲': 'Gameplay',
   '魚躍救球！': 'Dive!', '發球得分': 'Service ace', '發球掛網': 'Serve into the net', '發球失誤': 'Service fault',
   '掛網': 'Net', '界內': 'In', '得分！': 'Point!', '出界': 'Out',
   // 球路
-  '高遠球': 'Clear', '殺球': 'Smash', '跳殺': 'Jump smash', '點殺': 'Half smash', '吊球': 'Drop',
-  '平抽': 'Drive', '擋網': 'Block', '挑球': 'Lift', '放網': 'Net shot', '發高遠球': 'High serve', '發短球': 'Short serve',
+  '長球': 'Clear', '殺球': 'Smash', '跳殺': 'Jump smash', '點殺': 'Half smash', '吊球': 'Drop',
+  '平抽': 'Drive', '擋網': 'Block', '挑球': 'Lift', '放網': 'Net shot', '發長球': 'High serve', '發短球': 'Short serve',
 };
 
 let lang = 'zh';

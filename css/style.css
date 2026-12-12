@@ -479,6 +479,7 @@ body.touch .btn .hint { display: none; }
 .cs-mark { font-size: 17px; fill: #6e7da2; text-anchor: end !important; font-variant-numeric: tabular-nums; }
 .cs-mark.strong { fill: #c98200; font-size: 19px; font-weight: 900; }
 .cs-col { font-size: 20px; fill: #fff; writing-mode: vertical-rl; letter-spacing: 2px; font-weight: 900; }
+.cs-col-h { font-size: 14px; fill: #fff; font-weight: 900; letter-spacing: 0.5px; }
 .cs-colnote { font-size: 17px; fill: #4a577a; font-weight: 800; }
 .court-text ul { margin-top: 4px; }
 .court-text li { margin-bottom: 8px; }
@@ -2048,7 +2049,7 @@ button.mode-main:hover { filter: brightness(1.05); }
 /* 單擊撲克牌：流暢放大到畫面正中央展示完整效果（無全螢幕高斯模糊，維持 60fps） */
 .skill-zoom {
   position: fixed; inset: 0; z-index: 40; display: none; place-items: center; padding: 18px;
-  background: rgba(6, 12, 34, 0.72); pointer-events: none;
+  background: rgba(6, 12, 34, 0.72); pointer-events: none; touch-action: none;
 }
 .skill-zoom.open { display: grid; pointer-events: auto; animation: fade 0.14s ease-out; }
 .sz-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -2074,7 +2075,7 @@ button.mode-main:hover { filter: brightness(1.05); }
 .zoom-card {
   position: relative; height: min(444px, calc(100vh - 76px)); width: auto; max-width: 78vw; aspect-ratio: 5 / 7;
   padding: 9px; border-radius: 22px; background: linear-gradient(160deg, #ffffff, #f2edff);
-  border: 2px solid #e4dbfc; cursor: grab; user-select: none; touch-action: pan-y;
+  border: 2px solid #e4dbfc; cursor: grab; user-select: none; touch-action: none;
   box-shadow: 0 28px 64px rgba(6, 12, 38, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
   transform-origin: center center; will-change: transform, opacity;
 }

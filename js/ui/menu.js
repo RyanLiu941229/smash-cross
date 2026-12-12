@@ -4,9 +4,9 @@ import {
   SKILL_SLOT_FREE, SKILL_SLOT_MAX, SKILL_SLOT_COST, SKILL_CARDS, getSkillCard, sanitizeSkills,
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
-} from '../config.js?v=20';
+} from '../config.js?v=25';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang } from './i18n.js?v=21';
+import { t, applyLang } from './i18n.js?v=25';
 
 // 選單、難度、設定、操作手冊
 export function initUI({ onStart, onBack, onPause, onSettings }) {
@@ -428,54 +428,49 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
   }
   document.addEventListener('dragend', () => { dragState = null; clearDragVisuals(); });
 
-  // ---------- 撲克牌放大檢視（單擊牌放大到面前展示詳細內容；雙擊圖鑑卡片直接裝備／取消） ----------
+  // ---------- 撲克牌放大檢視（單擊放大看詳情；雙擊直接裝備／卸下，電腦與手機統一穩準判定） ----------
   const zoomOverlay = $('#skill-zoom');
   const zoomStage = $('#skill-zoom-stage');
   let zoomState = null; // { id, mode: 'player' | 'cpu', locked?: boolean }
   let cardClickTimer = null;
   let lastCardClick = null; // { key, time }
-  let lastPtrType = 'mouse';
-  document.addEventListener('pointerdown', (e) => { if (e.pointerType) lastPtrType = e.pointerType; }, { passive: true, capture: true });
+  const CARD_DBL_MS = 230;
+
+  function cancelPendingCardClick() {
+    clearTimeout(cardClickTimer);
+    cardClickTimer = null;
+    lastCardClick = null;
+  }
 
   function handleSkillCardClick(id, mode, el, e) {
-    // 觸控裝置單擊立即展開詳情（0ms 延遲、徹底消除卡頓感）
-    if (lastPtrType === 'touch') {
-      openSkillZoom(id, mode, el, false);
-      return;
-    }
+    if (zoomState) return;
     const key = `lib:${mode}:${id}`;
     const now = performance.now();
-    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 250);
+    const isDouble = (e.detail >= 2 && lastCardClick && lastCardClick.key === key)
+      || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) <= CARD_DBL_MS + 40);
     if (isDouble) {
-      clearTimeout(cardClickTimer);
-      cardClickTimer = null;
-      lastCardClick = null;
+      cancelPendingCardClick();
       if (mode === 'player') togglePlayerSkill(id);
       else toggleCustomSkill(id);
       return;
     }
+    cancelPendingCardClick();
     lastCardClick = { key, time: now };
-    clearTimeout(cardClickTimer);
     cardClickTimer = setTimeout(() => {
-      cardClickTimer = null;
-      lastCardClick = null;
+      cancelPendingCardClick();
       openSkillZoom(id, mode, el, false);
-    }, 165);
+    }, CARD_DBL_MS);
   }
 
-  // 攜帶的技能槽：單擊開啟該卡詳情（鎖定單張、不可左右滑動），電腦雙擊直接取消裝備
+  // 攜帶的技能槽：單擊開啟該卡詳情（鎖定單張、不可左右滑動），雙擊直接取消裝備
   function handleEquippedSlotClick(mode, slotIdx, cardId, el, e) {
-    if (lastPtrType === 'touch') {
-      openSkillZoom(cardId, mode, el, true);
-      return;
-    }
+    if (zoomState) return;
     const key = `slot:${mode}:${slotIdx}:${cardId}`;
     const now = performance.now();
-    const isDouble = e.detail >= 2 || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) < 250);
+    const isDouble = (e.detail >= 2 && lastCardClick && lastCardClick.key === key)
+      || (lastCardClick && lastCardClick.key === key && (now - lastCardClick.time) <= CARD_DBL_MS + 40);
     if (isDouble) {
-      clearTimeout(cardClickTimer);
-      cardClickTimer = null;
-      lastCardClick = null;
+      cancelPendingCardClick();
       if (mode === 'player') {
         const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
         const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
@@ -490,13 +485,12 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
       }
       return;
     }
+    cancelPendingCardClick();
     lastCardClick = { key, time: now };
-    clearTimeout(cardClickTimer);
     cardClickTimer = setTimeout(() => {
-      cardClickTimer = null;
-      lastCardClick = null;
+      cancelPendingCardClick();
       openSkillZoom(cardId, mode, el, true);
-    }, 165);
+    }, CARD_DBL_MS);
   }
 
   function renderSkillZoom(animateFromEl = null, slideDir = null) {
@@ -619,12 +613,13 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     if (!zoomState || zoomState.locked) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.target.closest('button')) return;
-    const cardEl = e.target.closest('.zoom-card');
+    const cardEl = zoomStage?.querySelector('.zoom-card');
     if (!cardEl) return;
     szDrag = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
+      t0: performance.now(),
       dx: 0,
       moved: false,
       cardEl,
@@ -638,14 +633,14 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     szDrag.dx = dx;
     if (!szDrag.moved) {
       if (Math.abs(dx) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.35) { szDrag = null; return; }
+      if (Math.abs(dy) > Math.abs(dx) * 1.8 && Math.abs(dy) > 16) { szDrag = null; return; }
       szDrag.moved = true;
       szDrag.cardEl.classList.remove('anim', 'slide-next', 'slide-prev');
       szDrag.cardEl.classList.add('swiping');
     }
     szDrag.cardEl.style.transition = 'none';
-    szDrag.cardEl.style.transform = `translateX(${(dx * 0.52).toFixed(1)}px)`;
-    szDrag.cardEl.style.opacity = String(Math.max(0.84, 1 - Math.abs(dx) / 900));
+    szDrag.cardEl.style.transform = `translateX(${(dx * 0.58).toFixed(1)}px)`;
+    szDrag.cardEl.style.opacity = String(Math.max(0.82, 1 - Math.abs(dx) / 850));
   });
 
   function finishZoomSwipe(e) {
@@ -654,11 +649,13 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     szDrag = null;
     if (!d.moved) return;
     szSuppressClick = true;
-    setTimeout(() => { szSuppressClick = false; }, 100);
+    setTimeout(() => { szSuppressClick = false; }, 120);
     d.cardEl.classList.remove('swiping');
-    if (d.dx <= -48) {
+    const elapsed = Math.max(1, performance.now() - d.t0);
+    const fastFlick = elapsed < 240 && Math.abs(d.dx) >= 22;
+    if (d.dx <= -36 || (fastFlick && d.dx < 0)) {
       stepSkillZoom(1); // 由右往左拖曳 -> 下一張
-    } else if (d.dx >= 48) {
+    } else if (d.dx >= 36 || (fastFlick && d.dx > 0)) {
       stepSkillZoom(-1); // 由左往右拖曳 -> 上一張
     } else {
       d.cardEl.style.transition = 'transform 0.16s cubic-bezier(.22, 1, .36, 1), opacity 0.16s ease';
@@ -1186,6 +1183,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     handleSkillCardClick(b.dataset.skill, 'player', b, e);
   });
   skillListEl.addEventListener('dragstart', (e) => {
+    cancelPendingCardClick();
     const b = e.target.closest('button[data-skill]');
     if (!b) return;
     clearTimeout(cardClickTimer); cardClickTimer = null; lastCardClick = null;
@@ -1196,6 +1194,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     requestAnimationFrame(() => { if (dragState) b.classList.add('dragging'); highlightValidSlots('player'); });
   });
   skillSlotsEl.addEventListener('dragstart', (e) => {
+    cancelPendingCardClick();
     if (e.target.closest('[data-slot-refund]')) { e.preventDefault(); return; }
     const slotEl = e.target.closest('.cm-slot.filled[data-slot]');
     if (!slotEl) return;
