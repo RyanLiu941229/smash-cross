@@ -20,7 +20,7 @@ export class TouchControls {
     this.enabled = false;           // 比賽進行中才辨識滑動
     this.trail = document.getElementById('swipe-trail');
 
-    const skip = (e) => e.target.closest?.('button, .modal, .pause, input, a');
+    const skip = (e) => e.target.closest?.('button, .hud-hotbar, .touch-pause, .modal, .pause, input, a');
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       this.onTouchMode?.();

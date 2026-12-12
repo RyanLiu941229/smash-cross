@@ -663,6 +663,10 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
       d.cardEl.style.opacity = '';
     }
   }
+  zoomOverlay?.addEventListener('touchmove', (e) => {
+    if (szDrag) e.preventDefault();
+  }, { passive: false });
+
   window.addEventListener('pointerup', finishZoomSwipe);
   window.addEventListener('pointercancel', finishZoomSwipe);
 
@@ -1538,10 +1542,21 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     togglePause() { if (screen === 'hud') { uiSound(paused ? 'close' : 'open', settings); setPause(!paused); } },
   };
 
+  let lastPauseTouchAt = 0;
+  document.querySelector('.touch-pause')?.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    e.stopPropagation();
+    e.preventDefault();
+    lastPauseTouchAt = performance.now();
+    actions.togglePause();
+  });
+
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
-    if (el) actions[el.dataset.action]?.();
-    else if (e.target.classList.contains('modal')) closeModal();   // 點背景關閉
+    if (el) {
+      if (el.dataset.action === 'togglePause' && performance.now() - lastPauseTouchAt < 350) return;
+      actions[el.dataset.action]?.();
+    } else if (e.target.classList.contains('modal')) closeModal();   // 點背景關閉
   });
 
   // ---------- 模式選擇：自由對打卡片下方的難度（點中間開視窗，左右箭頭或滾輪直接切換） ----------

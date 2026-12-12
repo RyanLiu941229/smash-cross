@@ -2102,7 +2102,7 @@ button.mode-main:hover { filter: brightness(1.05); }
 }
 .zc-frame {
   position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 15px;
-  overflow: hidden; border: 1.5px solid #dfd5fa;
+  overflow: hidden; border: 1.5px solid #dfd5fa; touch-action: none;
   background: linear-gradient(175deg, #ffffff 0%, #f8f5ff 68%, #fff3f8 100%);
 }
 .zc-corner {
@@ -2841,8 +2841,8 @@ button.mode-main:hover { filter: brightness(1.05); }
   .zc-emblem svg { width: 26px; height: 26px; }
   .zc-title { font-size: 21px; }
   .zc-en { font-size: 9px; }
-  .zc-body { padding: 7px 10px 4px; gap: 6px; overflow-y: auto; }
-  .zc-section { padding: 6px 8px; border-radius: 9px; }
+  .zc-body { padding: 7px 10px 4px; gap: 6px; overflow: visible; touch-action: none; }
+  .zc-section { padding: 6px 8px; border-radius: 9px; touch-action: none; }
   .zc-section p { font-size: 11.5px; line-height: 1.38; }
   .zc-foot { padding: 4px 10px 10px; }
   .zc-btn { padding: 9px 12px; font-size: 13px; border-radius: 10px; }
@@ -2967,28 +2967,59 @@ button.mode-main:hover { filter: brightness(1.05); }
   .hs-bar { display: none; }
   .hud-msg b { top: 22%; font-size: 34px; }
   .hud-msg span { bottom: 56px; font-size: 11px; max-width: 92vw; white-space: normal; }
-  .hud-hotbar { left: max(8px, env(safe-area-inset-left)); gap: 6px; }
-  .hud-hotbar-cpu { left: auto; right: max(8px, env(safe-area-inset-right)); }
-  .hh-slot { width: 44px; height: 50px; padding: 4px 3px 5px; border-radius: 11px; }
-  .hh-ic { width: 22px; height: 22px; margin-top: 1px; }
-  .hh-ic svg { width: 17px; height: 17px; }
-  .hh-key { min-width: 15px; height: 15px; font-size: 9px; line-height: 12px; top: -4px; left: -4px; }
-  .hud-hotbar-cpu .hh-key { left: auto; right: -4px; }
-  .hh-state { font-size: 8.5px; }
+  /* 玩家技能按鈕：手機版放大並橫放於下方（對手右側技能列不動） */
+  .hud-hotbar:not(.hud-hotbar-cpu) {
+    left: max(12px, env(safe-area-inset-left));
+    top: auto;
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+    transform: none;
+    flex-direction: row;
+    gap: 10px;
+    z-index: 6;
+  }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-slot {
+    width: 62px;
+    height: 64px;
+    padding: 6px 5px 6px;
+    border-radius: 16px;
+    touch-action: manipulation;
+  }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-slot:active { transform: scale(0.93); }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-ic { width: 28px; height: 28px; margin-top: 2px; }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-ic svg { width: 23px; height: 23px; }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-state { font-size: 10.5px; min-height: 11px; }
+  .hud-hotbar:not(.hud-hotbar-cpu) .hh-bar { height: 4px; }
+  .hud-hotbar-cpu { left: auto; right: max(8px, env(safe-area-inset-right)); gap: 6px; }
+  .hud-hotbar-cpu .hh-slot { width: 44px; height: 50px; padding: 4px 3px 5px; border-radius: 11px; }
+  .hud-hotbar-cpu .hh-ic { width: 22px; height: 22px; margin-top: 1px; }
+  .hud-hotbar-cpu .hh-ic svg { width: 17px; height: 17px; }
+  .hud-hotbar-cpu .hh-key { min-width: 15px; height: 15px; font-size: 9px; line-height: 12px; top: -4px; left: auto; right: -4px; }
+  .hud-hotbar-cpu .hh-state { font-size: 8.5px; }
   body.touch .hh-key { display: none; }
+  /* 暫停按鈕：放大並升級為與技能列呼應的深藍毛玻璃圓角方鍵 */
   .touch-pause {
     top: auto;
-    bottom: max(54px, calc(env(safe-area-inset-bottom) + 46px));
-    right: max(10px, env(safe-area-inset-right));
-    width: 42px;
-    height: 42px;
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+    right: max(14px, env(safe-area-inset-right));
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    border: 1.5px solid rgba(165, 205, 255, 0.58);
+    background: linear-gradient(155deg, rgba(34, 56, 128, 0.9), rgba(12, 20, 52, 0.92));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 22px rgba(6, 12, 36, 0.44);
+    z-index: 6;
+    touch-action: manipulation;
+    transition: transform 0.12s, filter 0.12s;
   }
+  .touch-pause svg { width: 24px; height: 24px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+  .touch-pause:active { transform: scale(0.92); filter: brightness(1.15); }
   .touch-keys {
-    width: calc(100vw - 20px);
+    width: calc(100vw - 24px);
     font-size: 10.5px;
     padding: 4px 10px;
-    bottom: max(8px, env(safe-area-inset-bottom));
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
   }
+  .hud-msg span { bottom: max(124px, calc(env(safe-area-inset-bottom) + 118px)); }
   body.touch .team-red { margin-right: 0; }
   .pause-box {
     width: min(340px, calc(100vw - 28px));

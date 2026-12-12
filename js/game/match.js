@@ -8,7 +8,7 @@ import { CameraRig } from '../scene/camera.js?v=4';
 import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=25';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=25';
-import { AutoMover, touchShot } from './mobile.js?v=24';
+import { AutoMover, touchShot } from './mobile.js?v=27';
 
 const DT = 1 / 120;
 const REACH = 1.0;                 // 揮拍可及的水平半徑（公尺）
@@ -79,8 +79,20 @@ export class Match {
     this.skillSlots = { me: [null, null, null], cpu: [null, null, null] };
     this.skillHudNodes = { me: [], cpu: [] };
     this.hotbarNodes = { me: [], cpu: [] };
-    $('#hud-hotbar')?.addEventListener('click', (e) => {
+    let lastHotbarTouchAt = 0;
+    const hotbarEl = $('#hud-hotbar');
+    hotbarEl?.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || !this.active || this.paused) return;
+      const b = e.target.closest('[data-hotbar-slot]');
+      if (!b) return;
+      e.stopPropagation();
+      e.preventDefault();
+      lastHotbarTouchAt = performance.now();
+      this.tryActivateSkill('me', +b.dataset.hotbarSlot);
+    });
+    hotbarEl?.addEventListener('click', (e) => {
       if (!this.active || this.paused) return;
+      if (performance.now() - lastHotbarTouchAt < 350) return;
       const b = e.target.closest('[data-hotbar-slot]');
       if (b) this.tryActivateSkill('me', +b.dataset.hotbarSlot);
     });
