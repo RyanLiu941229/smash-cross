@@ -4,12 +4,14 @@ import {
   SKILL_SLOT_FREE, SKILL_SLOT_MAX, SKILL_SLOT_COST, SKILL_CARDS, getSkillCard, sanitizeSkills,
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
-} from '../config.js?v=28';
+  APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
+} from '../config.js?v=32';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang } from './i18n.js?v=31';
+import { t, applyLang, getLang } from './i18n.js?v=32';
+import { createAppearancePreview } from '../scene/player.js?v=6';
 
 // 選單、難度、設定、操作手冊
-export function initUI({ onStart, onBack, onPause, onSettings }) {
+export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   const $ = (s) => document.querySelector(s);
   const settings = loadSettings();
   let screen = 'menu';
@@ -984,7 +986,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     });
   }
   const setLang = (l) => {
-    applyLang(l); renderGrid(); renderCharacter(); refreshLabels(); syncModeFormats();
+    applyLang(l); renderGrid(); renderCharacter(); renderAppearance(); refreshLabels(); syncModeFormats();
     grid.querySelectorAll('.diff-card').forEach((c) => c.classList.toggle('selected', +c.dataset.level === settings.difficulty));
   };
   seg('#set-lang', () => settings.lang || 'zh', (v) => { settings.lang = v; setLang(v); });
@@ -1395,6 +1397,158 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
   });
   renderCharacter();
 
+  // ---------- 角色外觀自訂 ----------
+  settings.playerAppearance = sanitizeAppearance(settings.playerAppearance);
+  let lastFemaleBottom = settings.playerAppearance.sex === 'F' ? settings.playerAppearance.bottomType : 'Skirt';
+  let appPreview = null;
+  const appStageEl = $('#app-stage');
+  const appCanvasEl = $('#app-preview-canvas');
+  const appSexToggle = $('#app-sex-toggle');
+  const appHairStyleEl = $('#app-hairstyle');
+  const appBottomRowEl = $('#app-bottomtype-row');
+  const appBottomTypeEl = $('#app-bottomtype');
+  const appPaletteEl = $('#app-palette');
+
+  const LIGHT_SWATCHES = new Set(['#f2f4f8', '#eef1f6', '#f4f6fb']);
+  function swatchBg(part, item) {
+    if (part === 'shirt') return `linear-gradient(135deg, ${item.shirt} 56%, ${item.trim} 56%)`;
+    if (part === 'shoes') return `linear-gradient(135deg, ${item.shoe} 56%, ${item.accent} 56%)`;
+    if (part === 'hair') return item.hair;
+    if (part === 'bottom') return item.bottom;
+    return item.racket;
+  }
+  function swatchPrimaryHex(part, item) {
+    if (part === 'shirt') return item.shirt;
+    if (part === 'shoes') return item.shoe;
+    if (part === 'hair') return item.hair;
+    if (part === 'bottom') return item.bottom;
+    return item.racket;
+  }
+
+  function renderAppearance() {
+    if (!appSexToggle) return;
+    const a = sanitizeAppearance(settings.playerAppearance);
+    settings.playerAppearance = a;
+    const lk = getLang() === 'en' ? 'en' : 'zh';
+
+    appSexToggle.dataset.page = a.sex === 'M' ? '1' : '0';
+    appSexToggle.querySelectorAll('button[data-sex]').forEach((b) => {
+      const on = b.dataset.sex === a.sex;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+
+    appHairStyleEl.innerHTML = APPEARANCE_OPTIONS.hairStyle[a.sex].map((h) => {
+      const on = h.id === a.hairStyle;
+      return `<button type="button" role="radio" data-hairstyle="${h.id}" class="${on ? 'active' : ''}" aria-checked="${on}">${h[lk]}</button>`;
+    }).join('');
+
+    appBottomRowEl.classList.toggle('hidden', a.sex === 'M');
+    appBottomTypeEl.innerHTML = APPEARANCE_OPTIONS.bottomType.map((b) => {
+      const on = b.id === a.bottomType;
+      return `<button type="button" role="radio" data-bottomtype="${b.id}" class="${on ? 'active' : ''}" aria-checked="${on}">${b[lk]}</button>`;
+    }).join('');
+
+    for (const part of ['hair', 'shirt', 'bottom', 'shoes', 'racket']) {
+      const list = APPEARANCE_OPTIONS[part];
+      const curIdx = a[part];
+      const wrap = $(`#app-sw-${part}`);
+      const valEl = $(`#app-val-${part}`);
+      if (valEl) valEl.textContent = list[curIdx]?.[lk] || '';
+      if (!wrap) continue;
+      wrap.innerHTML = list.map((item, idx) => {
+        const on = idx === curIdx;
+        const light = LIGHT_SWATCHES.has(swatchPrimaryHex(part, item)) ? ' is-light' : '';
+        const label = item[lk];
+        return `<button type="button" class="app-swatch${on ? ' active' : ''}${light}" data-part="${part}" data-idx="${idx}" style="--sw:${swatchBg(part, item)}" title="${label}" aria-label="${label}" aria-pressed="${on}"></button>`;
+      }).join('');
+    }
+  }
+
+  function applyAppearance(next, playSound = true) {
+    settings.playerAppearance = sanitizeAppearance(next);
+    if (settings.playerAppearance.sex === 'F') lastFemaleBottom = settings.playerAppearance.bottomType;
+    renderAppearance();
+    const opts = appearanceToPlayerOpts(settings.playerAppearance);
+    appPreview?.update(opts);
+    onAppearance?.(settings.playerAppearance);
+    persist();
+    if (playSound) uiSound('select', settings);
+  }
+
+  appSexToggle?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sex]');
+    if (!b) return;
+    const nextSex = b.dataset.sex;
+    if (nextSex === settings.playerAppearance.sex) return;
+    applyAppearance({
+      ...settings.playerAppearance,
+      sex: nextSex,
+      bottomType: nextSex === 'F' ? lastFemaleBottom : 'Shorts',
+    });
+  });
+
+  appHairStyleEl?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-hairstyle]');
+    if (!b || b.dataset.hairstyle === settings.playerAppearance.hairStyle) return;
+    applyAppearance({ ...settings.playerAppearance, hairStyle: b.dataset.hairstyle });
+  });
+
+  appBottomTypeEl?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-bottomtype]');
+    if (!b || b.dataset.bottomtype === settings.playerAppearance.bottomType) return;
+    applyAppearance({ ...settings.playerAppearance, bottomType: b.dataset.bottomtype });
+  });
+
+  appPaletteEl?.addEventListener('click', (e) => {
+    const b = e.target.closest('button.app-swatch[data-part]');
+    if (!b) return;
+    const part = b.dataset.part;
+    const idx = +b.dataset.idx;
+    if (settings.playerAppearance[part] === idx) return;
+    applyAppearance({ ...settings.playerAppearance, [part]: idx });
+  });
+
+  $('#app-random')?.addEventListener('click', () => applyAppearance(randomAppearance()));
+  $('#app-reset')?.addEventListener('click', () => {
+    lastFemaleBottom = DEFAULT_APPEARANCE.bottomType;
+    applyAppearance({ ...DEFAULT_APPEARANCE });
+  });
+  $('#app-rot-reset')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    appPreview?.resetRotation();
+    uiSound('select', settings);
+  });
+
+  let appDrag = null;
+  appStageEl?.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#app-rot-reset')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    appDrag = { pointerId: e.pointerId, lastX: e.clientX };
+    appStageEl.classList.add('dragging');
+    appStageEl.setPointerCapture?.(e.pointerId);
+  });
+  appStageEl?.addEventListener('pointermove', (e) => {
+    if (!appDrag || e.pointerId !== appDrag.pointerId) return;
+    const dx = e.clientX - appDrag.lastX;
+    appDrag.lastX = e.clientX;
+    appPreview?.rotateBy(dx * 0.012);
+  });
+  appStageEl?.addEventListener('touchmove', (e) => {
+    if (appDrag) e.preventDefault();
+  }, { passive: false });
+  const endAppDrag = (e) => {
+    if (!appDrag || e.pointerId !== appDrag.pointerId) return;
+    appDrag = null;
+    appStageEl?.classList.remove('dragging');
+  };
+  appStageEl?.addEventListener('pointerup', endAppDrag);
+  appStageEl?.addEventListener('pointercancel', endAppDrag);
+  window.addEventListener('resize', () => {
+    if (openModal?.id === 'modal-appearance') appPreview?.resize();
+  });
+  renderAppearance();
+
   // ---------- 操作手冊分頁 ----------
   const tabs = $('#manual-tabs');
   // 同一頁（規則與技巧）在兩個分類下都有按鈕：只亮被點的那一顆
@@ -1472,6 +1626,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
   function closeModal(silent) {
     closeSkillZoom(true);
     if (!openModal) return;
+    if (openModal.id === 'modal-appearance') appPreview?.stop();
     openModal.classList.remove('open');
     openModal = null;
     document.body.classList.remove('modal-open');
@@ -1536,6 +1691,19 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
       });
     },
     character() { syncName(); syncCharacter(); renderSkills(); setCharPage(0); openM('character'); },
+    appearance() {
+      renderAppearance();
+      openM('appearance');
+      const opts = appearanceToPlayerOpts(settings.playerAppearance);
+      if (!appPreview && appCanvasEl) appPreview = createAppearancePreview(appCanvasEl, opts);
+      else appPreview?.update(opts);
+      appPreview?.start();
+      requestAnimationFrame(() => appPreview?.resize());
+    },
+    appearanceBack() {
+      appPreview?.stop();
+      syncName(); syncCharacter(); renderSkills(); openM('character');
+    },
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
     close() { closeModal(); },
@@ -1556,7 +1724,10 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     if (el) {
       if (el.dataset.action === 'togglePause' && performance.now() - lastPauseTouchAt < 350) return;
       actions[el.dataset.action]?.();
-    } else if (e.target.classList.contains('modal')) closeModal();   // 點背景關閉
+    } else if (e.target.classList.contains('modal')) {
+      if (openModal?.id === 'modal-appearance') actions.appearanceBack();
+      else closeModal();   // 點背景關閉
+    }
   });
 
   // ---------- 模式選擇：自由對打卡片下方的難度（點中間開視窗，左右箭頭或滾輪直接切換） ----------
@@ -1638,6 +1809,7 @@ export function initUI({ onStart, onBack, onPause, onSettings }) {
     }
     if (e.key === 'Escape') {
       if (zoomState) { closeSkillZoom(); return; }
+      if (openModal?.id === 'modal-appearance') { actions.appearanceBack(); return; }
       if (openModal) closeModal();
       else if (screen === 'modes') actions.home();
       // 按 Esc 時瀏覽器會先解除游標鎖定而自動暫停，同一下 Esc 不要又把它取消

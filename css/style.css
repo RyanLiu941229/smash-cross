@@ -1506,6 +1506,15 @@ button.mode-main:hover { filter: brightness(1.05); }
   background: linear-gradient(135deg, #ff922e 0%, #c84be0 58%, #6d28d9 100%);
   box-shadow: 0 4px 10px rgba(154, 62, 214, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
+button.char-avatar {
+  border: 0; padding: 0; cursor: pointer;
+  transition: transform 0.14s, filter 0.14s, box-shadow 0.14s;
+}
+button.char-avatar:hover {
+  transform: scale(1.06); filter: brightness(1.06);
+  box-shadow: 0 6px 14px rgba(154, 62, 214, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+button.char-avatar:active { transform: scale(0.95); }
 .char-avatar svg { width: 22px; height: 22px; }
 .char-name-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .char-name-field span {
@@ -3036,8 +3045,133 @@ button.mode-main:hover { filter: brightness(1.05); }
   .pause-box h2 { font-size: 36px; margin-bottom: 4px; }
 }
 
+/* ---------- 外觀自訂視窗（與角色視窗同尺寸同風格） ---------- */
+#modal-appearance { padding: 12px 20px; }
+.modal-appearance header { gap: 10px; }
+.app-back-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.18); color: #fff; cursor: pointer; flex: none;
+  transition: background 0.15s, transform 0.15s;
+}
+.app-back-btn svg { width: 18px; height: 18px; transform: rotate(180deg); }
+.app-back-btn:hover { background: rgba(255, 255, 255, 0.32); transform: translateX(-2px); }
+.app-back-btn:active { transform: scale(0.94); }
+.app-body {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: 310px 1fr; gap: 12px; padding: 10px 16px 4px;
+}
+.app-stage-card {
+  display: flex; flex-direction: column; gap: 7px; min-height: 0; padding: 10px;
+  border-radius: 18px; background: #fff;
+  box-shadow: 0 2px 0 #dfe6f5, 0 8px 20px rgba(29, 42, 85, 0.05);
+}
+.app-stage {
+  position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 24%, #ffffff 0%, #e4eeff 54%, #c7dafb 100%);
+  box-shadow: inset 0 0 0 1px rgba(47, 111, 228, 0.14);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.app-stage.dragging { cursor: grabbing; }
+#app-preview-canvas { display: block; width: 100%; height: 100%; }
+.app-rot-reset {
+  position: absolute; top: 9px; right: 9px; width: 30px; height: 30px; padding: 0; border-radius: 10px;
+  border: 1px solid rgba(47, 95, 224, 0.18); background: rgba(255, 255, 255, 0.86);
+  color: #36508c; font: 900 16px/1 var(--font); cursor: pointer; display: grid; place-items: center;
+  box-shadow: 0 3px 8px rgba(29, 42, 85, 0.12); transition: background 0.14s, transform 0.14s, color 0.14s;
+}
+.app-rot-reset:hover { background: #fff; color: var(--blue); transform: rotate(-45deg); }
+.app-rot-reset:active { transform: rotate(-90deg) scale(0.92); }
+.app-stage-tip {
+  text-align: center; font-size: 11.5px; font-weight: 800; color: #7a86a8; letter-spacing: 0.03em; flex: none;
+}
+
+.app-controls {
+  display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  background: #fff; border-radius: 18px;
+  box-shadow: 0 2px 0 #dfe6f5, 0 8px 20px rgba(29, 42, 85, 0.05);
+}
+.app-form-sec {
+  display: flex; flex-direction: column; gap: 6px; padding: 9px 18px 8px;
+  border-bottom: 1.5px solid #edf1f9; flex: none;
+}
+.app-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px;
+}
+.app-row.hidden { display: none; }
+.app-label { font-size: 13.5px; font-weight: 900; color: #222c4a; letter-spacing: 0.04em; white-space: nowrap; }
+.app-sex-toggle { width: 168px; height: 30px; flex: none; }
+.app-seg { padding: 3px; border-radius: 11px; gap: 3px; }
+.app-seg button { padding: 5px 14px; font-size: 13px; border-radius: 8px; }
+
+.app-palette {
+  flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 4px 18px 8px; gap: 2px;
+}
+.app-color-row {
+  display: flex; flex-direction: column; gap: 5px; padding: 3px 0;
+}
+.app-color-row + .app-color-row { border-top: 1px dashed #e6ebf7; }
+.app-color-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.app-sw-val {
+  font-size: 11.5px; font-weight: 800; color: #2f5fe0; padding: 2px 9px; border-radius: 999px;
+  background: #edf2ff;
+}
+.app-swatches {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+}
+.app-swatch {
+  position: relative; width: 28px; height: 28px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--sw, #2f6fe4); border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(29, 42, 85, 0.16), 0 3px 7px rgba(29, 42, 85, 0.14);
+  transition: transform 0.14s, box-shadow 0.14s;
+}
+.app-swatch.is-light {
+  box-shadow: 0 0 0 1.5px rgba(29, 42, 85, 0.28), 0 3px 7px rgba(29, 42, 85, 0.1);
+}
+.app-swatch:hover { transform: scale(1.1); }
+.app-swatch:active { transform: scale(0.95); }
+.app-swatch.active {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2.5px var(--blue), 0 0 0 5px rgba(47, 111, 228, 0.2), 0 4px 10px rgba(47, 111, 228, 0.28);
+}
+.modal-appearance footer { justify-content: space-between; gap: 10px; }
+.app-foot-left { display: flex; align-items: center; gap: 8px; }
+.app-foot-left .btn-reset { margin-right: 0; }
+
+@media (max-width: 780px) {
+  .modal-appearance .app-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 230px minmax(0, 1fr);
+  }
+}
+
 /* 手機：技能狀態欄固定尺寸（名稱、數字怎麼變都不會讓卡片忽大忽小、整排跳動） */
 @media (max-width: 640px) {
+  #modal-appearance { padding: 8px; }
+  .modal-appearance .app-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 214px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px 4px;
+  }
+  .app-stage-card { padding: 7px; border-radius: 14px; gap: 4px; }
+  .app-stage { border-radius: 11px; }
+  .app-stage-tip { font-size: 10.5px; }
+  .app-controls { border-radius: 14px; -webkit-overflow-scrolling: touch; }
+  .app-form-sec { padding: 9px 12px 8px; gap: 7px; }
+  .app-row { gap: 8px; min-height: 30px; }
+  .app-label { font-size: 13px; }
+  .app-sex-toggle { width: 152px; height: 30px; }
+  .app-seg button { padding: 5px 10px; font-size: 12.5px; }
+  .app-palette { flex: none; padding: 5px 12px 10px; gap: 5px; justify-content: flex-start; }
+  .app-color-row { gap: 6px; padding: 5px 0; }
+  .app-swatches { gap: 7px; }
+  .app-swatch { width: 28px; height: 28px; }
+  .modal-appearance footer { padding: 8px 12px 10px; gap: 6px; }
+  .app-foot-left { gap: 6px; }
+  .modal-appearance footer .btn-small { padding: 7px 11px; font-size: 12.5px; }
+
   .hud-wing { min-width: 0; }
   .hud-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 186px; flex-wrap: nowrap; }
   .hud-skills-cpu { justify-self: end; }

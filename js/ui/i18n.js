@@ -113,6 +113,10 @@ const EN = {
   '增強擊球速度、跳躍與蓄力效率': 'Stronger shots, higher jump & faster charge',
   '縮小落點誤差並讓輕球更貼網': 'Tighter accuracy & lower net shots',
   '恢復預設': 'Reset to default', '完成': 'Done',
+  // 外觀
+  '外觀': 'Appearance', '返回角色': 'Back to character', '性別': 'Gender', '女': 'Female', '男': 'Male',
+  '髮型': 'Hairstyle', '下身款式': 'Bottom style', '髮色': 'Hair color', '上衣': 'Jersey', '下身': 'Bottom',
+  '鞋子': 'Shoes', '球拍': 'Racket', '隨機外觀': 'Randomize', '拖曳可 360° 旋轉預覽': 'Drag to rotate 360°', '重設視角': 'Reset view',
   '請把手機轉成直向來玩': 'Please turn your phone upright to play',
   // 操作手冊分頁
   '電腦玩法': 'PC', '手機玩法': 'Mobile', '快速上手': 'Quick start', '按鍵': 'Controls',
@@ -135,7 +139,7 @@ export const getLang = () => lang;
 export const t = (s) => (lang === 'en' && EN[s]) || s;
 
 // 不經過字典的區域：手冊內容（中英各一份）、由程式寫入的文字
-const SKIP = 'script, style, .tab-pages article, .logo-brand, .mode-format, #diff-grid, #custom-panel, #mode-diff-name, #mode-toast, #hud-me, #hud-cpu, #hud-msg, #hud-skill, #hud-skill-cpu, #hud-hotbar, #hud-hotbar-cpu, #popups, #menu-char-name, #menu-char-pts, #menu-statbar, #char-stats, #char-radar, #char-pts, #char-pts-total, #char-tab-sub, #char-skill-slots, #char-skill-list, #char-skill-limit, #char-slot-cost, #skill-zoom';
+const SKIP = 'script, style, .tab-pages article, .logo-brand, .mode-format, #diff-grid, #custom-panel, #mode-diff-name, #mode-toast, #hud-me, #hud-cpu, #hud-msg, #hud-skill, #hud-skill-cpu, #hud-hotbar, #hud-hotbar-cpu, #popups, #menu-char-name, #menu-char-pts, #menu-statbar, #char-stats, #char-radar, #char-pts, #char-pts-total, #char-tab-sub, #char-skill-slots, #char-skill-list, #char-skill-limit, #char-slot-cost, #skill-zoom, #app-hairstyle, #app-bottomtype, .app-swatches, .app-sw-val';
 const origText = new WeakMap();
 const origAttr = new WeakMap();
 

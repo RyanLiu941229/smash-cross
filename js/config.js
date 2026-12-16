@@ -494,6 +494,146 @@ export function getPlayerMods(stats = PLAYER_STATS_DEFAULT, { allowOvercap = fal
 
 export const STORAGE_KEY = 'badminton3d.settings.v1';
 
+// ---------- 角色外觀選項（對應 Blender low poly 模型與 colors.json 配色，純外觀無數值加成） ----------
+export const APPEARANCE_OPTIONS = {
+  sex: [
+    { id: 'F', zh: '女', en: 'Female' },
+    { id: 'M', zh: '男', en: 'Male' },
+  ],
+  hairStyle: {
+    F: [
+      { id: 'ponytail', zh: '馬尾', en: 'Ponytail' },
+      { id: 'bob',      zh: '鮑伯頭', en: 'Bob' },
+      { id: 'bun',      zh: '丸子頭', en: 'Bun' },
+    ],
+    M: [
+      { id: 'crew',  zh: '平頭', en: 'Crew' },
+      { id: 'spiky', zh: '刺蝟頭', en: 'Spiky' },
+      { id: 'swoop', zh: '側分', en: 'Swoop' },
+    ],
+  },
+  bottomType: [
+    { id: 'Skirt',  zh: '裙子', en: 'Skirt' },
+    { id: 'Shorts', zh: '短褲', en: 'Shorts' },
+  ],
+  hair: [
+    { zh: '黑',   en: 'Black',      hair: '#1f1a17', brow: '#1f1a17' },
+    { zh: '深棕', en: 'Dark brown', hair: '#3a2a22', brow: '#3a2a22' },
+    { zh: '棕',   en: 'Brown',      hair: '#5a3825', brow: '#5a3825' },
+    { zh: '栗紅', en: 'Auburn',     hair: '#7d3b22', brow: '#5a2a1a' },
+    { zh: '金',   en: 'Blond',      hair: '#c9a15a', brow: '#8a6a3a' },
+    { zh: '銀灰', en: 'Silver',     hair: '#a8adb8', brow: '#6b7080' },
+  ],
+  shirt: [
+    { zh: '藍',   en: 'Blue',   shirt: '#2f6fe4', trim: '#ffffff' },
+    { zh: '粉紅', en: 'Pink',   shirt: '#ff5b8a', trim: '#ffffff' },
+    { zh: '紅',   en: 'Red',    shirt: '#e5484d', trim: '#ffffff' },
+    { zh: '橘',   en: 'Orange', shirt: '#ff8a3d', trim: '#ffffff' },
+    { zh: '黃',   en: 'Yellow', shirt: '#f5c518', trim: '#2a2d36' },
+    { zh: '綠',   en: 'Green',  shirt: '#2fb36b', trim: '#ffffff' },
+    { zh: '紫',   en: 'Purple', shirt: '#8b5cf6', trim: '#ffffff' },
+    { zh: '白',   en: 'White',  shirt: '#f2f4f8', trim: '#2f6fe4' },
+    { zh: '黑',   en: 'Black',  shirt: '#262a33', trim: '#f5c518' },
+  ],
+  bottom: [
+    { zh: '深藍', en: 'Navy',  bottom: '#1b2a55' },
+    { zh: '黑',   en: 'Black', bottom: '#23262e' },
+    { zh: '白',   en: 'White', bottom: '#eef1f6' },
+    { zh: '灰',   en: 'Grey',  bottom: '#6b7280' },
+    { zh: '深紫', en: 'Plum',  bottom: '#2b2f5c' },
+    { zh: '紅',   en: 'Red',   bottom: '#c0392b' },
+    { zh: '粉紅', en: 'Pink',  bottom: '#e86a92' },
+  ],
+  shoes: [
+    { zh: '白藍', en: 'White / blue',   shoe: '#f4f6fb', accent: '#2f6fe4', sole: '#7a8194' },
+    { zh: '白紅', en: 'White / red',    shoe: '#f4f6fb', accent: '#e5484d', sole: '#7a8194' },
+    { zh: '白粉', en: 'White / pink',   shoe: '#f4f6fb', accent: '#ff5b8a', sole: '#7a8194' },
+    { zh: '黑黃', en: 'Black / yellow', shoe: '#2a2d36', accent: '#f5c518', sole: '#e8e8e8' },
+    { zh: '藍白', en: 'Blue / white',   shoe: '#2f6fe4', accent: '#ffffff', sole: '#e8e8e8' },
+    { zh: '全白', en: 'All white',      shoe: '#f4f6fb', accent: '#dfe3ea', sole: '#f4f6fb' },
+  ],
+  racket: [
+    { zh: '天藍', en: 'Cyan',   racket: '#2fd3ff' },
+    { zh: '莓紅', en: 'Crimson', racket: '#ff4d6d' },
+    { zh: '耀金', en: 'Gold',   racket: '#ffd84a' },
+    { zh: '電紫', en: 'Violet', racket: '#8b5cf6' },
+    { zh: '翠綠', en: 'Green',  racket: '#2fb36b' },
+    { zh: '酷黑', en: 'Black',  racket: '#2a2d36' },
+  ],
+};
+
+export const DEFAULT_APPEARANCE = {
+  sex: 'F',
+  hairStyle: 'ponytail',
+  bottomType: 'Skirt',
+  hair: 2,
+  shirt: 0,
+  bottom: 0,
+  shoes: 0,
+  racket: 0,
+};
+
+export function sanitizeAppearance(raw) {
+  const sex = raw?.sex === 'M' ? 'M' : 'F';
+  const validHairs = APPEARANCE_OPTIONS.hairStyle[sex].map((h) => h.id);
+  const hairStyle = validHairs.includes(raw?.hairStyle) ? raw.hairStyle : validHairs[0];
+  const bottomType = sex === 'F' && raw?.bottomType === 'Shorts' ? 'Shorts' : (sex === 'F' ? 'Skirt' : 'Shorts');
+  const clampIdx = (v, len, def) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 0 && n < len ? n : def;
+  };
+  return {
+    sex,
+    hairStyle,
+    bottomType,
+    hair:   clampIdx(raw?.hair,   APPEARANCE_OPTIONS.hair.length,   DEFAULT_APPEARANCE.hair),
+    shirt:  clampIdx(raw?.shirt,  APPEARANCE_OPTIONS.shirt.length,  DEFAULT_APPEARANCE.shirt),
+    bottom: clampIdx(raw?.bottom, APPEARANCE_OPTIONS.bottom.length, DEFAULT_APPEARANCE.bottom),
+    shoes:  clampIdx(raw?.shoes,  APPEARANCE_OPTIONS.shoes.length,  DEFAULT_APPEARANCE.shoes),
+    racket: clampIdx(raw?.racket, APPEARANCE_OPTIONS.racket.length, DEFAULT_APPEARANCE.racket),
+  };
+}
+
+export function appearanceToPlayerOpts(raw) {
+  const a = sanitizeAppearance(raw);
+  const h = APPEARANCE_OPTIONS.hair[a.hair];
+  const s = APPEARANCE_OPTIONS.shirt[a.shirt];
+  const b = APPEARANCE_OPTIONS.bottom[a.bottom];
+  const sh = APPEARANCE_OPTIONS.shoes[a.shoes];
+  const rk = APPEARANCE_OPTIONS.racket[a.racket];
+  return {
+    sex: a.sex,
+    hairStyle: a.hairStyle,
+    bottom: a.bottomType,
+    hair: h.hair,
+    brow: h.brow,
+    shirt: s.shirt,
+    trim: s.trim,
+    shorts: b.bottom,
+    shoes: sh.shoe,
+    shoeAccent: sh.accent,
+    sole: sh.sole,
+    racket: rk.racket,
+    accent: s.shirt === '#f2f4f8' ? '#2f6fe4' : s.shirt,
+  };
+}
+
+export function randomAppearance() {
+  const pick = (arr) => Math.floor(Math.random() * arr.length);
+  const sex = Math.random() < 0.5 ? 'F' : 'M';
+  const hairs = APPEARANCE_OPTIONS.hairStyle[sex];
+  return sanitizeAppearance({
+    sex,
+    hairStyle: hairs[pick(hairs)].id,
+    bottomType: sex === 'F' ? (Math.random() < 0.7 ? 'Skirt' : 'Shorts') : 'Shorts',
+    hair: pick(APPEARANCE_OPTIONS.hair),
+    shirt: pick(APPEARANCE_OPTIONS.shirt),
+    bottom: pick(APPEARANCE_OPTIONS.bottom),
+    shoes: pick(APPEARANCE_OPTIONS.shoes),
+    racket: pick(APPEARANCE_OPTIONS.racket),
+  });
+}
+
 export const DEFAULT_SETTINGS = {
   difficulty: 3,
   sensitivity: 50,        // 滑鼠靈敏度 1–100（%）
@@ -511,6 +651,7 @@ export const DEFAULT_SETTINGS = {
   playerUnlockedSlots: [true, false, false],                             // 卡槽解鎖狀態（第 1 槽常駐，第 2、3 槽可分開解鎖）
   playerSlots: SKILL_SLOT_FREE,                                          // 已解鎖卡槽數
   equippedSkills: [null, null, null],                                    // 玩家 3 格技能卡槽（位置對應按鍵 1/2/3）
+  playerAppearance: { ...DEFAULT_APPEARANCE },                           // 玩家角色外觀（純外觀無數值加成）
 };
 
 export function loadSettings() {
@@ -543,6 +684,7 @@ export function loadSettings() {
       playerUnlockedSlots: build.unlocked,
       playerSlots: build.slots,
       equippedSkills: build.skills,
+      playerAppearance: sanitizeAppearance(saved.playerAppearance),
     };
   } catch {
     return {
@@ -553,6 +695,7 @@ export function loadSettings() {
       playerUnlockedSlots: [true, false, false],
       playerSlots: SKILL_SLOT_FREE,
       equippedSkills: [null, null, null],
+      playerAppearance: { ...DEFAULT_APPEARANCE },
     };
   }
 }

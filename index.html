@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=30">
+<link rel="stylesheet" href="css/style.css?v=32">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -277,7 +277,7 @@
       <div class="char-body">
         <aside class="char-side">
           <div class="char-card">
-            <div class="char-avatar"><svg><use href="#i-user"/></svg></div>
+            <button type="button" class="char-avatar" id="char-avatar-btn" data-action="appearance" aria-label="外觀"><svg><use href="#i-user"/></svg></button>
             <label class="char-name-field">
               <span>玩家名稱</span>
               <input id="char-name" type="text" maxlength="10" placeholder="玩家">
@@ -338,6 +338,75 @@
       <footer>
         <button type="button" class="btn btn-small btn-reset" id="char-reset" title="所有能力值回到預設 50，恢復 100 剩餘祈點">重設祈點</button>
         <button class="btn btn-primary btn-small" data-action="close">完成</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ========== 外觀 ========== -->
+  <div class="modal" id="modal-appearance" role="dialog" aria-labelledby="app-title">
+    <div class="modal-box modal-char modal-appearance">
+      <header>
+        <button type="button" class="app-back-btn" data-action="appearanceBack" aria-label="返回角色"><svg><use href="#i-chev"/></svg></button>
+        <h2 id="app-title">外觀</h2>
+        <button type="button" class="close" data-action="appearanceBack" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="app-body">
+        <aside class="app-stage-card">
+          <div class="app-stage" id="app-stage">
+            <canvas id="app-preview-canvas"></canvas>
+            <button type="button" class="app-rot-reset" id="app-rot-reset" title="重設視角" aria-label="重設視角">↺</button>
+          </div>
+          <div class="app-stage-tip">拖曳可 360° 旋轉預覽</div>
+        </aside>
+        <section class="app-controls" id="app-controls">
+          <div class="app-form-sec">
+            <div class="app-row">
+              <span class="app-label">性別</span>
+              <div class="char-pill-toggle app-sex-toggle" id="app-sex-toggle" data-page="0" role="radiogroup" aria-label="性別">
+                <span class="cpt-thumb" aria-hidden="true"></span>
+                <button type="button" role="radio" data-sex="F" class="active" aria-checked="true">女</button>
+                <button type="button" role="radio" data-sex="M" aria-checked="false">男</button>
+              </div>
+            </div>
+            <div class="app-row">
+              <span class="app-label">髮型</span>
+              <div class="seg app-seg" id="app-hairstyle" role="radiogroup" aria-label="髮型"></div>
+            </div>
+            <div class="app-row" id="app-bottomtype-row">
+              <span class="app-label">下身款式</span>
+              <div class="seg app-seg" id="app-bottomtype" role="radiogroup" aria-label="下身款式"></div>
+            </div>
+          </div>
+          <div class="app-palette" id="app-palette">
+            <div class="app-color-row">
+              <div class="app-color-head"><span class="app-label">髮色</span><span class="app-sw-val" id="app-val-hair"></span></div>
+              <div class="app-swatches" id="app-sw-hair" data-part="hair"></div>
+            </div>
+            <div class="app-color-row">
+              <div class="app-color-head"><span class="app-label">上衣</span><span class="app-sw-val" id="app-val-shirt"></span></div>
+              <div class="app-swatches" id="app-sw-shirt" data-part="shirt"></div>
+            </div>
+            <div class="app-color-row">
+              <div class="app-color-head"><span class="app-label">下身</span><span class="app-sw-val" id="app-val-bottom"></span></div>
+              <div class="app-swatches" id="app-sw-bottom" data-part="bottom"></div>
+            </div>
+            <div class="app-color-row">
+              <div class="app-color-head"><span class="app-label">鞋子</span><span class="app-sw-val" id="app-val-shoes"></span></div>
+              <div class="app-swatches" id="app-sw-shoes" data-part="shoes"></div>
+            </div>
+            <div class="app-color-row">
+              <div class="app-color-head"><span class="app-label">球拍</span><span class="app-sw-val" id="app-val-racket"></span></div>
+              <div class="app-swatches" id="app-sw-racket" data-part="racket"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <div class="app-foot-left">
+          <button type="button" class="btn btn-small btn-reset" id="app-random">隨機外觀</button>
+          <button type="button" class="btn btn-small btn-reset" id="app-reset">恢復預設</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-small" data-action="appearanceBack">完成</button>
       </footer>
     </div>
   </div>
@@ -1257,7 +1326,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=32"></script></script>
+<script type="module" src="js/main.js?v=32"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

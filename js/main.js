@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { crowdAmbience, setVolume, unlockAudio } from './ui/sound.js?v=4';
 import { createCourt } from './scene/court.js?v=8';
 import { createArena } from './scene/arena.js?v=9';
-import { createPlayer, loadCharacters } from './scene/player.js?v=5';
+import { createPlayer, loadCharacters } from './scene/player.js?v=6';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=4';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=31';
+import { initUI } from './ui/menu.js?v=32';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=31';
+import { Match } from './game/match.js?v=32';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=30';
+import { appearanceToPlayerOpts, loadSettings } from './config.js?v=32';
 
 const initialMobile = isTouchDevice();
 let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
@@ -43,7 +44,7 @@ scene.add(arena.group);
 scene.add(createCourt(renderer));
 
 await loadCharacters();      // 角色模型（失敗就用方塊人）
-const me = createPlayer({ shirt: '#2f7bff', trim: '#ffffff', shorts: '#1c2a5c', hair: '#5a3420', hairStyle: 'ponytail', shoes: '#ffffff', racket: '#2fd3ff', accent: '#ff6fb5' });
+const me = createPlayer(appearanceToPlayerOpts(loadSettings().playerAppearance));
 const cpu = createPlayer({ shirt: '#ff4d5e', trim: '#ffd84a', shorts: '#2b2b38', hair: '#ff8a2a', hairStyle: 'spiky', shoes: '#ffd84a', racket: '#ffd84a' });
 scene.add(me.root, cpu.root);
 
@@ -92,6 +93,7 @@ const ui = initUI({
   onBack: () => { touch.enabled = false; match.stop(); rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
   onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
+  onAppearance: (app) => { me.setAppearance(appearanceToPlayerOpts(app)); },
 });
 
 // 游標鎖定被解除（例如按 Esc）時自動暫停

@@ -250,7 +250,14 @@ export function createBlockPlayer(o) {
   }
 
   update(0);
-  return { root, swing, setWindup, strike, setJump, setDive, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
+  function setAppearance(next) {
+    if (next.shirt) mat.shirt.color.set(next.shirt);
+    if (next.trim) mat.trim.color.set(next.trim);
+    if (next.shorts) mat.shorts.color.set(next.shorts);
+    if (next.hair) mat.hair.color.set(next.hair);
+    if (next.shoes) mat.shoe.color.set(next.shoes);
+  }
+  return { root, swing, setWindup, strike, setJump, setDive, setAppearance, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
 }
 
 // ================================================================ low poly 角色（Blender 做的模型＋動作）
@@ -326,69 +333,9 @@ export function createPlayer(o) {
 }
 
 function createModelPlayer(o) {
-  const sex = o.sex ?? (FEMALE_HAIR.has(o.hairStyle) ? 'F' : 'M');
-  const C = CHAR[sex];
-  const hair = C.parts['Hair_' + o.hairStyle] ? o.hairStyle : (sex === 'M' ? 'crew' : 'ponytail');
-  const bottom = o.bottom ?? (sex === 'F' ? 'Skirt' : 'Shorts');
-
   const root = new THREE.Group();
   const diveYawG = new THREE.Group();     // 魚躍：先轉向撲出去的方向（往前倒的動作在骨架裡）
-  const model = new THREE.Group();
   root.add(diveYawG);
-  diveYawG.add(model);
-
-  // 骨架
-  const bones = C.bones.map((b) => {
-    const bo = new THREE.Bone();
-    bo.name = b.name;
-    bo.position.fromArray(b.pos);
-    bo.quaternion.fromArray(b.quat);
-    return bo;
-  });
-  C.bones.forEach((b, i) => (b.parent >= 0 ? bones[b.parent] : model).add(bones[i]));
-  model.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(bones);
-
-  // 材質（依名稱換色）
-  const darker = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-  const col = {
-    ...C.colors,
-    ...(o.skin && { Skin: o.skin }),
-    ...(o.shirt && { Shirt: o.shirt }),
-    ...(o.trim && { Trim: o.trim }),
-    ...(o.shorts && { Bottom: o.shorts }),
-    ...(o.hair && { Hair: o.hair, Brow: darker(o.hair, 0.7) }),
-    ...(o.accent && { HairTie: o.accent }),
-    ...(o.shoes && { Shoe: o.shoes }),
-    ShoeAccent: o.shoeAccent ?? o.shirt ?? C.colors.ShoeAccent,
-    ...(o.racket && { RacketFrame: o.racket }),
-  };
-  const mats = {};
-  const matFor = (name) => {
-    if (mats[name]) return mats[name];
-    const c = col[name] ?? '#ff00ff';
-    let m;
-    if (name === 'Strings') m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-    else if (name === 'StringLine') m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
-    else if (name === 'Eye') m = new THREE.MeshBasicMaterial({ color: c });
-    else m = toon(c, { flatShading: true });
-    return (mats[name] = m);
-  };
-
-  const identity = new THREE.Matrix4();
-  for (const name of ['Body', 'Shirt', 'Socks', 'Shoes', 'Racket', bottom, 'Hair_' + hair]) {
-    const P = C.parts[name];
-    if (!P) continue;
-    const m = new THREE.SkinnedMesh(P.geo, P.mats.map(matFor));
-    m.castShadow = true;
-    m.frustumCulled = false;
-    model.add(m);
-    m.bind(skeleton, identity);
-    const ol = new THREE.SkinnedMesh(P.geo, P.mats.map((n) => (NO_OUTLINE.has(n) ? hiddenMat : outlineSkinMat)));
-    ol.frustumCulled = false;
-    model.add(ol);
-    ol.bind(skeleton, identity);
-  }
 
   // 腳下陰影
   const blob = new THREE.Mesh(
@@ -399,27 +346,106 @@ function createModelPlayer(o) {
   blob.position.y = 0.012;
   root.add(blob);
 
-  // ---- 動作 ----
-  const mixer = new THREE.AnimationMixer(model);
-  const A = {};
-  for (const [n, c] of Object.entries(CHAR.clips)) {
-    const mk = (clip) => {
-      const a = mixer.clipAction(clip);
-      a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      a.clampWhenFinished = true;
-      a.timeScale = c.loop ? 1 : 0;      // 非循環的動作由程式直接指定時間
-      a.play();
-      a.setEffectiveWeight(n === 'idle' ? 1 : 0);
-      return a;
-    };
-    A[n] = { U: mk(c.U), L: mk(c.L), dur: c.dur, wU: n === 'idle' ? 1 : 0, wL: n === 'idle' ? 1 : 0 };
-    A[n].U.time = A[n].L.time = Math.random() * (c.loop ? c.dur : 0);
-  }
   const LOCO = ['idle', 'run', 'back', 'shuffleL', 'shuffleR'];
   const NATURAL = { idle: 0, run: 2.4, back: 1.5, shuffleL: 1.3, shuffleR: 1.3 };   // 動作原本的移動速度（公尺／秒）
-
   const STRIKE_HIT = 0.07;   // 揮拍開始到擊中的時間
   const STRIKE_LEN = 0.42;
+  const darker = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+  const identity = new THREE.Matrix4();
+
+  let model = null;
+  let mixer = null;
+  let A = {};
+  let ownMats = [];
+
+  function buildRig(opt) {
+    if (mixer) { mixer.stopAllAction(); mixer = null; }
+    if (model) { diveYawG.remove(model); model = null; }
+    for (const m of ownMats) m.dispose();
+    ownMats = [];
+
+    const sex = opt.sex ?? (FEMALE_HAIR.has(opt.hairStyle) ? 'F' : 'M');
+    const C = CHAR[sex];
+    const hair = C.parts['Hair_' + opt.hairStyle] ? opt.hairStyle : (sex === 'M' ? 'crew' : 'ponytail');
+    const bottom = opt.bottom && C.parts[opt.bottom] ? opt.bottom : (sex === 'F' ? 'Skirt' : 'Shorts');
+
+    // 先在獨立群組內計算 rest-pose 並完成 bind，最後再掛到 diveYawG，避免繼承 root 位移／旋轉造成骨架錯亂
+    model = new THREE.Group();
+
+    // 骨架
+    const bones = C.bones.map((b) => {
+      const bo = new THREE.Bone();
+      bo.name = b.name;
+      bo.position.fromArray(b.pos);
+      bo.quaternion.fromArray(b.quat);
+      return bo;
+    });
+    C.bones.forEach((b, i) => (b.parent >= 0 ? bones[b.parent] : model).add(bones[i]));
+    model.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(bones);
+
+    // 材質（依名稱換色）
+    const col = {
+      ...C.colors,
+      ...(opt.skin && { Skin: opt.skin }),
+      ...(opt.shirt && { Shirt: opt.shirt }),
+      ...(opt.trim && { Trim: opt.trim }),
+      ...(opt.shorts && { Bottom: opt.shorts }),
+      ...(opt.hair && { Hair: opt.hair, Brow: opt.brow ?? darker(opt.hair, 0.7) }),
+      ...(opt.accent && { HairTie: opt.accent }),
+      ...(opt.shoes && { Shoe: opt.shoes }),
+      ...(opt.sole && { Sole: opt.sole }),
+      ShoeAccent: opt.shoeAccent ?? opt.shirt ?? C.colors.ShoeAccent,
+      ...(opt.racket && { RacketFrame: opt.racket }),
+    };
+    const mats = {};
+    const matFor = (name) => {
+      if (mats[name]) return mats[name];
+      const c = col[name] ?? '#ff00ff';
+      let m;
+      if (name === 'Strings') m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+      else if (name === 'StringLine') m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+      else if (name === 'Eye') m = new THREE.MeshBasicMaterial({ color: c });
+      else m = toon(c, { flatShading: true });
+      ownMats.push(m);
+      return (mats[name] = m);
+    };
+
+    for (const name of ['Body', 'Shirt', 'Socks', 'Shoes', 'Racket', bottom, 'Hair_' + hair]) {
+      const P = C.parts[name];
+      if (!P) continue;
+      const m = new THREE.SkinnedMesh(P.geo, P.mats.map(matFor));
+      m.castShadow = true;
+      m.frustumCulled = false;
+      model.add(m);
+      m.bind(skeleton, identity);
+      const ol = new THREE.SkinnedMesh(P.geo, P.mats.map((n) => (NO_OUTLINE.has(n) ? hiddenMat : outlineSkinMat)));
+      ol.frustumCulled = false;
+      model.add(ol);
+      ol.bind(skeleton, identity);
+    }
+
+    diveYawG.add(model);
+
+    // 動作
+    mixer = new THREE.AnimationMixer(model);
+    A = {};
+    for (const [n, c] of Object.entries(CHAR.clips)) {
+      const mk = (clip) => {
+        const a = mixer.clipAction(clip);
+        a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+        a.clampWhenFinished = true;
+        a.timeScale = c.loop ? 1 : 0;      // 非循環的動作由程式直接指定時間
+        a.play();
+        a.setEffectiveWeight(n === 'idle' ? 1 : 0);
+        return a;
+      };
+      A[n] = { U: mk(c.U), L: mk(c.L), dur: c.dur, wU: n === 'idle' ? 1 : 0, wL: n === 'idle' ? 1 : 0 };
+      A[n].U.time = A[n].L.time = Math.random() * (c.loop ? c.dur : 0);
+    }
+  }
+  buildRig(o);
+
   let windK = 0, windTarget = 0, windKind = 'over';
   let strikeT = -1, strikeKind = 'over';
   let autoT = -1;
@@ -440,6 +466,7 @@ function createModelPlayer(o) {
   function swing() { autoT = 0; setWindup(true, 'over'); }
   function setJump(y) { jumpY = y; }
   function setDive(k, yaw = diveYaw) { diveK = k; diveYaw = yaw; }
+  function setAppearance(next) { buildRig(next); update(0); }
   function isBusy() { return strikeT >= 0; }
 
   const clampT = (n, t) => Math.min(Math.max(t, 0), A[n].dur - 1e-4);
@@ -535,5 +562,82 @@ function createModelPlayer(o) {
   }
 
   update(0);
-  return { root, swing, setWindup, strike, setJump, setDive, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
+  return { root, swing, setWindup, strike, setJump, setDive, setAppearance, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
+}
+
+// ================================================================ 外觀視窗專用 3D 即時旋轉預覽器
+export function createAppearancePreview(canvas, initialOpts) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#f2f7ff', '#3a4978', 1.75));
+  const key = new THREE.DirectionalLight('#fff6e5', 2.2);
+  key.position.set(2.2, 4.2, 3.6);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight('#8ec5ff', 0.85);
+  rim.position.set(-2.4, 2.8, -2.5);
+  scene.add(rim);
+
+  // 腳下柔和展示圓盤
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.68, 0.05, 32),
+    new THREE.MeshBasicMaterial({ color: '#dce6fb', transparent: true, opacity: 0.72 }),
+  );
+  ped.position.y = -0.025;
+  scene.add(ped);
+  const pedRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.61, 0.65, 32),
+    new THREE.MeshBasicMaterial({ color: '#6b95ff', transparent: true, opacity: 0.45, side: THREE.DoubleSide }),
+  );
+  pedRing.rotation.x = -Math.PI / 2;
+  pedRing.position.y = 0.002;
+  scene.add(pedRing);
+
+  const player = createPlayer(initialOpts);
+  player.root.rotation.y = Math.PI - 0.25;   // 正面朝向鏡頭略帶角度
+  scene.add(player.root);
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
+  camera.position.set(0, 1.05, 3.35);
+  camera.lookAt(0, 0.92, 0);
+
+  let raf = 0;
+  let lastT = 0;
+  let yaw = Math.PI - 0.25;
+  let targetYaw = yaw;
+
+  function resize() {
+    const rect = canvas.parentElement?.getBoundingClientRect();
+    if (!rect || rect.width < 10 || rect.height < 10) return;
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function tick(now) {
+    raf = requestAnimationFrame(tick);
+    const dt = lastT ? Math.min((now - lastT) / 1000, 0.05) : 0.016;
+    lastT = now;
+    yaw += (targetYaw - yaw) * (1 - Math.exp(-dt * 14));
+    player.root.rotation.y = yaw;
+    player.update(dt, 0);
+    renderer.render(scene, camera);
+  }
+
+  return {
+    start() {
+      resize();
+      if (!raf) { lastT = 0; raf = requestAnimationFrame(tick); }
+    },
+    stop() {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    },
+    update(opts) { player.setAppearance(opts); },
+    rotateBy(deltaRad) { targetYaw += deltaRad; },
+    resetRotation() { targetYaw = Math.PI - 0.25; },
+    resize,
+  };
 }
