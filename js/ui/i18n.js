@@ -126,7 +126,7 @@ const EN = {
   '魚躍救球！': 'Dive!', '發球得分': 'Service ace', '發球掛網': 'Serve into the net', '發球失誤': 'Service fault',
   '掛網': 'Net', '界內': 'In', '得分！': 'Point!', '出界': 'Out',
   // 球路
-  '長球': 'Clear', '殺球': 'Smash', '跳殺': 'Jump smash', '跳吊': 'Jump drop', '點殺': 'Half smash', '吊球': 'Drop',
+  '長球': 'Clear', '殺球': 'Smash', '跳殺': 'Jump smash', '點殺': 'Half smash', '吊球': 'Drop',
   '平抽': 'Drive', '擋網': 'Block', '挑球': 'Lift', '放網': 'Net shot', '發長球': 'High serve', '發短球': 'Short serve',
 };
 

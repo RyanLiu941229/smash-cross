@@ -7,7 +7,7 @@ import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
 import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=28';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=30';
+import { t } from '../ui/i18n.js?v=31';
 import { AutoMover, touchShot } from './mobile.js?v=30';
 
 const DT = 1 / 120;
@@ -1376,7 +1376,7 @@ export class Match {
   }
 
   // 手機：高球（長球、挑球、高發球）落到中後場，角色已經走到位、時間充裕、體力夠 → 自動起跳，
-  // 讓玩家在空中快撥 = 跳殺、往下滑 = 跳吊。時機不好（剛趕到、要衝刺、球太低太平、體力不足）就不跳。
+  // 讓玩家在空中快撥 = 跳殺、往下滑 = 吊球。時機不好（剛趕到、要衝刺、球太低太平、體力不足）就不跳。
   // 玩家已經慢推（長球）就不跳，省體力。每一球只決定一次。
   tryAutoJump() {
     if (this.autoJump !== 'pending') return;
@@ -1649,7 +1649,6 @@ export class Match {
       if (!soft || Math.abs(res.landing.z) >= Math.abs(pick.target.z) - 0.5) break;
       mult *= 1.12;
     }
-    if (jumping && pick.type === 'drop') res.name = '跳吊';
     this.launch('me', res, quality);
   }
 
