@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { toon, canvasTexture } from './materials.js?v=4';
 
 // 卡通球員：模型面向 -z（朝網），右手持拍在 +x
-// 之後換成 GLB 模型時，只要保留 root / swing() / update() 介面即可
+// 正式角色是 Blender 做的 low poly 模型（assets/chars/*.json，見 loadCharacters）；
+// 下面的 createBlockPlayer 是舊的方塊人，模型載入失敗時才會用到。
 
 const outlineMat = new THREE.MeshBasicMaterial({ color: '#1b1b2a', side: THREE.BackSide });
 
@@ -37,7 +38,7 @@ function createRacket(frameColor) {
   return g;
 }
 
-export function createPlayer(o) {
+export function createBlockPlayer(o) {
   const root = new THREE.Group();
   // 魚躍用：先轉向撲出去的方向（diveYaw），再以腳為支點往前倒（divePitch）
   const diveYawG = new THREE.Group();
@@ -246,6 +247,291 @@ export function createPlayer(o) {
     } else {
       head.rotation.x = 0;
     }
+  }
+
+  update(0);
+  return { root, swing, setWindup, strike, setJump, setDive, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
+}
+
+// ================================================================ low poly 角色（Blender 做的模型＋動作）
+// 資料由 Blender 的 smash_cross_export.py 匯出：char_M.json、char_F.json（網格、骨架、權重）、anims.json（動作）
+const CHAR_VER = 1;
+let CHAR = null;
+
+// 上半身骨頭：揮拍時只換上半身，腳可以繼續跑
+const UPPER = new Set(['spine', 'chest', 'neck', 'head', 'clavicle_L', 'clavicle_R', 'upperarm_L', 'upperarm_R',
+  'forearm_L', 'forearm_R', 'hand_L', 'hand_R']);
+const FEMALE_HAIR = new Set(['ponytail', 'bob', 'bun']);
+
+export async function loadCharacters(base = './assets/chars/') {
+  try {
+    const get = (n) => fetch(`${base}${n}?v=${CHAR_VER}`).then((r) => { if (!r.ok) throw new Error(n); return r.json(); });
+    const [M, F, anims] = await Promise.all([get('char_M.json'), get('char_F.json'), get('anims.json')]);
+    CHAR = { M: prepChar(M), F: prepChar(F), clips: prepClips(anims) };
+  } catch (e) {
+    console.warn('角色模型載入失敗，改用方塊人', e);
+    CHAR = null;
+  }
+  return !!CHAR;
+}
+
+function prepChar(d) {
+  const parts = {};
+  for (const p of d.parts) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.position, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(p.skinIndex, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(p.skinWeight, 4));
+    g.setIndex(p.index);
+    g.computeVertexNormals();          // 描邊用的平滑法線（表面本身用平面著色）
+    p.groups.forEach((gr, i) => g.addGroup(gr.start, gr.count, i));
+    parts[p.name] = { geo: g, mats: p.groups.map((x) => x.mat) };
+  }
+  return { bones: d.bones, parts, colors: d.colors };
+}
+
+function prepClips(anims) {
+  const clips = {};
+  for (const [name, a] of Object.entries(anims)) {
+    const dt = 1 / a.fps;
+    const n = a.frames + (a.loop ? 1 : 0);                 // 循環動作補上回到第一格
+    const times = Array.from({ length: n }, (_, i) => i * dt);
+    const U = [], L = [];
+    for (const [bone, tr] of Object.entries(a.tracks)) {
+      const list = UPPER.has(bone) ? U : L;
+      if (tr.q.length === 4) list.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, [0], tr.q));
+      else list.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, a.loop ? tr.q.concat(tr.q.slice(0, 4)) : tr.q));
+      if (tr.p) {
+        if (tr.p.length === 3) list.push(new THREE.VectorKeyframeTrack(`${bone}.position`, [0], tr.p));
+        else list.push(new THREE.VectorKeyframeTrack(`${bone}.position`, times, a.loop ? tr.p.concat(tr.p.slice(0, 3)) : tr.p));
+      }
+    }
+    const dur = (n - 1) * dt;
+    clips[name] = { U: new THREE.AnimationClip(name + '_U', dur, U), L: new THREE.AnimationClip(name + '_L', dur, L), dur, loop: a.loop };
+  }
+  return clips;
+}
+
+// 描邊：背面往外推一點（跟著骨架變形）
+const outlineSkinMat = new THREE.MeshBasicMaterial({ color: '#1b1b2a', side: THREE.BackSide });
+outlineSkinMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>',
+    '#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * 0.011;');
+};
+const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
+const NO_OUTLINE = new Set(['Strings', 'StringLine', 'Eye']);
+
+export function createPlayer(o) {
+  return CHAR ? createModelPlayer(o) : createBlockPlayer(o);
+}
+
+function createModelPlayer(o) {
+  const sex = o.sex ?? (FEMALE_HAIR.has(o.hairStyle) ? 'F' : 'M');
+  const C = CHAR[sex];
+  const hair = C.parts['Hair_' + o.hairStyle] ? o.hairStyle : (sex === 'M' ? 'crew' : 'ponytail');
+  const bottom = o.bottom ?? (sex === 'F' ? 'Skirt' : 'Shorts');
+
+  const root = new THREE.Group();
+  const diveYawG = new THREE.Group();     // 魚躍：先轉向撲出去的方向（往前倒的動作在骨架裡）
+  const model = new THREE.Group();
+  root.add(diveYawG);
+  diveYawG.add(model);
+
+  // 骨架
+  const bones = C.bones.map((b) => {
+    const bo = new THREE.Bone();
+    bo.name = b.name;
+    bo.position.fromArray(b.pos);
+    bo.quaternion.fromArray(b.quat);
+    return bo;
+  });
+  C.bones.forEach((b, i) => (b.parent >= 0 ? bones[b.parent] : model).add(bones[i]));
+  model.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+
+  // 材質（依名稱換色）
+  const darker = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+  const col = {
+    ...C.colors,
+    ...(o.skin && { Skin: o.skin }),
+    ...(o.shirt && { Shirt: o.shirt }),
+    ...(o.trim && { Trim: o.trim }),
+    ...(o.shorts && { Bottom: o.shorts }),
+    ...(o.hair && { Hair: o.hair, Brow: darker(o.hair, 0.7) }),
+    ...(o.accent && { HairTie: o.accent }),
+    ...(o.shoes && { Shoe: o.shoes }),
+    ShoeAccent: o.shoeAccent ?? o.shirt ?? C.colors.ShoeAccent,
+    ...(o.racket && { RacketFrame: o.racket }),
+  };
+  const mats = {};
+  const matFor = (name) => {
+    if (mats[name]) return mats[name];
+    const c = col[name] ?? '#ff00ff';
+    let m;
+    if (name === 'Strings') m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+    else if (name === 'StringLine') m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+    else if (name === 'Eye') m = new THREE.MeshBasicMaterial({ color: c });
+    else m = toon(c, { flatShading: true });
+    return (mats[name] = m);
+  };
+
+  const identity = new THREE.Matrix4();
+  for (const name of ['Body', 'Shirt', 'Socks', 'Shoes', 'Racket', bottom, 'Hair_' + hair]) {
+    const P = C.parts[name];
+    if (!P) continue;
+    const m = new THREE.SkinnedMesh(P.geo, P.mats.map(matFor));
+    m.castShadow = true;
+    m.frustumCulled = false;
+    model.add(m);
+    m.bind(skeleton, identity);
+    const ol = new THREE.SkinnedMesh(P.geo, P.mats.map((n) => (NO_OUTLINE.has(n) ? hiddenMat : outlineSkinMat)));
+    ol.frustumCulled = false;
+    model.add(ol);
+    ol.bind(skeleton, identity);
+  }
+
+  // 腳下陰影
+  const blob = new THREE.Mesh(
+    new THREE.CircleGeometry(0.42, 24),
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.012;
+  root.add(blob);
+
+  // ---- 動作 ----
+  const mixer = new THREE.AnimationMixer(model);
+  const A = {};
+  for (const [n, c] of Object.entries(CHAR.clips)) {
+    const mk = (clip) => {
+      const a = mixer.clipAction(clip);
+      a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      a.clampWhenFinished = true;
+      a.timeScale = c.loop ? 1 : 0;      // 非循環的動作由程式直接指定時間
+      a.play();
+      a.setEffectiveWeight(n === 'idle' ? 1 : 0);
+      return a;
+    };
+    A[n] = { U: mk(c.U), L: mk(c.L), dur: c.dur, wU: n === 'idle' ? 1 : 0, wL: n === 'idle' ? 1 : 0 };
+    A[n].U.time = A[n].L.time = Math.random() * (c.loop ? c.dur : 0);
+  }
+  const LOCO = ['idle', 'run', 'back', 'shuffleL', 'shuffleR'];
+  const NATURAL = { idle: 0, run: 2.4, back: 1.5, shuffleL: 1.3, shuffleR: 1.3 };   // 動作原本的移動速度（公尺／秒）
+
+  const STRIKE_HIT = 0.07;   // 揮拍開始到擊中的時間
+  const STRIKE_LEN = 0.42;
+  let windK = 0, windTarget = 0, windKind = 'over';
+  let strikeT = -1, strikeKind = 'over';
+  let autoT = -1;
+  let jumpY = 0;
+  let diveK = 0, diveYaw = 0;
+  let px = null, pz = 0;
+  const mv = new THREE.Vector2();
+
+  function setWindup(on, kind = 'over') {
+    windTarget = on ? 1 : 0;
+    if (on && strikeT < 0) windKind = kind;
+  }
+  function strike(kind = 'over') {
+    strikeKind = kind;
+    strikeT = 0;
+    windK = 0; windTarget = 0;
+  }
+  function swing() { autoT = 0; setWindup(true, 'over'); }
+  function setJump(y) { jumpY = y; }
+  function setDive(k, yaw = diveYaw) { diveK = k; diveYaw = yaw; }
+  function isBusy() { return strikeT >= 0; }
+
+  const clampT = (n, t) => Math.min(Math.max(t, 0), A[n].dur - 1e-4);
+
+  function update(dt, speed = 0) {
+    if (autoT >= 0) {
+      autoT += dt;
+      if (autoT >= 0.16) { autoT = -1; strike('over'); }
+    }
+    windK = THREE.MathUtils.clamp(windK + Math.sign(windTarget - windK) * dt / 0.16, 0, 1);
+    if (strikeT >= 0) {
+      strikeT += dt;
+      if (strikeT >= STRIKE_LEN) strikeT = -1;
+    }
+
+    // 移動方向（角色自己的座標：-z 是前方、+x 是右手邊）
+    if (dt > 0) {
+      const p = root.position;
+      if (px !== null) {
+        let vx = (p.x - px) / dt, vz = (p.z - pz) / dt;
+        if (vx * vx + vz * vz > 15 * 15) vx = vz = 0;      // 換場、重新站位時瞬移
+        const c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y);
+        const k = 1 - Math.exp(-dt * 12);
+        mv.x += (c * vx - s * vz - mv.x) * k;
+        mv.y += (s * vx + c * vz - mv.y) * k;
+      }
+      px = p.x; pz = p.z;
+    }
+    const sp = mv.length();
+    const moveK = THREE.MathUtils.clamp((sp - 0.15) / 1.0, 0, 1);
+    const fwd = -mv.y, side = mv.x;
+    const den = Math.abs(fwd) + Math.abs(side) || 1;
+    const target = {};
+    for (const n of LOCO) target[n] = { U: 0, L: 0 };
+    const loco = {
+      idle: 1 - moveK,
+      run: moveK * Math.max(0, fwd) / den,
+      back: moveK * Math.max(0, -fwd) / den,
+      shuffleR: moveK * Math.max(0, side) / den,
+      shuffleL: moveK * Math.max(0, -side) / den,
+    };
+
+    // 上半身／下半身各自要播的動作
+    const air = jumpY > 0.02;
+    let up = null, upT = 0, lo = null, loT = 0, loW = 0;
+    if (diveK > 0.001) {
+      up = lo = 'dive'; upT = loT = Math.min(diveK, 1) * A.dive.dur; loW = 1;
+    } else {
+      if (strikeT >= 0) {
+        up = air && strikeKind === 'over' ? 'jump_strike' : strikeKind + '_strike'; upT = strikeT;
+      } else if (windK > 0.001) {
+        up = windKind + '_wind'; upT = windK * A[up].dur;
+      } else if (air) {
+        up = 'jump'; upT = 0;
+      }
+      if (air) {
+        lo = up === 'jump_strike' ? 'jump_strike' : 'jump'; loT = lo === 'jump' ? 0 : upT; loW = 1;
+      } else if (up && up !== 'jump') {
+        lo = up; loT = upT; loW = 1 - moveK;          // 站著揮拍：整個身體一起動；邊跑邊揮：腳繼續跑
+      }
+    }
+    if (up) { target[up] = target[up] || { U: 0, L: 0 }; target[up].U = 1; A[up].U.time = clampT(up, upT); }
+    if (lo) { target[lo] = target[lo] || { U: 0, L: 0 }; target[lo].L = loW; A[lo].L.time = clampT(lo, loT); }
+
+    // 平滑切換權重；疊加動作蓋過移動動作
+    const fast = 1 - Math.exp(-dt * 28), slow = 1 - Math.exp(-dt * 10);
+    let ovU = 0, ovL = 0;
+    for (const n in A) {
+      if (LOCO.includes(n)) continue;
+      const t = target[n] || { U: 0, L: 0 };
+      A[n].wU += (t.U - A[n].wU) * (dt > 0 ? fast : 1);
+      A[n].wL += (t.L - A[n].wL) * (dt > 0 ? fast : 1);
+      ovU += A[n].wU; ovL += A[n].wL;
+    }
+    const restU = Math.max(0, 1 - ovU), restL = Math.max(0, 1 - ovL);
+    for (const n of LOCO) {
+      A[n].wU += (loco[n] - A[n].wU) * (dt > 0 ? slow : 1);
+      A[n].wL = A[n].wU;
+      const ts = n === 'idle' ? 1 : THREE.MathUtils.clamp(sp / NATURAL[n], 0.7, 2.2);
+      A[n].U.timeScale = A[n].L.timeScale = ts;
+    }
+    for (const n in A) {
+      const loc = LOCO.includes(n);
+      A[n].U.setEffectiveWeight(loc ? A[n].wU * restU : A[n].wU);
+      A[n].L.setEffectiveWeight(loc ? A[n].wL * restL : A[n].wL);
+    }
+    mixer.update(dt);
+
+    // 跳躍：整個人離地，影子留在地上；魚躍轉向
+    model.position.y = jumpY;
+    blob.scale.setScalar(1 - Math.min(jumpY, 0.6) * 0.6);
+    diveYawG.rotation.y = diveYaw * Math.min(1, diveK * 4);
   }
 
   update(0);
