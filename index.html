@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=32">
+<link rel="stylesheet" href="css/style.css?v=34">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -196,18 +196,40 @@
     <div class="hud-bar">
       <div class="hud-wing hud-wing-l">
         <div class="hud-skills" id="hud-skill"></div>
+        <div class="hud-mate-wrap" id="hud-mate-wrap">
+          <span class="hud-mate-tag" id="hud-mate-tag">隊友</span>
+          <div class="hud-skills hud-skills-mate" id="hud-skill-mate"></div>
+        </div>
       </div>
       <div class="hud-top">
         <div class="team team-blue">
           <div class="team-name" id="hud-me">玩家</div>
           <div class="team-score" id="hud-score-me">0</div>
-          <div class="stamina"><i id="hud-stamina-me" style="width:100%"></i></div>
+          <div class="stamina-stack">
+            <div class="st-row">
+              <span class="st-lbl" id="hud-st-lbl-me">玩家</span>
+              <div class="stamina"><i id="hud-stamina-me" style="width:100%"></i></div>
+            </div>
+            <div class="st-row st-row-partner">
+              <span class="st-lbl" id="hud-st-lbl-mate">隊友</span>
+              <div class="stamina stamina-mate"><i id="hud-stamina-mate" style="width:100%"></i></div>
+            </div>
+          </div>
         </div>
         <div class="hud-game"><span>VS</span></div>
         <div class="team team-red">
           <div class="team-score" id="hud-score-cpu">0</div>
           <div class="team-name" id="hud-cpu">電腦 · 校隊</div>
-          <div class="stamina"><i id="hud-stamina-cpu" style="width:100%"></i></div>
+          <div class="stamina-stack">
+            <div class="st-row">
+              <span class="st-lbl" id="hud-st-lbl-cpu">對手 1</span>
+              <div class="stamina"><i id="hud-stamina-cpu" style="width:100%"></i></div>
+            </div>
+            <div class="st-row st-row-partner">
+              <span class="st-lbl" id="hud-st-lbl-cpu2">對手 2</span>
+              <div class="stamina"><i id="hud-stamina-cpu2" style="width:100%"></i></div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="hud-wing hud-wing-r">
@@ -272,6 +294,11 @@
     <div class="modal-box modal-char">
       <header>
         <h2 id="char-title">角色</h2>
+        <div class="char-role-pill" id="char-role-toggle" data-role="player" role="tablist" aria-label="編輯對象">
+          <span class="crp-thumb" aria-hidden="true"></span>
+          <button type="button" role="tab" data-role="player" class="active" aria-selected="true">玩家</button>
+          <button type="button" role="tab" data-role="partner" aria-selected="false">隊友</button>
+        </div>
         <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
       </header>
       <div class="char-body">
@@ -279,7 +306,7 @@
           <div class="char-card">
             <button type="button" class="char-avatar" id="char-avatar-btn" data-action="appearance" aria-label="外觀"><svg><use href="#i-user"/></svg></button>
             <label class="char-name-field">
-              <span>玩家名稱</span>
+              <span id="char-name-label">玩家名稱</span>
               <input id="char-name" type="text" maxlength="10" placeholder="玩家">
             </label>
           </div>
@@ -362,10 +389,10 @@
           <div class="app-form-sec">
             <div class="app-row">
               <span class="app-label">性別</span>
-              <div class="char-pill-toggle app-sex-toggle" id="app-sex-toggle" data-page="0" role="radiogroup" aria-label="性別">
+              <div class="char-pill-toggle app-sex-toggle" id="app-sex-toggle" data-page="1" role="radiogroup" aria-label="性別">
                 <span class="cpt-thumb" aria-hidden="true"></span>
-                <button type="button" role="radio" data-sex="F" class="active" aria-checked="true">女</button>
                 <button type="button" role="radio" data-sex="M" aria-checked="false">男</button>
+                <button type="button" role="radio" data-sex="F" class="active" aria-checked="true">女</button>
               </div>
             </div>
             <div class="app-row">
@@ -1326,7 +1353,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=32"></script>
+<script type="module" src="js/main.js?v=34"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

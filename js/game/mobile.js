@@ -1,4 +1,4 @@
-import { predict } from './physics.js?v=4';
+import { predict } from './physics.js?v=5';
 
 // ===================== 手機玩法 =====================
 // 1. TouchControls：辨識手指滑動（上滑／下滑、斜的角度、滑的長度與速度）
@@ -105,12 +105,15 @@ const BASE = { x: 0, z: 3.9 };
 export class AutoMover {
   constructor(player) {
     this.p = player;
+    this.basePos = { x: BASE.x, z: BASE.z };
     this.reset();
   }
 
-  reset() { this.pts = null; this.plan = null; this.elapsed = 0; this.delay = 0; }
+  setBase(x, z) { this.basePos.x = x; this.basePos.z = z; }
+  reset() { this.pts = null; this.plan = null; this.elapsed = 0; this.delay = 0; this.sprint = false; }
 
   onIncoming(pos, vel, speeds) {
+    if (speeds?.chase === false) { this.pts = null; this.plan = null; this.sprint = false; return; }
     this.pts = [];
     this.apex = pos.y;
     predict(pos, vel, {
@@ -159,7 +162,7 @@ export class AutoMover {
 
   // 回傳想要的移動方向與是否衝刺（必要時才衝刺，一進步行可及距離就切回走路省體力）
   update(dt) {
-    let tx = BASE.x, tz = BASE.z, sprint = false;
+    let tx = this.basePos.x, tz = this.basePos.z, sprint = false;
     if (this.pts) {
       this.elapsed += dt;
       this.replan -= dt;

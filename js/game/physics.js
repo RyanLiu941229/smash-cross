@@ -124,8 +124,9 @@ export function predictAtHeight(pos, vel, h) {
 export const CORK_R = 0.032;
 export const LINE_HALF = 0.0225;
 export const IN_TOL = CORK_R + LINE_HALF;
-export function isIn(x, z, side) {
-  // side: +1 玩家場地 (z>0)，-1 對手場地；壓線算界內
+export function isIn(x, z, side, doubles = false) {
+  // side: +1 玩家場地 (z>0)，-1 對手場地；壓線算界內（雙打用 ±3.05m、單打用 ±2.59m）
+  const hw = doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
   const lw = IN_TOL;
-  return Math.abs(x) <= COURT.halfWidthSingles + lw && side * z >= -lw && side * z <= COURT.halfLength + lw;
+  return Math.abs(x) <= hw + lw && side * z >= -lw && side * z <= COURT.halfLength + lw;
 }

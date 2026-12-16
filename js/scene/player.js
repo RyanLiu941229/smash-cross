@@ -608,13 +608,20 @@ export function createAppearancePreview(canvas, initialOpts) {
   let targetYaw = yaw;
 
   function resize() {
-    const rect = canvas.parentElement?.getBoundingClientRect();
-    if (!rect || rect.width < 10 || rect.height < 10) return;
-    const w = Math.round(rect.width), h = Math.round(rect.height);
+    const parent = canvas.parentElement;
+    if (!parent) return;
+    const w = parent.clientWidth, h = parent.clientHeight;
+    if (w < 10 || h < 10) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+  }
+
+  function renderFrame() {
+    player.root.rotation.y = yaw;
+    player.update(0, 0);
+    renderer.render(scene, camera);
   }
 
   function tick(now) {
@@ -630,6 +637,7 @@ export function createAppearancePreview(canvas, initialOpts) {
   return {
     start() {
       resize();
+      renderFrame();
       if (!raf) { lastT = 0; raf = requestAnimationFrame(tick); }
     },
     stop() {

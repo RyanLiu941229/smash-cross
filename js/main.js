@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { crowdAmbience, setVolume, unlockAudio } from './ui/sound.js?v=4';
 import { createCourt } from './scene/court.js?v=8';
 import { createArena } from './scene/arena.js?v=9';
-import { createPlayer, loadCharacters } from './scene/player.js?v=6';
+import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=4';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=32';
+import { initUI } from './ui/menu.js?v=34';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=32';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=30';
-import { appearanceToPlayerOpts, loadSettings } from './config.js?v=32';
+import { Match } from './game/match.js?v=34';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
+import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
 
 const initialMobile = isTouchDevice();
 let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
@@ -44,9 +44,14 @@ scene.add(arena.group);
 scene.add(createCourt(renderer));
 
 await loadCharacters();      // 角色模型（失敗就用方塊人）
-const me = createPlayer(appearanceToPlayerOpts(loadSettings().playerAppearance));
+const initSettings = loadSettings();
+const me = createPlayer(appearanceToPlayerOpts(initSettings.playerAppearance));
+const mate = createPlayer(appearanceToPlayerOpts(initSettings.partnerAppearance));
 const cpu = createPlayer({ shirt: '#ff4d5e', trim: '#ffd84a', shorts: '#2b2b38', hair: '#ff8a2a', hairStyle: 'spiky', shoes: '#ffd84a', racket: '#ffd84a' });
-scene.add(me.root, cpu.root);
+const cpu2 = createPlayer({ sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#e5484d', trim: '#ffffff', shorts: '#1b2a55', hair: '#3a2a22', shoes: '#f4f6fb', shoeAccent: '#e5484d', racket: '#ff4d6d' });
+mate.root.visible = false;
+cpu2.root.visible = false;
+scene.add(me.root, mate.root, cpu.root, cpu2.root);
 
 const shuttle = createShuttle();
 scene.add(shuttle.root, shuttle.shadow);
@@ -54,7 +59,7 @@ scene.add(shuttle.root, shuttle.shadow);
 let demo = new DemoRally(me, cpu, shuttle);
 const rig = new CameraRig(camera);
 const input = new Input(canvas);
-const match = new Match({ scene, camera, rig, me, cpu, shuttle, input });
+const match = new Match({ scene, camera, rig, me, mate, cpu, cpu2, shuttle, input });
 
 // ---------- 手機（觸控）模式 ----------
 // 一碰到觸控螢幕就切換：角色自動跑位、用滑動擊球
@@ -93,7 +98,10 @@ const ui = initUI({
   onBack: () => { touch.enabled = false; match.stop(); rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
   onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
-  onAppearance: (app) => { me.setAppearance(appearanceToPlayerOpts(app)); },
+  onAppearance: (app, role) => {
+    const target = role === 'partner' ? mate : me;
+    target.setAppearance(appearanceToPlayerOpts(app));
+  },
 });
 
 // 游標鎖定被解除（例如按 Esc）時自動暫停

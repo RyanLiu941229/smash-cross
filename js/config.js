@@ -513,8 +513,8 @@ export const APPEARANCE_OPTIONS = {
     ],
   },
   bottomType: [
-    { id: 'Skirt',  zh: '裙子', en: 'Skirt' },
     { id: 'Shorts', zh: '短褲', en: 'Shorts' },
+    { id: 'Skirt',  zh: '裙子', en: 'Skirt' },
   ],
   hair: [
     { zh: '黑',   en: 'Black',      hair: '#1f1a17', brow: '#1f1a17' },
@@ -571,6 +571,17 @@ export const DEFAULT_APPEARANCE = {
   bottom: 0,
   shoes: 0,
   racket: 0,
+};
+
+export const DEFAULT_PARTNER_APPEARANCE = {
+  sex: 'M',
+  hairStyle: 'swoop',
+  bottomType: 'Shorts',
+  hair: 1,
+  shirt: 7,
+  bottom: 0,
+  shoes: 0,
+  racket: 2,
 };
 
 export function sanitizeAppearance(raw) {
@@ -652,6 +663,13 @@ export const DEFAULT_SETTINGS = {
   playerSlots: SKILL_SLOT_FREE,                                          // 已解鎖卡槽數
   equippedSkills: [null, null, null],                                    // 玩家 3 格技能卡槽（位置對應按鍵 1/2/3）
   playerAppearance: { ...DEFAULT_APPEARANCE },                           // 玩家角色外觀（純外觀無數值加成）
+  partnerName: '隊友',                                                    // 雙打 AI 隊友名稱
+  partnerStats: { ...PLAYER_STATS_DEFAULT },                             // 隊友能力值祈點（獨立 350 點）
+  partnerUnlockedSlots: [true, false, false],                            // 隊友卡槽解鎖狀態
+  partnerSlots: SKILL_SLOT_FREE,                                         // 隊友已解鎖卡槽數
+  partnerEquippedSkills: [null, null, null],                             // 隊友 3 格技能卡槽
+  partnerAppearance: { ...DEFAULT_PARTNER_APPEARANCE },                  // 隊友外觀（純外觀無數值加成）
+  matchFormat: 'singles',                                                // 自由對打賽制：singles | doubles
 };
 
 export function loadSettings() {
@@ -674,6 +692,11 @@ export function loadSettings() {
       ? saved.playerUnlockedSlots
       : (saved.playerSlots !== undefined ? saved.playerSlots : SKILL_SLOT_FREE);
     const build = sanitizePlayerBuild(saved.playerStats, rawUnlocked, rawSkills);
+    const pBuild = sanitizePlayerBuild(
+      saved.partnerStats,
+      Array.isArray(saved.partnerUnlockedSlots) ? saved.partnerUnlockedSlots : (saved.partnerSlots ?? SKILL_SLOT_FREE),
+      Array.isArray(saved.partnerEquippedSkills) ? saved.partnerEquippedSkills : [],
+    );
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
@@ -685,6 +708,13 @@ export function loadSettings() {
       playerSlots: build.slots,
       equippedSkills: build.skills,
       playerAppearance: sanitizeAppearance(saved.playerAppearance),
+      partnerName: typeof saved.partnerName === 'string' ? saved.partnerName : DEFAULT_SETTINGS.partnerName,
+      partnerStats: pBuild.stats,
+      partnerUnlockedSlots: pBuild.unlocked,
+      partnerSlots: pBuild.slots,
+      partnerEquippedSkills: pBuild.skills,
+      partnerAppearance: saved.partnerAppearance ? sanitizeAppearance(saved.partnerAppearance) : { ...DEFAULT_PARTNER_APPEARANCE },
+      matchFormat: saved.matchFormat === 'doubles' ? 'doubles' : 'singles',
     };
   } catch {
     return {
@@ -696,6 +726,12 @@ export function loadSettings() {
       playerSlots: SKILL_SLOT_FREE,
       equippedSkills: [null, null, null],
       playerAppearance: { ...DEFAULT_APPEARANCE },
+      partnerStats: { ...PLAYER_STATS_DEFAULT },
+      partnerUnlockedSlots: [true, false, false],
+      partnerSlots: SKILL_SLOT_FREE,
+      partnerEquippedSkills: [null, null, null],
+      partnerAppearance: { ...DEFAULT_PARTNER_APPEARANCE },
+      matchFormat: 'singles',
     };
   }
 }

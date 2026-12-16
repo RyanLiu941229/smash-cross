@@ -1,7 +1,7 @@
-import { predict, NET_CLEAR } from './physics.js?v=4';
+import { predict, NET_CLEAR } from './physics.js?v=5';
 import { QUALITY } from './shots.js?v=25';
 import { COURT } from '../scene/court.js?v=8';
-import { BASE_WALK, BASE_SPRINT } from '../config.js?v=32';
+import { BASE_WALK, BASE_SPRINT } from '../config.js?v=34';
 
 // 簡易電腦對手（這一階段先能對打；下一階段再加入完整戰術）
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -17,10 +17,14 @@ function outMargin(p, b) {
 }
 
 export class Cpu {
-  constructor(player, difficulty) {
+  constructor(player, difficulty, { side = -1, doubles = false } = {}) {
     this.p = player;
     this.d = difficulty.ai;
     this.mods = difficulty.ai.mods;
+    this.side = side;          // -1 = 對手半場 (z<0)，+1 = 我方半場 (z>0，AI 隊友)
+    this.doubles = doubles;
+    this.basePos = { x: 0, z: side * 4.0 };
+    this.chasing = true;
     this.reset();
   }
 
@@ -32,7 +36,14 @@ export class Cpu {
     this.leave = false;
     this.sprinting = false;
     this.exhausted = false;
+    this.receivingServe = false;
+    this.chasing = true;
     this.vx = 0; this.vz = 0;
+  }
+
+  setBase(x, z) {
+    this.basePos.x = x;
+    this.basePos.z = z;
   }
 
   // 判斷會不會出界：看得出明顯出界就不接；壓線附近的球會看錯（讀球能力越差越常看錯）
@@ -49,14 +60,15 @@ export class Cpu {
   // - 一般誤差：讀球能力（read）越差越大
   // - 假動作：吊球／放網／擋網和高遠／挑／平抽的出手動作很像，
   //   電腦一開始會以為是深球，往後場移動，等看清楚時可能已經來不及
-  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false } = {}) {
+  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false, chase = true } = {}) {
     this.receivingServe = serve;
+    this.chasing = chase;
     this.leave = !!(landing && box && this.judgeOut(landing, box));
     this.pts = [];
     predict(pos, vel, {
       dt: 1 / 120,
       onStep: (p, v, t) => {
-        if (p.z < -0.12 && v.y < 0 && p.y < 2.5 && p.y > 0.2) this.pts.push({ x: p.x, y: p.y, z: p.z, t });
+        if (this.side * p.z > 0.12 && v.y < 0 && p.y < 2.5 && p.y > 0.2) this.pts.push({ x: p.x, y: p.y, z: p.z, t });
         return false;
       },
     });
@@ -66,8 +78,8 @@ export class Cpu {
     const a = Math.random() * Math.PI * 2;
     this.offset = {
       x: Math.cos(a) * e0 * 0.7,
-      // z < 0 是電腦場地，再減就是「以為更深」
-      z: Math.sin(a) * e0 * 0.5 - (soft ? Math.max(0, 1 - read) * 2.8 + rand(0, 0.6) : 0),
+      // 往自己底線方向偏移（假動作時以為球更深）
+      z: Math.sin(a) * e0 * 0.5 + this.side * (soft ? Math.max(0, 1 - read) * 2.8 + rand(0, 0.6) : 0),
     };
     this.elapsed = 0;
     this.replan = 0;
@@ -108,16 +120,19 @@ export class Cpu {
 
   onSelfHit() { this.receivingServe = false; this.plan = null; this.target = null; this.pts = null; this.delay = 0.15; this.leave = false; this.sprinting = false; }
 
-  move(dt, limits) {
+  move(dt, limits, partnerPos = null) {
     const pos = this.p.root.position;
-    let tx = BASE.x, tz = BASE.z;
+    let tx = this.basePos.x, tz = this.basePos.z;
     if (this.pts) {
       this.elapsed += dt;
       this.replan -= dt;
       if (this.replan <= 0) { this.replan = 0.1; this.pickTarget(); }
       else this.updateBelief();
     }
-    if (this.delay > 0) {
+    if (!this.chasing) {
+      // 隊友去接球：平滑移動到雙打補位站位
+      this.sprinting = false;
+    } else if (this.delay > 0) {
       this.delay -= dt;
       tx = pos.x; tz = pos.z;
     } else if (this.leave && this.plan) {
@@ -127,14 +142,28 @@ export class Cpu {
       tz = pos.z + (this.plan.z - pos.z) * 0.4;     // 一樣跟著球走過去看（不會呆站）
     } else if (this.plan) {
       // 站在球的正手側後方一點
-      tx = this.plan.x + 0.25;
-      tz = this.plan.z - 0.25;
+      tx = this.plan.x - this.side * 0.25;
+      tz = this.plan.z + this.side * 0.25;
+    }
+    // 雙打防重疊：若目標或站位與隊友過近，微幅側移避讓
+    if (partnerPos) {
+      const sx = tx - partnerPos.x, sz = tz - partnerPos.z;
+      const sd = Math.hypot(sx, sz);
+      if (sd < 0.85) {
+        const push = (0.85 - sd) * 0.7;
+        const ux = sd > 1e-3 ? sx / sd : (pos.x >= partnerPos.x ? 1 : -1);
+        const uz = sd > 1e-3 ? sz / sd : 0;
+        tx += ux * push;
+        tz += uz * push;
+      }
     }
     tx = Math.max(-limits.x, Math.min(limits.x, tx));
-    tz = Math.max(-limits.zMax, Math.min(-limits.zMin, tz));
+    tz = this.side < 0
+      ? Math.max(-limits.zMax, Math.min(-limits.zMin, tz))
+      : Math.max(limits.zMin, Math.min(limits.zMax, tz));
     const dx = tx - pos.x, dz = tz - pos.z;
     const dist = Math.hypot(dx, dz);
-    const activeSprint = this.sprinting && !this.exhausted && this.delay <= 0 && dist > 0.25;
+    const activeSprint = this.chasing && this.sprinting && !this.exhausted && this.delay <= 0 && dist > 0.25;
     const baseSpeed = activeSprint ? SPRINT : WALK;
     const maxV = baseSpeed * this.mods.moveSpeed * (this.staminaMul ?? 1);
     const want = dist > 0.05 ? Math.min(maxV, dist * 6) : 0;
@@ -161,61 +190,79 @@ export class Cpu {
     return shuttleY <= this.plan.y + 0.08 + (this.jumpY ?? 0) || shuttleY < 0.45;
   }
 
-  chooseShot(shuttle, opponentPos, relHeight, jumping = false) {
+  chooseShot(shuttle, opponentPositions, relHeight, jumping = false) {
     const d = this.d;
-    const away = opponentPos.x > 0 ? -1 : 1;    // 打向玩家的反方向
+    const targetSide = -this.side;   // 打向對面半場：對手 (+1)、我方隊友 (-1)
+    const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
+    const opps = Array.isArray(opponentPositions) ? opponentPositions : [opponentPositions];
+    const primaryOpp = opps[0];
+    const oppAvgX = opps.reduce((s, o) => s + o.x, 0) / opps.length;
+    const oppMinAbsZ = Math.min(...opps.map((o) => Math.abs(o.z)));
+    const oppMaxAbsZ = Math.max(...opps.map((o) => Math.abs(o.z)));
+    const away = oppAvgX > 0 ? -1 : 1;
     const aim = d.aim ?? 0.5;
     let r = Math.random();
-    let type, z, x = away * rand(0.8 + aim * 0.9, 2.2 + aim * 0.3);   // 越強越貼邊線
-    const atNet = shuttle.z > -2.4;
-    // 看你的站位打空檔：你在後場 → 偏向吊、殺；你在網前 → 偏向壓後場（越強越常這樣打）
-    const oppBack = opponentPos.z > 4.2, oppFront = opponentPos.z < 2.8;
+    let type, depth;
+    let x = away * rand(0.8 + aim * 0.9, (this.doubles ? 2.55 : 2.2) + aim * 0.3);
+    // 雙打找空檔：若兩名對手左右分開，有時打中路結合部或空角
+    if (this.doubles && opps.length === 2 && Math.random() < 0.35 + aim * 0.25) {
+      const mid = (opps[0].x + opps[1].x) * 0.5;
+      const spread = Math.abs(opps[0].x - opps[1].x);
+      if (spread > 1.8 && Math.random() < 0.55) x = mid + rand(-0.3, 0.3);
+      else x = (Math.abs(opps[0].x) > Math.abs(opps[1].x) ? -Math.sign(opps[0].x) : -Math.sign(opps[1].x) || 1) * rand(1.6, 2.75);
+    }
+    const atNet = Math.abs(shuttle.z) < 2.4;
+    const oppBack = oppMinAbsZ > 4.0, oppFront = oppMaxAbsZ < 3.1;
     const tactic = Math.random() < aim * 0.8;
     if (this.receivingServe && shuttle.y < NET_CLEAR + 0.3) {
-      // 接發球（單打）：好的短發球貼網過來、已經在往下掉，撲不下去，只能放網、推後場或挑高
-      // 發得太高（比網高 30 cm 以上）才會被撲殺，跟真的一樣
-      if (r < 0.38) { type = 'net'; z = rand(0.6, 1.3 - aim * 0.4); x *= 0.5; }
-      else if (r < 0.88) { type = 'lift'; z = rand(5.2 + aim * 0.6, 6.4); }
-      else { type = 'block'; z = rand(1.6, 2.4); }
+      if (r < 0.38) { type = 'net'; depth = rand(0.6, 1.3 - aim * 0.4); x *= 0.55; }
+      else if (r < 0.88) { type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4); }
+      else { type = 'block'; depth = rand(1.6, 2.4); }
     } else if (atNet && relHeight >= 1.75 && shuttle.y < 2.05) {
-      // 網前的球只比網高一點：撲不下去，只能推後場或回放網
-      if (tactic ? oppBack : r < 0.5) { type = 'net'; z = rand(0.6, 1.3 - aim * 0.5); x *= 0.5; }
-      else { type = 'lift'; z = rand(5.2 + aim * 0.6, 6.4); }
+      if (tactic ? oppBack : r < 0.5) { type = 'net'; depth = rand(0.6, 1.3 - aim * 0.5); x *= 0.55; }
+      else { type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4); }
     } else if (relHeight >= 1.75) {
-      if (tactic && oppFront && r >= 0.62) r = 0.61;                                     // 你在網前：不吊，殺或壓後場
-      const dropIt = tactic && oppBack && Math.random() < 0.55;                         // 你在後場：常常改吊網前
+      if (tactic && oppFront && r >= 0.62) r = 0.61;
+      const dropIt = tactic && oppBack && Math.random() < 0.55;
       if (dropIt) r = 0.9;
-      if (!dropIt && shuttle.z > -5.2 && r < d.smashRate * 1.5) {
-        type = jumping && aim >= 0.75 ? 'jumpSmash' : 'smash';     // 真的跳起來才是跳殺
-        z = rand(2.4, 5.0);
-        // 強的電腦會殺追身（你的身上）或殺邊線
-        if (aim >= 0.5 && Math.random() < aim * 0.35) { x = opponentPos.x + 0.35; z = Math.max(2.4, Math.min(5.4, opponentPos.z)); }
+      if (!dropIt && Math.abs(shuttle.z) < 5.4 && r < d.smashRate * (this.doubles ? 1.7 : 1.5)) {
+        type = jumping && aim >= 0.75 ? 'jumpSmash' : 'smash';
+        depth = rand(2.4, 5.0);
+        if (aim >= 0.5 && Math.random() < aim * 0.35) {
+          x = primaryOpp.x + 0.35 * targetSide;
+          depth = Math.max(2.4, Math.min(5.4, Math.abs(primaryOpp.z)));
+        }
       }
-      else if (r < 0.62) { type = 'clear'; z = rand(5.3 + aim * 0.5, 6.4); }
-      else { type = 'drop'; z = rand(0.9, 2.4 - aim * 1.0); }
+      else if (r < 0.62) { type = 'clear'; depth = rand(5.3 + aim * 0.5, 6.4); }
+      else { type = 'drop'; depth = rand(0.9, 2.4 - aim * 1.0); }
     } else if (relHeight >= 0.95) {
-      if (tactic ? !oppBack : r < 0.6) { type = 'drive'; z = rand(3.5 + aim, 6.2); }
-      else { type = 'block'; z = rand(0.9, 2.2 - aim * 0.8); }
-    } else if (shuttle.z > -2.6 && (tactic ? oppBack : r < 0.5)) {
-      type = 'net'; z = rand(0.6, 1.3 - aim * 0.5); x *= 0.5;
+      if (tactic ? !oppBack : r < (this.doubles ? 0.72 : 0.6)) { type = 'drive'; depth = rand(3.5 + aim, 6.2); }
+      else { type = 'block'; depth = rand(0.9, 2.2 - aim * 0.8); }
+    } else if (Math.abs(shuttle.z) < 2.6 && (tactic ? oppBack : r < 0.5)) {
+      type = 'net'; depth = rand(0.6, 1.3 - aim * 0.5); x *= 0.55;
     } else {
-      type = 'lift'; z = rand(5.2 + aim * 0.6, 6.4);
+      type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4);
     }
     const q = Math.random();
     const quality = q < d.perfectRate ? 'perfect' : q < 1 - (d.lateRate ?? 0.05) ? 'good' : 'late';
-    // 與玩家共用同一套控制誤差倍率（mods.errorMul），瞄準界內時依預計誤差留邊
     const margin = Math.min(1.1, 0.15 + QUALITY[quality].error * this.mods.errorMul * 0.7);
-    x = Math.max(-(COURT.halfWidthSingles - margin), Math.min(COURT.halfWidthSingles - margin, x));
-    z = Math.min(z, COURT.halfLength - margin);
-    return { type, target: { x, y: 0, z }, charge: rand(0.5, 1), quality, extraError: 0 };
+    x = Math.max(-(hw - margin), Math.min(hw - margin, x));
+    depth = Math.min(depth, COURT.halfLength - margin);
+    return { type, target: { x, y: 0, z: targetSide * depth }, charge: rand(0.5, 1), quality, extraError: 0 };
   }
 
   chooseServe(server) {
-    const short = Math.random() < 0.3;
+    const targetSide = -this.side;
+    const short = Math.random() < (this.doubles ? 0.72 : 0.3);
     const xSign = -Math.sign(server.x) || 1;
+    const x = xSign * (this.doubles ? rand(0.45, 2.35) : rand(0.6, 1.9));
+    // 雙打高發球必須落在 5.94 m 雙打後發球線以內
+    const depth = short
+      ? rand(2.15, 2.55)
+      : (this.doubles ? rand(5.05, 5.65) : rand(5.6, 6.4));
     return {
       type: short ? 'serveShort' : 'serveHigh',
-      target: { x: xSign * rand(0.6, 1.9), y: 0, z: short ? rand(2.3, 2.6) : rand(5.6, 6.4) },
+      target: { x, y: 0, z: targetSide * depth },
       charge: rand(0.5, 1),
       quality: 'good',
       extraError: 0.12 * this.mods.errorMul,

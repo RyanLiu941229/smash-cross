@@ -4,11 +4,11 @@ import {
   SKILL_SLOT_FREE, SKILL_SLOT_MAX, SKILL_SLOT_COST, SKILL_CARDS, getSkillCard, sanitizeSkills,
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
-  APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=32';
+  APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
+} from '../config.js?v=34';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=32';
-import { createAppearancePreview } from '../scene/player.js?v=6';
+import { t, applyLang, getLang } from './i18n.js?v=33';
+import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
 export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
@@ -33,15 +33,36 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
 
   // ---------- 標籤 ----------
   const STAT_COLORS = { stamina: '#ff6eb4', react: '#ffb020', speed: '#38bdf8', power: '#ff4d5e', aim: '#34d399' };
+  let charRole = 'player';   // 'player' | 'partner'
+  const isPartnerRole = () => charRole === 'partner';
+  const getRoleProfile = () => (isPartnerRole() ? {
+    nameKey: 'partnerName', defaultName: '隊友',
+    statsKey: 'partnerStats', unlockedKey: 'partnerUnlockedSlots',
+    slotsKey: 'partnerSlots', skillsKey: 'partnerEquippedSkills',
+    appKey: 'partnerAppearance', defaultApp: DEFAULT_PARTNER_APPEARANCE,
+  } : {
+    nameKey: 'playerName', defaultName: '玩家',
+    statsKey: 'playerStats', unlockedKey: 'playerUnlockedSlots',
+    slotsKey: 'playerSlots', skillsKey: 'equippedSkills',
+    appKey: 'playerAppearance', defaultApp: DEFAULT_APPEARANCE,
+  });
   const playerDisplayName = () => (!settings.playerName || settings.playerName === '玩家' ? t('玩家') : settings.playerName);
+  const partnerDisplayName = () => (!settings.partnerName || settings.partnerName === '隊友' ? t('隊友') : settings.partnerName);
   function refreshLabels() {
     const d = diff();
     const pname = playerDisplayName();
+    const mname = partnerDisplayName();
+    const isDoubles = settings.matchFormat === 'doubles';
     $('#mode-diff-name').textContent = t(d.name);
     $('#mode-diff').style.setProperty('--c', d.color);
     $('#mode-diff-stars').textContent = starsOf(d);
-    $('#hud-me').textContent = pname;
+    $('#hud-me').textContent = isDoubles ? `${pname} · ${mname}` : pname;
     $('#hud-cpu').textContent = `${t('電腦')} · ${t(d.name)}`;
+    const stMe = $('#hud-st-lbl-me'); if (stMe) stMe.textContent = pname;
+    const stMate = $('#hud-st-lbl-mate'); if (stMate) stMate.textContent = mname;
+    const stCpu = $('#hud-st-lbl-cpu'); if (stCpu) stCpu.textContent = t('對手 1');
+    const stCpu2 = $('#hud-st-lbl-cpu2'); if (stCpu2) stCpu2.textContent = t('對手 2');
+    const mateTag = $('#hud-mate-tag'); if (mateTag) mateTag.textContent = mname;
     const mName = $('#menu-char-name');
     if (mName) mName.textContent = pname;
     const mSlots = $('#menu-char-slots');
@@ -358,9 +379,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     if (!dragState || dragState.scope !== scope) return false;
     if (targetSlot < 0 || targetSlot >= SKILL_SLOT_MAX) return false;
     const isPlayer = scope === 'player';
-    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
+    const P = getRoleProfile();
+    const mask = isPlayer ? normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]) : [true, true, true];
     if (!mask[targetSlot]) return false;
-    const cur = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    const cur = sanitizePlayerSkills(isPlayer ? settings[P.skillsKey] : settings.customSkills, mask);
     if (dragState.kind === 'slot') {
       return dragState.fromSlot !== targetSlot;
     }
@@ -379,11 +401,12 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   function performSlotDrop(scope, targetSlot) {
     if (!dragState || dragState.scope !== scope) return false;
     const isPlayer = scope === 'player';
-    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
+    const P = getRoleProfile();
+    const mask = isPlayer ? normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]) : [true, true, true];
     if (!mask[targetSlot]) return false;
-    const cur = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    const cur = sanitizePlayerSkills(isPlayer ? settings[P.skillsKey] : settings.customSkills, mask);
     const finish = () => {
-      if (isPlayer) { settings.equippedSkills = cur; syncCharacter(); renderSkills(); }
+      if (isPlayer) { settings[P.skillsKey] = cur; syncCharacter(); renderSkills(); }
       else { settings.customSkills = cur; syncCustomSkills(); }
       persist(); uiSound('select', settings);
     };
@@ -416,7 +439,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     if (cur[targetSlot]) { reject(); return false; }
     if (isPlayer) {
       const need = getSkillCard(id)?.pointCost || 0;
-      const rem = remainingPlayerPoints(settings.playerStats, mask, cur);
+      const rem = remainingPlayerPoints(settings[P.statsKey], mask, cur);
       if (rem < need) {
         const box = $('#char-pts-box');
         if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
@@ -474,10 +497,11 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     if (isDouble) {
       cancelPendingCardClick();
       if (mode === 'player') {
-        const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-        const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
+        const P = getRoleProfile();
+        const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+        const eq = sanitizePlayerSkills(settings[P.skillsKey], mask);
         eq[slotIdx] = null;
-        settings.equippedSkills = eq;
+        settings[P.skillsKey] = eq;
         syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
       } else {
         const cur = sanitizePlayerSkills(settings.customSkills, [true, true, true]);
@@ -507,12 +531,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     const cardIdx = Math.max(0, SKILL_CARDS.findIndex((c) => c.id === card.id));
     const code = String(cardIdx + 1).padStart(2, '0');
     const isPlayer = zoomState.mode === 'player';
-    const mask = isPlayer ? normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots) : [true, true, true];
-    const equippedList = sanitizePlayerSkills(isPlayer ? settings.equippedSkills : settings.customSkills, mask);
+    const P = getRoleProfile();
+    const mask = isPlayer ? normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]) : [true, true, true];
+    const equippedList = sanitizePlayerSkills(isPlayer ? settings[P.skillsKey] : settings.customSkills, mask);
     const equipped = equippedList.includes(card.id);
     const hasEmpty = mask.some((open, i) => open && !equippedList[i]);
     const needPts = isPlayer && !equipped ? (card.pointCost || 0) : 0;
-    const remPts = isPlayer ? remainingPlayerPoints(settings.playerStats, mask, equippedList) : Infinity;
+    const remPts = isPlayer ? remainingPlayerPoints(settings[P.statsKey], mask, equippedList) : Infinity;
     const canAfford = equipped || (hasEmpty && remPts >= needPts);
     const kindShort = card.kind === 'active' ? t('主動') : t('被動');
     const btnText = equipped
@@ -972,7 +997,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   seg('#set-speed', () => String(settings.gameSpeed ?? 1.15), (v) => { settings.gameSpeed = +v; });
   seg('#set-marker', () => (settings.landingMarker ? 'on' : 'off'), (v) => { settings.landingMarker = v === 'on'; });
   // 語言
-  const modeFormats = { free: 'singles', league: 'singles' };
+  const modeFormats = { free: settings.matchFormat === 'doubles' ? 'doubles' : 'singles', league: 'singles' };
   function syncModeFormats() {
     document.querySelectorAll('.mode-format[data-format-card]').forEach((btn) => {
       const key = btn.dataset.formatCard;
@@ -982,7 +1007,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       const nameEl = btn.querySelector('.mf-name');
       const badgeEl = btn.querySelector('.mf-badge');
       if (nameEl) nameEl.textContent = fmt === 'doubles' ? t('雙打') : t('單打');
-      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? t('未實裝') : '1v1';
+      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? (key === 'free' ? '2v2' : t('未實裝')) : '1v1';
     });
   }
   const setLang = (l) => {
@@ -1018,21 +1043,58 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     uiSound('select', settings);
   });
 
-  // ---------- 角色（玩家名稱＋3 個可購買／退回卡槽＋祈點能力值／技能卡膠囊切換） ----------
+  // ---------- 角色（玩家／隊友切換＋名稱＋3 個可購買／退回卡槽＋祈點能力值／技能卡膠囊切換） ----------
   const CHAR_PAGES = [
     { id: 'char-page-stats',  sub: () => t('預設 50 · 範圍 0–150') },
-    { id: 'char-page-skills', sub: () => `${t('已解鎖')} ${unlockedSlotCount(settings.playerUnlockedSlots ?? settings.playerSlots)} / ${SKILL_SLOT_MAX}` },
+    { id: 'char-page-skills', sub: () => {
+      const P = getRoleProfile();
+      return `${t('已解鎖')} ${unlockedSlotCount(settings[P.unlockedKey] ?? settings[P.slotsKey])} / ${SKILL_SLOT_MAX}`;
+    } },
   ];
   let charPage = 0;
   const nameInput = $('#char-name');
+  const nameLabelEl = $('#char-name-label');
+  const charRoleToggle = $('#char-role-toggle');
   const charStatsEl = $('#char-stats');
   const charRadarEl = $('#char-radar');
   const charToggle = $('#char-toggle');
   const skillSlotsEl = $('#char-skill-slots');
   const skillListEl = $('#char-skill-list');
-  const syncName = () => { nameInput.value = settings.playerName === '玩家' ? '' : settings.playerName; };
+  const syncName = () => {
+    const P = getRoleProfile();
+    const val = settings[P.nameKey];
+    nameInput.value = !val || val === P.defaultName ? '' : val;
+    nameInput.placeholder = t(P.defaultName);
+    if (nameLabelEl) nameLabelEl.textContent = t(isPartnerRole() ? '隊友名稱' : '玩家名稱');
+    $('#char-avatar-btn')?.classList.toggle('is-partner', isPartnerRole());
+  };
+  function setCharRole(role) {
+    charRole = role === 'partner' ? 'partner' : 'player';
+    closeSkillZoom(true);
+    if (charRoleToggle) {
+      charRoleToggle.dataset.role = charRole;
+      charRoleToggle.querySelectorAll('button[data-role]').forEach((b) => {
+        const on = b.dataset.role === charRole;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+    }
+    syncName();
+    syncCharacter();
+    renderSkills();
+    if (charPage === 1) $('#char-tab-sub').textContent = CHAR_PAGES[1].sub();
+  }
+  charRoleToggle?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-role]');
+    const next = b ? b.dataset.role : (charRole === 'player' ? 'partner' : 'player');
+    if (next !== charRole) { uiSound('select', settings); setCharRole(next); }
+  });
   syncName();
-  nameInput.addEventListener('input', () => { settings.playerName = nameInput.value.trim() || '玩家'; persist(); });
+  nameInput.addEventListener('input', () => {
+    const P = getRoleProfile();
+    settings[P.nameKey] = nameInput.value.trim() || P.defaultName;
+    persist();
+  });
 
   function setCharPage(idx) {
     charPage = Math.max(0, Math.min(CHAR_PAGES.length - 1, idx));
@@ -1048,12 +1110,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     $('#char-reset').classList.toggle('hidden', charPage !== 0);
   }
   function togglePlayerSkill(id) {
-    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-    const cur = sanitizePlayerSkills(settings.equippedSkills, mask);
+    const P = getRoleProfile();
+    const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+    const cur = sanitizePlayerSkills(settings[P.skillsKey], mask);
     const existing = cur.indexOf(id);
     if (existing >= 0) {
       cur[existing] = null;
-      settings.equippedSkills = cur;
+      settings[P.skillsKey] = cur;
       syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
       return;
     }
@@ -1065,7 +1128,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       return;
     }
     const need = getSkillCard(id)?.pointCost || 0;
-    const rem = remainingPlayerPoints(settings.playerStats, mask, cur);
+    const rem = remainingPlayerPoints(settings[P.statsKey], mask, cur);
     if (rem < need) {
       const box = $('#char-pts-box');
       if (box) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
@@ -1073,7 +1136,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       return;
     }
     cur[emptyIdx] = id;
-    settings.equippedSkills = cur;
+    settings[P.skillsKey] = cur;
     syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
   }
   charToggle.addEventListener('click', (e) => {
@@ -1083,12 +1146,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   });
 
   function renderSkills() {
-    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-    settings.playerUnlockedSlots = mask;
-    settings.playerSlots = unlockedSlotCount(mask);
-    const equipped = sanitizePlayerSkills(settings.equippedSkills, mask);
-    settings.equippedSkills = equipped;
-    const rem = remainingPlayerPoints(settings.playerStats, mask, equipped);
+    const P = getRoleProfile();
+    const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+    settings[P.unlockedKey] = mask;
+    settings[P.slotsKey] = unlockedSlotCount(mask);
+    const equipped = sanitizePlayerSkills(settings[P.skillsKey], mask);
+    settings[P.skillsKey] = equipped;
+    const rem = remainingPlayerPoints(settings[P.statsKey], mask, equipped);
     const costEl = $('#char-slot-cost');
     if (costEl) costEl.innerHTML = `${t('擴充')} ${SKILL_SLOT_COST}${SP_IC} / ${t('欄')}`;
     const limitEl = $('#char-skill-limit');
@@ -1105,11 +1169,14 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
         ? `<span class="cm-free">${t('常駐')}</span>`
         : `<button type="button" class="cm-refund" data-slot-refund="${i}" draggable="false" title="${t('退回卡槽')} (+${SKILL_SLOT_COST})">↺+${SKILL_SLOT_COST}</button>`;
       if (card) {
+        const subText = card.kind === 'active'
+          ? (isPartnerRole() ? t('自動') : `${t('鍵')} ${i + 1}`)
+          : t('被動');
         return `<div class="cm-slot filled theme-${card.theme || card.id}" data-slot-action="inspect" data-slot="${i}" data-slot-skill="${card.id}" draggable="true" title="${t('單擊檢視詳情 · 雙擊卸下 · 拖曳交換位置')}">
           ${cornerBadge}
           <span class="cm-ic"><svg><use href="#i-${card.icon}"/></svg></span>
           <span class="cm-name">${t(card.name)}</span>
-          <span class="cm-sub">${card.kind === 'active' ? `${t('鍵')} ${i + 1}` : t('被動')}</span>
+          <span class="cm-sub">${subText}</span>
         </div>`;
       }
       if (open) {
@@ -1148,30 +1215,31 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   });
 
   skillSlotsEl.addEventListener('click', (e) => {
+    const P = getRoleProfile();
     const refBtn = e.target.closest('[data-slot-refund]');
     if (refBtn) {
       e.stopPropagation();
       const idx = +refBtn.dataset.slotRefund;
-      const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+      const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
       if (idx < SKILL_SLOT_FREE || idx >= SKILL_SLOT_MAX || !mask[idx]) return;
       mask[idx] = false;
-      const eq = sanitizePlayerSkills(settings.equippedSkills, mask);
+      const eq = sanitizePlayerSkills(settings[P.skillsKey], mask);
       eq[idx] = null;
-      settings.playerUnlockedSlots = mask;
-      settings.playerSlots = unlockedSlotCount(mask);
-      settings.equippedSkills = eq;
+      settings[P.unlockedKey] = mask;
+      settings[P.slotsKey] = unlockedSlotCount(mask);
+      settings[P.skillsKey] = eq;
       syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
       return;
     }
     const buyBtn = e.target.closest('[data-slot-buy]');
     if (buyBtn && !buyBtn.disabled) {
-      const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
+      const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
       const wantIdx = +buyBtn.dataset.slotBuy;
-      const rem = remainingPlayerPoints(settings.playerStats, mask, settings.equippedSkills);
+      const rem = remainingPlayerPoints(settings[P.statsKey], mask, settings[P.skillsKey]);
       if (wantIdx < SKILL_SLOT_FREE || wantIdx >= SKILL_SLOT_MAX || mask[wantIdx] || rem < SKILL_SLOT_COST) return;
       mask[wantIdx] = true;
-      settings.playerUnlockedSlots = mask;
-      settings.playerSlots = unlockedSlotCount(mask);
+      settings[P.unlockedKey] = mask;
+      settings[P.slotsKey] = unlockedSlotCount(mask);
       syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
       return;
     }
@@ -1205,8 +1273,9 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     const slotEl = e.target.closest('.cm-slot.filled[data-slot]');
     if (!slotEl) return;
     const fromSlot = +slotEl.dataset.slot;
-    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-    const cur = sanitizePlayerSkills(settings.equippedSkills, mask);
+    const P = getRoleProfile();
+    const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+    const cur = sanitizePlayerSkills(settings[P.skillsKey], mask);
     if (!cur[fromSlot]) { e.preventDefault(); return; }
     dragState = { scope: 'player', kind: 'slot', id: cur[fromSlot], fromSlot };
     setCardDragGhost(e, dragState.id);
@@ -1248,7 +1317,8 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
     };
     const poly = (vals) => vals.map((v, i) => pt(i, (v / PLAYER_STAT_MAX) * R).map((c) => c.toFixed(1)).join(',')).join(' ');
-    const vals = PLAYER_STAT_KEYS.map(({ key }) => settings.playerStats[key] ?? PLAYER_STAT_DEFAULT);
+    const P = getRoleProfile();
+    const vals = PLAYER_STAT_KEYS.map(({ key }) => settings[P.statsKey][key] ?? PLAYER_STAT_DEFAULT);
     if (!rebuild && radarNodes) {
       radarNodes.poly.setAttribute('points', poly(vals));
       vals.forEach((v, i) => {
@@ -1326,9 +1396,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   }
 
   function syncCharacter() {
-    const s = settings.playerStats;
-    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-    const rem = remainingPlayerPoints(s, mask, settings.equippedSkills);
+    const P = getRoleProfile();
+    const s = settings[P.statsKey];
+    const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+    const rem = remainingPlayerPoints(s, mask, settings[P.skillsKey]);
     const used = PLAYER_STAT_TOTAL - rem;
     $('#char-pts').textContent = rem;
     $('#char-pts-total').textContent = `${t('已配')} ${used} / ${PLAYER_STAT_TOTAL}`;
@@ -1357,16 +1428,17 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
 
   let lastCanBuySlot = null;
   function setPlayerStat(key, want, defer = false) {
-    const s = settings.playerStats;
+    const P = getRoleProfile();
+    const s = settings[P.statsKey];
     const cur = s[key] ?? PLAYER_STAT_DEFAULT;
-    const mask = normalizeUnlockedSlots(settings.playerUnlockedSlots ?? settings.playerSlots);
-    const rem = remainingPlayerPoints(s, mask, settings.equippedSkills);
+    const mask = normalizeUnlockedSlots(settings[P.unlockedKey] ?? settings[P.slotsKey]);
+    const rem = remainingPlayerPoints(s, mask, settings[P.skillsKey]);
     const maxAllowed = Math.min(PLAYER_STAT_MAX, cur + rem);
     const next = Math.max(PLAYER_STAT_MIN, Math.min(maxAllowed, Math.round(want)));
     if (next === cur) { syncCharacter(); return false; }
-    settings.playerStats = { ...s, [key]: next };
+    settings[P.statsKey] = { ...s, [key]: next };
     syncCharacter();
-    const canBuy = remainingPlayerPoints(settings.playerStats, mask, settings.equippedSkills) >= SKILL_SLOT_COST;
+    const canBuy = remainingPlayerPoints(settings[P.statsKey], mask, settings[P.skillsKey]) >= SKILL_SLOT_COST;
     if (canBuy !== lastCanBuySlot) { lastCanBuySlot = canBuy; renderSkills(); }
     persist(defer);
     return true;
@@ -1384,28 +1456,33 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     const b = e.target.closest('button.char-step');
     if (!b || b.disabled) return;
     const key = b.dataset.key;
-    const cur = settings.playerStats[key] ?? PLAYER_STAT_DEFAULT;
+    const P = getRoleProfile();
+    const cur = settings[P.statsKey][key] ?? PLAYER_STAT_DEFAULT;
     if (setPlayerStat(key, cur + +b.dataset.delta)) uiSound('select', settings);
   });
   $('#char-reset').addEventListener('click', () => {
-    settings.playerStats = { ...PLAYER_STATS_DEFAULT };
-    settings.playerUnlockedSlots = [true, false, false];
-    settings.playerSlots = SKILL_SLOT_FREE;
-    settings.equippedSkills = [null, null, null];
+    const P = getRoleProfile();
+    settings[P.statsKey] = { ...PLAYER_STATS_DEFAULT };
+    settings[P.unlockedKey] = [true, false, false];
+    settings[P.slotsKey] = SKILL_SLOT_FREE;
+    settings[P.skillsKey] = [null, null, null];
     closeSkillZoom(true);
     syncCharacter(); renderSkills(); persist(); uiSound('select', settings);
   });
   renderCharacter();
 
-  // ---------- 角色外觀自訂 ----------
+  // ---------- 角色外觀自訂（支援玩家與隊友） ----------
   settings.playerAppearance = sanitizeAppearance(settings.playerAppearance);
-  let lastFemaleBottom = settings.playerAppearance.sex === 'F' ? settings.playerAppearance.bottomType : 'Skirt';
+  settings.partnerAppearance = sanitizeAppearance(settings.partnerAppearance);
+  const lastFemaleBottomByRole = {
+    player: settings.playerAppearance.sex === 'F' ? settings.playerAppearance.bottomType : 'Skirt',
+    partner: settings.partnerAppearance.sex === 'F' ? settings.partnerAppearance.bottomType : 'Skirt',
+  };
   let appPreview = null;
   const appStageEl = $('#app-stage');
   const appCanvasEl = $('#app-preview-canvas');
   const appSexToggle = $('#app-sex-toggle');
   const appHairStyleEl = $('#app-hairstyle');
-  const appBottomRowEl = $('#app-bottomtype-row');
   const appBottomTypeEl = $('#app-bottomtype');
   const appPaletteEl = $('#app-palette');
 
@@ -1427,11 +1504,14 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
 
   function renderAppearance() {
     if (!appSexToggle) return;
-    const a = sanitizeAppearance(settings.playerAppearance);
-    settings.playerAppearance = a;
+    const P = getRoleProfile();
+    const a = sanitizeAppearance(settings[P.appKey]);
+    settings[P.appKey] = a;
     const lk = getLang() === 'en' ? 'en' : 'zh';
+    const titleEl = $('#app-title');
+    if (titleEl) titleEl.textContent = t(isPartnerRole() ? '隊友外觀' : '外觀');
 
-    appSexToggle.dataset.page = a.sex === 'M' ? '1' : '0';
+    appSexToggle.dataset.page = a.sex === 'F' ? '1' : '0';
     appSexToggle.querySelectorAll('button[data-sex]').forEach((b) => {
       const on = b.dataset.sex === a.sex;
       b.classList.toggle('active', on);
@@ -1443,10 +1523,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       return `<button type="button" role="radio" data-hairstyle="${h.id}" class="${on ? 'active' : ''}" aria-checked="${on}">${h[lk]}</button>`;
     }).join('');
 
-    appBottomRowEl.classList.toggle('hidden', a.sex === 'M');
     appBottomTypeEl.innerHTML = APPEARANCE_OPTIONS.bottomType.map((b) => {
-      const on = b.id === a.bottomType;
-      return `<button type="button" role="radio" data-bottomtype="${b.id}" class="${on ? 'active' : ''}" aria-checked="${on}">${b[lk]}</button>`;
+      const disabled = a.sex === 'M' && b.id === 'Skirt';
+      const on = !disabled && b.id === a.bottomType;
+      return `<button type="button" role="radio" data-bottomtype="${b.id}" class="${on ? 'active' : ''}" aria-checked="${on}"${disabled ? ' disabled' : ''}>${b[lk]}</button>`;
     }).join('');
 
     for (const part of ['hair', 'shirt', 'bottom', 'shoes', 'racket']) {
@@ -1466,12 +1546,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   }
 
   function applyAppearance(next, playSound = true) {
-    settings.playerAppearance = sanitizeAppearance(next);
-    if (settings.playerAppearance.sex === 'F') lastFemaleBottom = settings.playerAppearance.bottomType;
+    const P = getRoleProfile();
+    settings[P.appKey] = sanitizeAppearance(next);
+    if (settings[P.appKey].sex === 'F') lastFemaleBottomByRole[charRole] = settings[P.appKey].bottomType;
     renderAppearance();
-    const opts = appearanceToPlayerOpts(settings.playerAppearance);
+    const opts = appearanceToPlayerOpts(settings[P.appKey]);
     appPreview?.update(opts);
-    onAppearance?.(settings.playerAppearance);
+    onAppearance?.(settings[P.appKey], charRole);
     persist();
     if (playSound) uiSound('select', settings);
   }
@@ -1479,40 +1560,45 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   appSexToggle?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-sex]');
     if (!b) return;
+    const P = getRoleProfile();
     const nextSex = b.dataset.sex;
-    if (nextSex === settings.playerAppearance.sex) return;
+    if (nextSex === settings[P.appKey].sex) return;
     applyAppearance({
-      ...settings.playerAppearance,
+      ...settings[P.appKey],
       sex: nextSex,
-      bottomType: nextSex === 'F' ? lastFemaleBottom : 'Shorts',
+      bottomType: nextSex === 'F' ? lastFemaleBottomByRole[charRole] : 'Shorts',
     });
   });
 
   appHairStyleEl?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-hairstyle]');
-    if (!b || b.dataset.hairstyle === settings.playerAppearance.hairStyle) return;
-    applyAppearance({ ...settings.playerAppearance, hairStyle: b.dataset.hairstyle });
+    const P = getRoleProfile();
+    if (!b || b.dataset.hairstyle === settings[P.appKey].hairStyle) return;
+    applyAppearance({ ...settings[P.appKey], hairStyle: b.dataset.hairstyle });
   });
 
   appBottomTypeEl?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-bottomtype]');
-    if (!b || b.dataset.bottomtype === settings.playerAppearance.bottomType) return;
-    applyAppearance({ ...settings.playerAppearance, bottomType: b.dataset.bottomtype });
+    const P = getRoleProfile();
+    if (!b || b.disabled || b.dataset.bottomtype === settings[P.appKey].bottomType) return;
+    applyAppearance({ ...settings[P.appKey], bottomType: b.dataset.bottomtype });
   });
 
   appPaletteEl?.addEventListener('click', (e) => {
     const b = e.target.closest('button.app-swatch[data-part]');
     if (!b) return;
+    const P = getRoleProfile();
     const part = b.dataset.part;
     const idx = +b.dataset.idx;
-    if (settings.playerAppearance[part] === idx) return;
-    applyAppearance({ ...settings.playerAppearance, [part]: idx });
+    if (settings[P.appKey][part] === idx) return;
+    applyAppearance({ ...settings[P.appKey], [part]: idx });
   });
 
   $('#app-random')?.addEventListener('click', () => applyAppearance(randomAppearance()));
   $('#app-reset')?.addEventListener('click', () => {
-    lastFemaleBottom = DEFAULT_APPEARANCE.bottomType;
-    applyAppearance({ ...DEFAULT_APPEARANCE });
+    const P = getRoleProfile();
+    lastFemaleBottomByRole[charRole] = P.defaultApp.sex === 'F' ? P.defaultApp.bottomType : 'Skirt';
+    applyAppearance({ ...P.defaultApp });
   });
   $('#app-rot-reset')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1616,6 +1702,18 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     screen = name;
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === name));
   }
+  let modalTransTimer = null;
+  let leavingModal = null;
+  const MODAL_TRANS_CLS = ['modal-steady', 'modal-entering-fwd', 'modal-entering-back', 'modal-leaving-fwd', 'modal-leaving-back'];
+  function clearModalTrans() {
+    clearTimeout(modalTransTimer); modalTransTimer = null;
+    if (leavingModal) {
+      if (leavingModal.id === 'modal-appearance' && openModal !== leavingModal) appPreview?.stop();
+      leavingModal.classList.remove(...MODAL_TRANS_CLS);
+      leavingModal = null;
+    }
+    openModal?.classList.remove(...MODAL_TRANS_CLS);
+  }
   function openM(id) {
     closeModal(true);
     openModal = $(`#modal-${id}`);
@@ -1623,7 +1721,23 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     document.body.classList.add('modal-open');
     uiSound('open', settings);
   }
+  function switchModal(toId, dir = 'fwd', sound = 'open') {
+    const prev = openModal;
+    const next = $(`#modal-${toId}`);
+    if (!prev || prev === next) { openM(toId); return; }
+    clearModalTrans();
+    closeSkillZoom(true);
+    leavingModal = prev;
+    prev.classList.remove('open');
+    prev.classList.add(dir === 'fwd' ? 'modal-leaving-fwd' : 'modal-leaving-back');
+    openModal = next;
+    next.classList.add('open', 'modal-steady', dir === 'fwd' ? 'modal-entering-fwd' : 'modal-entering-back');
+    document.body.classList.add('modal-open');
+    uiSound(sound, settings);
+    modalTransTimer = setTimeout(clearModalTrans, 260);
+  }
   function closeModal(silent) {
+    clearModalTrans();
     closeSkillZoom(true);
     if (!openModal) return;
     if (openModal.id === 'modal-appearance') appPreview?.stop();
@@ -1659,6 +1773,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       e.stopPropagation();
       const key = btn.dataset.formatCard;
       modeFormats[key] = modeFormats[key] === 'doubles' ? 'singles' : 'doubles';
+      if (key === 'free') {
+        settings.matchFormat = modeFormats.free;
+        persist();
+      }
       syncModeFormats();
       uiSound('select', settings);
     });
@@ -1669,13 +1787,8 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     modes() { closeModal(true); uiSound('open', settings); showScreen('modes'); },
     home() { closeModal(true); uiSound('close', settings); showScreen('menu'); },
     start() {
-      if (modeFormats.free === 'doubles') {
-        uiSound('close', settings);
-        const fmtBtn = document.querySelector('.mode-format[data-format-card="free"]');
-        if (fmtBtn) { fmtBtn.classList.remove('shake'); void fmtBtn.offsetWidth; fmtBtn.classList.add('shake'); }
-        showModeToast(t('雙打模式尚未實裝，敬請期待'));
-        return;
-      }
+      settings.matchFormat = modeFormats.free === 'doubles' ? 'doubles' : 'singles';
+      refreshLabels();
       closeModal(true); uiSound('start', settings); showScreen('hud'); setPause(false); onStart(settings);
     },
     // 先結束比賽再解除暫停：不然解除暫停會重新鎖定游標，回到主選單時游標就不見了
@@ -1690,19 +1803,19 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
         sel?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       });
     },
-    character() { syncName(); syncCharacter(); renderSkills(); setCharPage(0); openM('character'); },
+    character() { setCharRole('player'); setCharPage(0); openM('character'); },
     appearance() {
       renderAppearance();
-      openM('appearance');
-      const opts = appearanceToPlayerOpts(settings.playerAppearance);
+      switchModal('appearance', 'fwd', 'open');
+      const P = getRoleProfile();
+      const opts = appearanceToPlayerOpts(settings[P.appKey]);
       if (!appPreview && appCanvasEl) appPreview = createAppearancePreview(appCanvasEl, opts);
       else appPreview?.update(opts);
       appPreview?.start();
-      requestAnimationFrame(() => appPreview?.resize());
     },
     appearanceBack() {
-      appPreview?.stop();
-      syncName(); syncCharacter(); renderSkills(); openM('character');
+      syncName(); syncCharacter(); renderSkills();
+      switchModal('character', 'back', 'close');
     },
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
