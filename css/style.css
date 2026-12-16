@@ -722,6 +722,7 @@ body.doubles .sk-mate .hud-sk-tag { color: #84ffec; background: rgba(34, 211, 23
 body.doubles .sk-cpu .hud-sk-tag { color: #ffb8c2; background: rgba(255, 77, 94, 0.24); }
 body.doubles .sk-cpu2 .hud-sk-tag { color: #ffd4a3; background: rgba(249, 115, 22, 0.24); }
 body.doubles .hud-sk-row .hud-skills { gap: 4px; align-items: center; }
+body.doubles .hud-wing-l .hud-sk-row .hud-skills { flex-direction: row-reverse; }
 body.doubles .hud-sk-row .hs-chip {
   position: relative; width: auto; min-width: 74px; height: 28px; box-sizing: border-box;
   flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px;
@@ -2541,26 +2542,31 @@ button.char-avatar:active { transform: scale(0.95); }
 .hud-hotbar-cpu .hh-slot.active-skill.on .hh-key-cpu {
   background: linear-gradient(180deg, #ff99a8, #ff4d5e); color: #fff; border-color: #ffe3e7;
 }
-/* 雙打四側主動技能列（隊友在玩家內側、對手 2 在對手 1 內側，置於基礎 .hud-hotbar 之後確保不被覆寫） */
+/* 雙打四側主動技能列：單排由上往下（左：上玩家／下隊友；右：上對手 1／下對手 2） */
 .hh-owner { display: none; }
 body.doubles .hh-owner {
   display: block; text-align: center; font-size: 9.5px; font-weight: 900; line-height: 1.2;
-  padding: 2px 4px; border-radius: 6px; max-width: 56px; margin: 0 auto -2px;
+  padding: 2px 4px; border-radius: 6px; width: 50px; box-sizing: border-box; margin: 0 auto -1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: #cfe0ff; background: rgba(12, 20, 52, 0.76); border: 1px solid rgba(120, 175, 255, 0.35);
+  color: #cfe0ff; background: rgba(12, 20, 52, 0.78); border: 1px solid rgba(120, 175, 255, 0.36);
 }
-.hud-hotbar-mate {
-  left: max(80px, calc(env(safe-area-inset-left) + 80px));
-  gap: 6px;
+body.doubles .hud-hotbar { gap: 5px; }
+body.doubles .hud-hotbar .hh-slot {
+  width: 50px; height: 52px; padding: 5px 4px 6px; border-radius: 12px;
 }
-.hud-hotbar-mate .hh-owner { color: #84ffec; border-color: rgba(56, 217, 200, 0.45); max-width: 48px; }
-.hud-hotbar-mate .hh-slot {
-  width: 46px; height: 54px; padding: 5px 4px 6px; border-radius: 12px;
-  cursor: default; pointer-events: none; border-color: rgba(56, 217, 200, 0.42);
+body.doubles .hud-hotbar .hh-ic { width: 23px; height: 23px; }
+body.doubles .hud-hotbar .hh-ic svg { width: 18px; height: 18px; }
+body.doubles .hud-hotbar .hh-state { font-size: 8.5px; }
+body.doubles #hud-hotbar {
+  left: max(14px, env(safe-area-inset-left));
+  top: 50%; transform: translateY(calc(-100% - 7px));
 }
-.hud-hotbar-mate .hh-ic { width: 22px; height: 22px; }
-.hud-hotbar-mate .hh-ic svg { width: 17px; height: 17px; }
-.hud-hotbar-mate .hh-state { font-size: 8.5px; }
+body.doubles .hud-hotbar-mate {
+  left: max(14px, env(safe-area-inset-left));
+  top: 50%; transform: translateY(7px);
+}
+.hud-hotbar-mate .hh-owner { color: #84ffec; border-color: rgba(56, 217, 200, 0.45); }
+.hud-hotbar-mate .hh-slot { cursor: default; pointer-events: none; border-color: rgba(56, 217, 200, 0.42); }
 .hud-hotbar-mate .hh-key-cpu {
   background: #103846; border-color: rgba(132, 255, 236, 0.72); color: #b8fff3;
 }
@@ -2568,19 +2574,17 @@ body.doubles .hh-owner {
 .hud-hotbar-mate .hh-slot.active-skill.on .hh-key-cpu {
   background: linear-gradient(180deg, #38e8d2, #0d9488); color: #fff; border-color: #d6fff8;
 }
+body.doubles #hud-hotbar-cpu {
+  left: auto; right: max(14px, env(safe-area-inset-right));
+  top: 50%; transform: translateY(calc(-100% - 7px));
+}
 .hud-hotbar-cpu .hh-owner { color: #ffb8c2; border-color: rgba(255, 110, 130, 0.45); }
-.hud-hotbar-cpu2 {
-  left: auto; right: max(80px, calc(env(safe-area-inset-right) + 80px));
-  gap: 6px;
+body.doubles .hud-hotbar-cpu2 {
+  left: auto; right: max(14px, env(safe-area-inset-right));
+  top: 50%; transform: translateY(7px);
 }
-.hud-hotbar-cpu2 .hh-owner { color: #ffd4a3; border-color: rgba(255, 168, 108, 0.48); max-width: 48px; }
-.hud-hotbar-cpu2 .hh-slot {
-  width: 46px; height: 54px; padding: 5px 4px 6px; border-radius: 12px;
-  border-color: rgba(255, 168, 108, 0.44);
-}
-.hud-hotbar-cpu2 .hh-ic { width: 22px; height: 22px; }
-.hud-hotbar-cpu2 .hh-ic svg { width: 17px; height: 17px; }
-.hud-hotbar-cpu2 .hh-state { font-size: 8.5px; }
+.hud-hotbar-cpu2 .hh-owner { color: #ffd4a3; border-color: rgba(255, 168, 108, 0.48); }
+.hud-hotbar-cpu2 .hh-slot { border-color: rgba(255, 168, 108, 0.44); }
 .hh-slot {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   width: 56px; height: 64px; padding: 6px 5px 7px; border-radius: 14px; color: #fff;
@@ -3162,8 +3166,9 @@ body.doubles .hh-owner {
   .hs-bar { display: none; }
   .hud-msg b { top: 22%; font-size: 34px; }
   .hud-msg span { bottom: 56px; font-size: 11px; max-width: 92vw; white-space: normal; }
-  /* 玩家技能按鈕：手機版放大並橫放置中於下方（隊友放左側、對手放右側） */
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) {
+  /* 玩家技能按鈕：手機版放大並橫放置中於下方（隊友放左側、對手 1 上／對手 2 下單排於右側） */
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate),
+  body.doubles #hud-hotbar {
     left: 50%;
     top: auto;
     bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
@@ -3172,32 +3177,57 @@ body.doubles .hh-owner {
     gap: 8px;
     z-index: 6;
   }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-owner { display: none; }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-slot {
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-owner,
+  body.doubles #hud-hotbar .hh-owner { display: none; }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-slot,
+  body.doubles #hud-hotbar .hh-slot {
     width: clamp(54px, 14.8vw, 62px);
     height: clamp(56px, 15.4vw, 64px);
     padding: 5px 4px 6px;
     border-radius: 16px;
     touch-action: manipulation;
   }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-slot:active { transform: scale(0.93); }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-ic { width: 28px; height: 28px; margin-top: 2px; }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-ic svg { width: 23px; height: 23px; }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-state { font-size: 10.5px; min-height: 11px; }
-  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-bar { height: 4px; }
-  .hud-hotbar-mate { left: max(8px, env(safe-area-inset-left)); right: auto; gap: 6px; }
-  .hud-hotbar-mate .hh-slot { width: 42px; height: 48px; padding: 4px 3px 5px; border-radius: 11px; }
-  .hud-hotbar-mate .hh-ic { width: 20px; height: 20px; margin-top: 1px; }
-  .hud-hotbar-mate .hh-ic svg { width: 16px; height: 16px; }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-slot:active,
+  body.doubles #hud-hotbar .hh-slot:active { transform: scale(0.93); }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-ic,
+  body.doubles #hud-hotbar .hh-ic { width: 28px; height: 28px; margin-top: 2px; }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-ic svg,
+  body.doubles #hud-hotbar .hh-ic svg { width: 23px; height: 23px; }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-state,
+  body.doubles #hud-hotbar .hh-state { font-size: 10.5px; min-height: 11px; }
+  .hud-hotbar:not(.hud-hotbar-cpu):not(.hud-hotbar-mate) .hh-bar,
+  body.doubles #hud-hotbar .hh-bar { height: 4px; }
+  body.doubles .hud-hotbar-mate {
+    left: max(8px, env(safe-area-inset-left)); right: auto;
+    top: 50%; transform: translateY(-50%); gap: 5px;
+  }
+  body.doubles .hud-hotbar-mate .hh-slot,
+  .hud-hotbar-mate .hh-slot { width: 40px; height: 44px; padding: 3px 2px 4px; border-radius: 10px; }
+  body.doubles .hud-hotbar-mate .hh-ic,
+  .hud-hotbar-mate .hh-ic { width: 18px; height: 18px; margin-top: 1px; }
+  body.doubles .hud-hotbar-mate .hh-ic svg,
+  .hud-hotbar-mate .hh-ic svg { width: 15px; height: 15px; }
+  body.doubles .hud-hotbar-mate .hh-state,
   .hud-hotbar-mate .hh-state { font-size: 8px; }
-  .hud-hotbar-cpu { left: auto; right: max(8px, env(safe-area-inset-right)); gap: 6px; }
-  .hud-hotbar-cpu .hh-slot { width: 42px; height: 48px; padding: 4px 3px 5px; border-radius: 11px; }
-  .hud-hotbar-cpu .hh-ic { width: 20px; height: 20px; margin-top: 1px; }
-  .hud-hotbar-cpu .hh-ic svg { width: 16px; height: 16px; }
+  .hud-hotbar-cpu { left: auto; right: max(8px, env(safe-area-inset-right)); gap: 5px; }
+  body.doubles .hud-hotbar-cpu .hh-slot,
+  .hud-hotbar-cpu .hh-slot { width: 40px; height: 44px; padding: 3px 2px 4px; border-radius: 10px; }
+  body.doubles .hud-hotbar-cpu .hh-ic,
+  .hud-hotbar-cpu .hh-ic { width: 18px; height: 18px; margin-top: 1px; }
+  body.doubles .hud-hotbar-cpu .hh-ic svg,
+  .hud-hotbar-cpu .hh-ic svg { width: 15px; height: 15px; }
   .hud-hotbar-cpu .hh-key { min-width: 15px; height: 15px; font-size: 9px; line-height: 12px; top: -4px; left: auto; right: -4px; }
+  body.doubles .hud-hotbar-cpu .hh-state,
   .hud-hotbar-cpu .hh-state { font-size: 8px; }
-  .hud-hotbar-cpu2 { right: max(54px, calc(env(safe-area-inset-right) + 54px)); }
-  body.doubles .hh-owner { font-size: 8.5px; padding: 1px 3px; max-width: 42px; }
+  body.doubles #hud-hotbar-cpu {
+    right: max(8px, env(safe-area-inset-right));
+    top: 50%; transform: translateY(calc(-100% - 5px));
+  }
+  body.doubles .hud-hotbar-cpu2 {
+    right: max(8px, env(safe-area-inset-right));
+    top: 50%; transform: translateY(5px);
+  }
+  body.doubles .hh-owner { font-size: 8px; padding: 1px 3px; width: 40px; }
   body.touch .hh-key { display: none; }
   /* 暫停按鈕：放大並升級為與技能列呼應的深藍毛玻璃圓角方鍵 */
   .touch-pause {
@@ -3397,9 +3427,11 @@ body.doubles .hh-owner {
     width: 100%; max-width: 186px; padding: 3px 4px 4px; gap: 3px; border-radius: 9px;
   }
   body.doubles .hud-wing-r .hud-sk-row { align-items: flex-end; }
+  body.doubles .hud-wing-l .hud-sk-tag,
   body.doubles .hud-wing-r .hud-sk-tag { order: -1; }
   body.doubles .hud-sk-tag { width: auto; max-width: 100%; font-size: 8.5px; padding: 1px 5px; }
-  body.doubles .hud-sk-row .hud-skills { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 100%; }
+  body.doubles .hud-sk-row .hud-skills { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 100%; }
+  body.doubles .hud-wing-l .hud-sk-row .hud-skills { flex-direction: row; justify-content: flex-start; }
   body.doubles .hud-wing-r .hud-sk-row .hud-skills { justify-content: flex-end; }
   body.doubles .hud-sk-row .hs-chip { min-width: 0; width: auto; height: 22px; padding: 0 6px; gap: 4px; border-radius: 7px; }
   body.doubles .hud-sk-row .hs-name { flex: none; overflow: visible; text-overflow: clip; }
@@ -3415,4 +3447,5 @@ body.doubles .hh-owner {
   .hs-prog { flex: none; min-width: 2.7em; text-align: right; white-space: nowrap; }
   /* 尚未觸發的被動技能保留位置（隱形），出現／消失時不會讓整排換行跳動 */
   .hs-chip.hidden-status { display: flex; visibility: hidden; }
+  body.doubles .hud-sk-row .hs-chip.hidden-status { display: none; }
 }
