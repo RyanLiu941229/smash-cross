@@ -14,7 +14,57 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="preload" href="./assets/chars/char_M.json?v=1" as="fetch" crossorigin>
+<link rel="preload" href="./assets/chars/char_F.json?v=1" as="fetch" crossorigin>
+<link rel="preload" href="./assets/chars/anims.json?v=1" as="fetch" crossorigin>
+<style>
+  html, body { background: #132150; }
+  #boot-splash {
+    position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+    background:
+      radial-gradient(ellipse at 50% 34%, rgba(64, 128, 255, 0.36), transparent 62%),
+      radial-gradient(circle at 80% 82%, rgba(255, 168, 56, 0.16), transparent 52%),
+      linear-gradient(155deg, #1b3480 0%, #121f4b 56%, #0b1330 100%);
+    color: #fff; font-family: "Microsoft JhengHei", "PingFang TC", "Segoe UI", system-ui, sans-serif;
+    transition: opacity 0.34s ease, transform 0.34s ease, visibility 0.34s ease;
+  }
+  #boot-splash.done { opacity: 0; transform: scale(1.03); visibility: hidden; pointer-events: none; }
+  .boot-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px; text-align: center; }
+  .boot-badge {
+    width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center;
+    background: linear-gradient(145deg, rgba(84, 152, 255, 0.32), rgba(24, 46, 120, 0.65));
+    border: 1.5px solid rgba(168, 210, 255, 0.42);
+    box-shadow: 0 14px 32px rgba(4, 10, 32, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    animation: boot-float 1.5s ease-in-out infinite;
+  }
+  .boot-badge svg { width: 42px; height: 42px; color: #ffe066; filter: drop-shadow(0 4px 10px rgba(255, 196, 48, 0.42)); }
+  .boot-sub { font-size: 11px; font-weight: 900; letter-spacing: 0.34em; color: #9ec5ff; text-transform: uppercase; }
+  .boot-title {
+    margin: -6px 0 0; font-size: clamp(32px, 8vw, 48px); font-weight: 900; font-style: italic;
+    letter-spacing: 0.04em; line-height: 1.05;
+  }
+  .boot-title span {
+    background: linear-gradient(180deg, #ffffff 0%, #c8ddff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .boot-title em {
+    font-style: italic; margin-left: 0.16em;
+    background: linear-gradient(180deg, #fff3b0 0%, #ffd23f 50%, #ff951f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .boot-bar {
+    width: min(230px, 64vw); height: 7px; border-radius: 999px; overflow: hidden; margin-top: 4px;
+    background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+  #boot-bar-fill {
+    display: block; height: 100%; width: 16%; border-radius: 999px;
+    background: linear-gradient(90deg, #4b8bff, #38bdf8 52%, #ffd84a);
+    transition: width 0.24s cubic-bezier(.22, 1, .36, 1);
+  }
+  @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
+</style>
+<link rel="stylesheet" href="css/style.css?v=36">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -22,6 +72,17 @@
 </script>
 </head>
 <body>
+<!-- 開機載入動畫（首幀 3D 球場繪製完畢後平滑淡出，不露空白背景） -->
+<div id="boot-splash" aria-label="載入中">
+  <div class="boot-card">
+    <div class="boot-badge" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 30L8 8c5.5-2.6 10.8-3.4 16-3.4S34.5 5.4 40 8l-9 22"/><path d="M14.2 23.3c6.4-1.6 13.2-1.6 19.6 0M11.3 16.2c8.4-2 17-2 25.4 0M24 4.6V30M16 6l4.4 24M32 6l-4.4 24"/><path d="M17 30h14v3.5a7 7 0 0 1-14 0z" fill="currentColor"/></svg>
+    </div>
+    <span class="boot-sub">3D BADMINTON</span>
+    <div class="boot-title"><span>SMASH</span><em>CROSS</em></div>
+    <div class="boot-bar"><i id="boot-bar-fill"></i></div>
+  </div>
+</div>
 <!-- 介面圖示（自己畫的 SVG，線條風格一致） -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -195,9 +256,12 @@
   <section id="hud" class="screen">
     <div class="hud-bar">
       <div class="hud-wing hud-wing-l">
-        <div class="hud-skills" id="hud-skill"></div>
-        <div class="hud-mate-wrap" id="hud-mate-wrap">
-          <span class="hud-mate-tag" id="hud-mate-tag">隊友</span>
+        <div class="hud-sk-row sk-me" id="hud-row-me">
+          <span class="hud-sk-tag" id="hud-tag-me">玩家</span>
+          <div class="hud-skills" id="hud-skill"></div>
+        </div>
+        <div class="hud-sk-row sk-mate" id="hud-row-mate">
+          <span class="hud-sk-tag" id="hud-tag-mate">隊友</span>
           <div class="hud-skills hud-skills-mate" id="hud-skill-mate"></div>
         </div>
       </div>
@@ -233,11 +297,20 @@
         </div>
       </div>
       <div class="hud-wing hud-wing-r">
-        <div class="hud-skills hud-skills-cpu" id="hud-skill-cpu"></div>
+        <div class="hud-sk-row sk-cpu" id="hud-row-cpu">
+          <div class="hud-skills hud-skills-cpu" id="hud-skill-cpu"></div>
+          <span class="hud-sk-tag" id="hud-tag-cpu">對手 1</span>
+        </div>
+        <div class="hud-sk-row sk-cpu2" id="hud-row-cpu2">
+          <div class="hud-skills hud-skills-cpu2" id="hud-skill-cpu2"></div>
+          <span class="hud-sk-tag" id="hud-tag-cpu2">對手 2</span>
+        </div>
       </div>
     </div>
     <div class="hud-hotbar" id="hud-hotbar" aria-label="主動技能列"></div>
+    <div class="hud-hotbar hud-hotbar-mate" id="hud-hotbar-mate" aria-label="隊友技能列"></div>
     <div class="hud-hotbar hud-hotbar-cpu" id="hud-hotbar-cpu" aria-label="電腦技能列"></div>
+    <div class="hud-hotbar hud-hotbar-cpu hud-hotbar-cpu2" id="hud-hotbar-cpu2" aria-label="對手 2 技能列"></div>
     <div class="hud-msg" id="hud-msg"><b></b><span></span></div>
     <div id="popups"></div>
     <div class="charge" id="charge"><i></i></div>
@@ -289,152 +362,149 @@
     </div>
   </div>
 
-  <!-- ========== 角色 ========== -->
+  <!-- ========== 角色（同框內嵌外觀分頁，零閃爍流暢切換） ========== -->
   <div class="modal" id="modal-character" role="dialog" aria-labelledby="char-title">
-    <div class="modal-box modal-char">
+    <div class="modal-box modal-char" id="char-modal-box" data-view="char">
       <header>
+        <button type="button" class="app-back-btn" id="char-back-btn" data-action="appearanceBack" aria-label="返回角色"><svg><use href="#i-chev"/></svg></button>
         <h2 id="char-title">角色</h2>
         <div class="char-role-pill" id="char-role-toggle" data-role="player" role="tablist" aria-label="編輯對象">
           <span class="crp-thumb" aria-hidden="true"></span>
           <button type="button" role="tab" data-role="player" class="active" aria-selected="true">玩家</button>
           <button type="button" role="tab" data-role="partner" aria-selected="false">隊友</button>
         </div>
-        <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+        <button type="button" class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
       </header>
-      <div class="char-body">
-        <aside class="char-side">
-          <div class="char-card">
-            <button type="button" class="char-avatar" id="char-avatar-btn" data-action="appearance" aria-label="外觀"><svg><use href="#i-user"/></svg></button>
-            <label class="char-name-field">
-              <span id="char-name-label">玩家名稱</span>
-              <input id="char-name" type="text" maxlength="10" placeholder="玩家">
-            </label>
-          </div>
-
-          <div class="char-equipped-card">
-            <div class="ce-head">
-              <span>已裝備的技能卡</span>
-              <small id="char-slot-cost">擴充 50<svg class="sp-ic"><use href="#i-sp"/></svg> / 欄</small>
-            </div>
-            <div class="char-mini-slots" id="char-skill-slots"></div>
-          </div>
-
-          <div class="char-radar-card">
-            <div class="char-radar-wrap" id="char-radar"></div>
-            <div class="char-pts-box" id="char-pts-box">
-              <div class="char-pts-info">
-                <span class="char-pts-label">剩餘祈點</span>
-                <small id="char-pts-total">已配 250 / 350</small>
+      <div class="char-views">
+        <div class="char-view char-view-main">
+          <div class="char-body">
+            <aside class="char-side">
+              <div class="char-card">
+                <button type="button" class="char-avatar" id="char-avatar-btn" data-action="appearance" aria-label="外觀"><svg><use href="#i-user"/></svg></button>
+                <label class="char-name-field">
+                  <span id="char-name-label">玩家名稱</span>
+                  <input id="char-name" type="text" maxlength="10" placeholder="玩家">
+                </label>
               </div>
-              <b class="char-pts-num"><svg class="sp-ic sp-lg"><use href="#i-sp"/></svg><span id="char-pts">100</span></b>
-            </div>
-          </div>
-        </aside>
 
-        <section class="char-main" id="char-main">
-          <div class="char-sec-head">
-            <div class="char-pill-toggle" id="char-toggle" role="tablist" aria-label="角色分頁">
-              <span class="cpt-thumb" aria-hidden="true"></span>
-              <button type="button" role="tab" data-page="0" class="active" aria-selected="true">能力值</button>
-              <button type="button" role="tab" data-page="1" aria-selected="false">技能卡</button>
-            </div>
-            <span class="char-tab-sub" id="char-tab-sub">預設 50 · 範圍 0–150</span>
+              <div class="char-equipped-card">
+                <div class="ce-head">
+                  <span>已裝備的技能卡</span>
+                  <small id="char-slot-cost">擴充 50<svg class="sp-ic"><use href="#i-sp"/></svg> / 欄</small>
+                </div>
+                <div class="char-mini-slots" id="char-skill-slots"></div>
+              </div>
+
+              <div class="char-radar-card">
+                <div class="char-radar-wrap" id="char-radar"></div>
+                <div class="char-pts-box" id="char-pts-box">
+                  <div class="char-pts-info">
+                    <span class="char-pts-label">剩餘祈點</span>
+                    <small id="char-pts-total">已配 250 / 350</small>
+                  </div>
+                  <b class="char-pts-num"><svg class="sp-ic sp-lg"><use href="#i-sp"/></svg><span id="char-pts">100</span></b>
+                </div>
+              </div>
+            </aside>
+
+            <section class="char-main" id="char-main">
+              <div class="char-sec-head">
+                <div class="char-pill-toggle" id="char-toggle" role="tablist" aria-label="角色分頁">
+                  <span class="cpt-thumb" aria-hidden="true"></span>
+                  <button type="button" role="tab" data-page="0" class="active" aria-selected="true">能力值</button>
+                  <button type="button" role="tab" data-page="1" aria-selected="false">技能卡</button>
+                </div>
+                <span class="char-tab-sub" id="char-tab-sub">預設 50 · 範圍 0–150</span>
+              </div>
+              <div class="char-page active" id="char-page-stats">
+                <div class="char-stats" id="char-stats"></div>
+              </div>
+              <div class="char-page" id="char-page-skills">
+                <div class="skill-panel">
+                  <div class="skill-lib-head">
+                    <div class="skill-lib-left">
+                      <h5>技能卡圖鑑</h5>
+                      <div class="skill-filter-pill" id="char-skill-filter" data-filter="all" role="tablist" aria-label="篩選技能類型">
+                        <span class="sfp-thumb" aria-hidden="true"></span>
+                        <button type="button" role="tab" data-sf="all" class="active" aria-selected="true">全部</button>
+                        <button type="button" role="tab" data-sf="active" aria-selected="false">主動</button>
+                        <button type="button" role="tab" data-sf="passive" aria-selected="false">被動</button>
+                      </div>
+                    </div>
+                    <span id="char-skill-limit">單擊放大檢視 · 雙擊裝備／取消</span>
+                  </div>
+                  <div class="skill-grid" id="char-skill-list"></div>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="char-page active" id="char-page-stats">
-            <div class="char-stats" id="char-stats"></div>
-          </div>
-          <div class="char-page" id="char-page-skills">
-            <div class="skill-panel">
-              <div class="skill-lib-head">
-                <div class="skill-lib-left">
-                  <h5>技能卡圖鑑</h5>
-                  <div class="skill-filter-pill" id="char-skill-filter" data-filter="all" role="tablist" aria-label="篩選技能類型">
-                    <span class="sfp-thumb" aria-hidden="true"></span>
-                    <button type="button" role="tab" data-sf="all" class="active" aria-selected="true">全部</button>
-                    <button type="button" role="tab" data-sf="active" aria-selected="false">主動</button>
-                    <button type="button" role="tab" data-sf="passive" aria-selected="false">被動</button>
+          <footer>
+            <button type="button" class="btn btn-small btn-reset" id="char-reset" title="所有能力值回到預設 50，恢復 100 剩餘祈點">重設祈點</button>
+            <button type="button" class="btn btn-primary btn-small" data-action="close">完成</button>
+          </footer>
+        </div>
+
+        <div class="char-view char-view-app" aria-hidden="true">
+          <div class="app-body">
+            <aside class="app-stage-card">
+              <div class="app-stage" id="app-stage">
+                <canvas id="app-preview-canvas"></canvas>
+                <button type="button" class="app-rot-reset" id="app-rot-reset" title="重設視角" aria-label="重設視角">↺</button>
+              </div>
+              <div class="app-stage-tip">拖曳可 360° 旋轉預覽</div>
+            </aside>
+            <section class="app-controls" id="app-controls">
+              <div class="app-form-sec">
+                <div class="app-row">
+                  <span class="app-label">性別</span>
+                  <div class="char-pill-toggle app-sex-toggle" id="app-sex-toggle" data-page="1" role="radiogroup" aria-label="性別">
+                    <span class="cpt-thumb" aria-hidden="true"></span>
+                    <button type="button" role="radio" data-sex="M" aria-checked="false">男</button>
+                    <button type="button" role="radio" data-sex="F" class="active" aria-checked="true">女</button>
                   </div>
                 </div>
-                <span id="char-skill-limit">單擊放大檢視 · 雙擊裝備／取消</span>
+                <div class="app-row">
+                  <span class="app-label">髮型</span>
+                  <div class="seg app-seg" id="app-hairstyle" role="radiogroup" aria-label="髮型"></div>
+                </div>
+                <div class="app-row" id="app-bottomtype-row">
+                  <span class="app-label">下身款式</span>
+                  <div class="seg app-seg" id="app-bottomtype" role="radiogroup" aria-label="下身款式"></div>
+                </div>
               </div>
-              <div class="skill-grid" id="char-skill-list"></div>
-            </div>
-          </div>
-        </section>
-      </div>
-      <footer>
-        <button type="button" class="btn btn-small btn-reset" id="char-reset" title="所有能力值回到預設 50，恢復 100 剩餘祈點">重設祈點</button>
-        <button class="btn btn-primary btn-small" data-action="close">完成</button>
-      </footer>
-    </div>
-  </div>
-
-  <!-- ========== 外觀 ========== -->
-  <div class="modal" id="modal-appearance" role="dialog" aria-labelledby="app-title">
-    <div class="modal-box modal-char modal-appearance">
-      <header>
-        <button type="button" class="app-back-btn" data-action="appearanceBack" aria-label="返回角色"><svg><use href="#i-chev"/></svg></button>
-        <h2 id="app-title">外觀</h2>
-        <button type="button" class="close" data-action="appearanceBack" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
-      </header>
-      <div class="app-body">
-        <aside class="app-stage-card">
-          <div class="app-stage" id="app-stage">
-            <canvas id="app-preview-canvas"></canvas>
-            <button type="button" class="app-rot-reset" id="app-rot-reset" title="重設視角" aria-label="重設視角">↺</button>
-          </div>
-          <div class="app-stage-tip">拖曳可 360° 旋轉預覽</div>
-        </aside>
-        <section class="app-controls" id="app-controls">
-          <div class="app-form-sec">
-            <div class="app-row">
-              <span class="app-label">性別</span>
-              <div class="char-pill-toggle app-sex-toggle" id="app-sex-toggle" data-page="1" role="radiogroup" aria-label="性別">
-                <span class="cpt-thumb" aria-hidden="true"></span>
-                <button type="button" role="radio" data-sex="M" aria-checked="false">男</button>
-                <button type="button" role="radio" data-sex="F" class="active" aria-checked="true">女</button>
+              <div class="app-palette" id="app-palette">
+                <div class="app-color-row">
+                  <div class="app-color-head"><span class="app-label">髮色</span><span class="app-sw-val" id="app-val-hair"></span></div>
+                  <div class="app-swatches" id="app-sw-hair" data-part="hair"></div>
+                </div>
+                <div class="app-color-row">
+                  <div class="app-color-head"><span class="app-label">上衣</span><span class="app-sw-val" id="app-val-shirt"></span></div>
+                  <div class="app-swatches" id="app-sw-shirt" data-part="shirt"></div>
+                </div>
+                <div class="app-color-row">
+                  <div class="app-color-head"><span class="app-label">下身</span><span class="app-sw-val" id="app-val-bottom"></span></div>
+                  <div class="app-swatches" id="app-sw-bottom" data-part="bottom"></div>
+                </div>
+                <div class="app-color-row">
+                  <div class="app-color-head"><span class="app-label">鞋子</span><span class="app-sw-val" id="app-val-shoes"></span></div>
+                  <div class="app-swatches" id="app-sw-shoes" data-part="shoes"></div>
+                </div>
+                <div class="app-color-row">
+                  <div class="app-color-head"><span class="app-label">球拍</span><span class="app-sw-val" id="app-val-racket"></span></div>
+                  <div class="app-swatches" id="app-sw-racket" data-part="racket"></div>
+                </div>
               </div>
-            </div>
-            <div class="app-row">
-              <span class="app-label">髮型</span>
-              <div class="seg app-seg" id="app-hairstyle" role="radiogroup" aria-label="髮型"></div>
-            </div>
-            <div class="app-row" id="app-bottomtype-row">
-              <span class="app-label">下身款式</span>
-              <div class="seg app-seg" id="app-bottomtype" role="radiogroup" aria-label="下身款式"></div>
-            </div>
+            </section>
           </div>
-          <div class="app-palette" id="app-palette">
-            <div class="app-color-row">
-              <div class="app-color-head"><span class="app-label">髮色</span><span class="app-sw-val" id="app-val-hair"></span></div>
-              <div class="app-swatches" id="app-sw-hair" data-part="hair"></div>
+          <footer class="app-footer">
+            <div class="app-foot-left">
+              <button type="button" class="btn btn-small btn-reset" id="app-random">隨機外觀</button>
+              <button type="button" class="btn btn-small btn-reset" id="app-reset">恢復預設</button>
             </div>
-            <div class="app-color-row">
-              <div class="app-color-head"><span class="app-label">上衣</span><span class="app-sw-val" id="app-val-shirt"></span></div>
-              <div class="app-swatches" id="app-sw-shirt" data-part="shirt"></div>
-            </div>
-            <div class="app-color-row">
-              <div class="app-color-head"><span class="app-label">下身</span><span class="app-sw-val" id="app-val-bottom"></span></div>
-              <div class="app-swatches" id="app-sw-bottom" data-part="bottom"></div>
-            </div>
-            <div class="app-color-row">
-              <div class="app-color-head"><span class="app-label">鞋子</span><span class="app-sw-val" id="app-val-shoes"></span></div>
-              <div class="app-swatches" id="app-sw-shoes" data-part="shoes"></div>
-            </div>
-            <div class="app-color-row">
-              <div class="app-color-head"><span class="app-label">球拍</span><span class="app-sw-val" id="app-val-racket"></span></div>
-              <div class="app-swatches" id="app-sw-racket" data-part="racket"></div>
-            </div>
-          </div>
-        </section>
-      </div>
-      <footer>
-        <div class="app-foot-left">
-          <button type="button" class="btn btn-small btn-reset" id="app-random">隨機外觀</button>
-          <button type="button" class="btn btn-small btn-reset" id="app-reset">恢復預設</button>
+            <button type="button" class="btn btn-primary btn-small" data-action="appearanceBack">完成</button>
+          </footer>
         </div>
-        <button type="button" class="btn btn-primary btn-small" data-action="appearanceBack">完成</button>
-      </footer>
+      </div>
     </div>
   </div>
 
@@ -1342,18 +1412,40 @@
   </div>
 </div>
 
-<div id="rotate-hint"><div><i>📱</i>請把手機轉成直向來玩</div></div>
+<div id="rotate-hint" role="dialog" aria-label="請將手機轉為直向">
+  <div class="rh-card">
+    <div class="rh-anim" aria-hidden="true">
+      <span class="rh-ring"></span>
+      <svg class="rh-arrow" viewBox="0 0 88 88" fill="none">
+        <path d="M62 18a30 30 0 0 1 11 26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M68 38l5 7 6-6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="rh-phone">
+        <span class="rh-notch"></span>
+        <span class="rh-court"></span>
+        <span class="rh-home"></span>
+      </div>
+    </div>
+    <div class="rh-copy">
+      <span class="rh-brand">SMASH CROSS</span>
+      <h3>請將手機轉為直向</h3>
+      <p>直向握持單手滑動即可輕鬆擊球</p>
+      <span class="rh-bar" aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
 <script>
   // 直接點兩下 index.html（file://）時瀏覽器不准載入遊戲程式，改顯示說明
   if (location.protocol === 'file:') {
     document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('boot-splash')?.remove();
       document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#16203d;color:#fff;font:700 18px/1.8 sans-serif;text-align:center;padding:24px">' +
         '<div><div style="font-size:32px;margin-bottom:12px">要用「開始遊戲.bat」開啟</div>' +
         '直接點兩下 index.html 時，瀏覽器不讓遊戲程式執行。<br>請回到 badminton3d 資料夾，點兩下 <b style="color:#ffd84a">開始遊戲.bat</b>。</div></div>';
     });
   }
 </script>
-<script type="module" src="js/main.js?v=34"></script>
+<script type="module" src="js/main.js?v=36"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

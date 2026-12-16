@@ -3,7 +3,7 @@ import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=5';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
 import { Cpu } from './cpu.js?v=34';
 import { Fx } from './fx.js?v=4';
-import { COURT } from '../scene/court.js?v=8';
+import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
 import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
@@ -11,7 +11,7 @@ import {
   sanitizePlayerBuild, buildCpuAI, applyStatDelta,
 } from '../config.js?v=34';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=33';
+import { t } from '../ui/i18n.js?v=35';
 import { AutoMover, touchShot } from './mobile.js?v=31';
 
 const DT = 1 / 120;
@@ -92,8 +92,8 @@ export class Match {
     };
     this.pMods = this.mods.me;
     this.skillSlots = { me: [null, null, null], mate: [null, null, null], cpu: [null, null, null], cpu2: [null, null, null] };
-    this.skillHudNodes = { me: [], mate: [], cpu: [] };
-    this.hotbarNodes = { me: [], cpu: [] };
+    this.skillHudNodes = { me: [], mate: [], cpu: [], cpu2: [] };
+    this.hotbarNodes = { me: [], mate: [], cpu: [], cpu2: [] };
     let lastHotbarTouchAt = 0;
     const hotbarEl = $('#hud-hotbar');
     hotbarEl?.addEventListener('pointerdown', (e) => {
@@ -214,16 +214,12 @@ export class Match {
     this.applyAimPoint(0, -4.0);
     this.fx.setVisible(true);
     this.updateScoreHud();
-    this.buildSkillHud('me');
-    this.buildSkillHud('mate');
-    this.buildSkillHud('cpu');
-    this.buildHotbar('me');
-    this.buildHotbar('cpu');
-    this.updateSkillHud('me');
-    this.updateSkillHud('mate');
-    this.updateSkillHud('cpu');
-    this.updateHotbar('me');
-    this.updateHotbar('cpu');
+    for (const a of ['me', 'mate', 'cpu', 'cpu2']) {
+      this.buildSkillHud(a);
+      this.buildHotbar(a);
+      this.updateSkillHud(a);
+      this.updateHotbar(a);
+    }
     this.setupServe();
   }
 
@@ -455,7 +451,7 @@ export class Match {
     this.popup(`${t(c.name)}！`, pos.clone().setY(2.6 + this.jump[who].y), 'q-shine', this.activePopupSub(c, st));
     sfx('point', this.settings, { power: 0.85 });
     this.updateSkillHud(who);
-    if (who === 'me' || who === 'cpu') this.updateHotbar(who);
+    this.updateHotbar(who);
     return true;
   }
 
@@ -600,19 +596,47 @@ export class Match {
   }
 
   skillWrapFor(who) {
-    if (who === 'me') return $('#hud-skill');
-    if (who === 'mate') return $('#hud-skill-mate');
-    if (who === 'cpu') return $('#hud-skill-cpu');
-    return null;
+    return {
+      me: $('#hud-skill'),
+      mate: $('#hud-skill-mate'),
+      cpu: $('#hud-skill-cpu'),
+      cpu2: $('#hud-skill-cpu2'),
+    }[who] || null;
+  }
+
+  skillRowFor(who) {
+    return {
+      me: $('#hud-row-me'),
+      mate: $('#hud-row-mate'),
+      cpu: $('#hud-row-cpu'),
+      cpu2: $('#hud-row-cpu2'),
+    }[who] || null;
+  }
+
+  hotbarElFor(who) {
+    return {
+      me: $('#hud-hotbar'),
+      mate: $('#hud-hotbar-mate'),
+      cpu: $('#hud-hotbar-cpu'),
+      cpu2: $('#hud-hotbar-cpu2'),
+    }[who] || null;
+  }
+
+  actorLabel(who) {
+    if (who === 'me') return (!this.settings?.playerName || this.settings.playerName === '玩家') ? t('玩家') : this.settings.playerName;
+    if (who === 'mate') return (!this.settings?.partnerName || this.settings.partnerName === '隊友') ? t('隊友') : this.settings.partnerName;
+    return who === 'cpu2' ? t('對手 2') : t('對手 1');
   }
 
   buildSkillHud(who) {
     const wrap = this.skillWrapFor(who);
+    const row = this.skillRowFor(who);
     if (!wrap) return;
+    const isPartnerActor = who === 'mate' || who === 'cpu2';
     const slots = (this.skillSlots[who] || []).filter(Boolean);
-    const show = this.active && slots.length > 0 && (who !== 'mate' || this.doubles);
+    const show = this.active && slots.length > 0 && (!isPartnerActor || this.doubles);
     wrap.classList.toggle('show', show);
-    if (who === 'mate') $('#hud-mate-wrap')?.classList.toggle('show', show);
+    row?.classList.toggle('show', show);
     wrap.innerHTML = slots.map((st, idx) => `
       <div class="hs-chip theme-${st.card.theme || st.card.id}" data-hs-idx="${idx}">
         <span class="hs-ic"><svg><use href="#i-${st.card.icon}"/></svg></span>
@@ -634,10 +658,12 @@ export class Match {
 
   updateSkillHud(who) {
     const wrap = this.skillWrapFor(who);
+    const row = this.skillRowFor(who);
     if (!wrap) return;
-    if (who === 'mate' && !this.doubles) {
+    const isPartnerActor = who === 'mate' || who === 'cpu2';
+    if (isPartnerActor && !this.doubles) {
       wrap.classList.remove('show');
-      $('#hud-mate-wrap')?.classList.remove('show');
+      row?.classList.remove('show');
       return;
     }
     const myTeam = teamOf(who);
@@ -864,16 +890,24 @@ export class Match {
     }
     const show = this.active && visible > 0;
     wrap.classList.toggle('show', show);
-    if (who === 'mate') $('#hud-mate-wrap')?.classList.toggle('show', show);
+    row?.classList.toggle('show', show);
   }
 
   buildHotbar(who) {
-    const isMe = who === 'me';
-    const bar = $(isMe ? '#hud-hotbar' : '#hud-hotbar-cpu');
+    const bar = this.hotbarElFor(who);
     if (!bar) return;
+    const isPartnerActor = who === 'mate' || who === 'cpu2';
+    if (isPartnerActor && !this.doubles) {
+      bar.classList.remove('show');
+      bar.innerHTML = '';
+      this.hotbarNodes[who] = [];
+      return;
+    }
+    const isMe = who === 'me';
     const slots = this.skillSlots[who] || [null, null, null];
     bar.classList.toggle('show', this.active);
-    bar.innerHTML = Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
+    const ownerTag = `<span class="hh-owner">${this.actorLabel(who)}</span>`;
+    bar.innerHTML = ownerTag + Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
       const st = slots[i];
       const isAct = st?.card?.kind === 'active';
       const iconHtml = st ? `<svg><use href="#i-${st.card.icon}"/></svg>` : '<span class="hh-empty">—</span>';
@@ -981,7 +1015,7 @@ export class Match {
     if (recompute) this.recomputeActorMods(who);
     if (changed) {
       this.updateSkillHud(who);
-      if (who === 'me' || who === 'cpu') this.updateHotbar(who);
+      this.updateHotbar(who);
     }
   }
 
@@ -1004,12 +1038,9 @@ export class Match {
     this.rig.lookLift = 0; this.liftVel = 0;
     document.body.classList.remove('rallying', 'in-match', 'doubles');
     $('#shuttle-ind').classList.remove('show');
-    $('#hud-skill')?.classList.remove('show');
-    $('#hud-skill-mate')?.classList.remove('show');
-    $('#hud-mate-wrap')?.classList.remove('show');
-    $('#hud-skill-cpu')?.classList.remove('show');
-    $('#hud-hotbar')?.classList.remove('show');
-    $('#hud-hotbar-cpu')?.classList.remove('show');
+    for (const sel of ['#hud-skill', '#hud-skill-mate', '#hud-skill-cpu', '#hud-skill-cpu2', '#hud-row-me', '#hud-row-mate', '#hud-row-cpu', '#hud-row-cpu2', '#hud-hotbar', '#hud-hotbar-mate', '#hud-hotbar-cpu', '#hud-hotbar-cpu2']) {
+      $(sel)?.classList.remove('show');
+    }
   }
 
   setPaused(p) {
@@ -1184,11 +1215,10 @@ export class Match {
       this.updateStaminaBar('#hud-stamina-mate', this.stamina.mate, this.exhausted.mate);
       this.updateStaminaBar('#hud-stamina-cpu2', this.stamina.cpu2, this.exhausted.cpu2);
     }
-    this.updateSkillHud('me');
-    if (this.doubles) this.updateSkillHud('mate');
-    this.updateSkillHud('cpu');
-    this.updateHotbar('me');
-    this.updateHotbar('cpu');
+    for (const a of this.actors) {
+      this.updateSkillHud(a);
+      this.updateHotbar(a);
+    }
   }
 
   updateStaminaBar(sel, v, exhausted) {

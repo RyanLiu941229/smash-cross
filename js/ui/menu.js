@@ -7,7 +7,7 @@ import {
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
 } from '../config.js?v=34';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=33';
+import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
@@ -62,7 +62,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     const stMate = $('#hud-st-lbl-mate'); if (stMate) stMate.textContent = mname;
     const stCpu = $('#hud-st-lbl-cpu'); if (stCpu) stCpu.textContent = t('對手 1');
     const stCpu2 = $('#hud-st-lbl-cpu2'); if (stCpu2) stCpu2.textContent = t('對手 2');
-    const mateTag = $('#hud-mate-tag'); if (mateTag) mateTag.textContent = mname;
+    const tagMe = $('#hud-tag-me'); if (tagMe) tagMe.textContent = pname;
+    const tagMate = $('#hud-tag-mate'); if (tagMate) tagMate.textContent = mname;
+    const tagCpu = $('#hud-tag-cpu'); if (tagCpu) tagCpu.textContent = t('對手 1');
+    const tagCpu2 = $('#hud-tag-cpu2'); if (tagCpu2) tagCpu2.textContent = t('對手 2');
     const mName = $('#menu-char-name');
     if (mName) mName.textContent = pname;
     const mSlots = $('#menu-char-slots');
@@ -1052,6 +1055,9 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     } },
   ];
   let charPage = 0;
+  let charView = 'char';   // 'char' | 'appearance'（同框切換，不關閉視窗）
+  const charBoxEl = $('#char-modal-box');
+  const charTitleEl = $('#char-title');
   const nameInput = $('#char-name');
   const nameLabelEl = $('#char-name-label');
   const charRoleToggle = $('#char-role-toggle');
@@ -1060,6 +1066,10 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   const charToggle = $('#char-toggle');
   const skillSlotsEl = $('#char-skill-slots');
   const skillListEl = $('#char-skill-list');
+  const updateCharTitle = () => {
+    if (!charTitleEl) return;
+    charTitleEl.textContent = t(charView === 'appearance' ? (isPartnerRole() ? '隊友外觀' : '外觀') : '角色');
+  };
   const syncName = () => {
     const P = getRoleProfile();
     const val = settings[P.nameKey];
@@ -1082,6 +1092,12 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     syncName();
     syncCharacter();
     renderSkills();
+    updateCharTitle();
+    if (charView === 'appearance') {
+      renderAppearance();
+      const P = getRoleProfile();
+      appPreview?.update(appearanceToPlayerOpts(settings[P.appKey]));
+    }
     if (charPage === 1) $('#char-tab-sub').textContent = CHAR_PAGES[1].sub();
   }
   charRoleToggle?.addEventListener('click', (e) => {
@@ -1508,8 +1524,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     const a = sanitizeAppearance(settings[P.appKey]);
     settings[P.appKey] = a;
     const lk = getLang() === 'en' ? 'en' : 'zh';
-    const titleEl = $('#app-title');
-    if (titleEl) titleEl.textContent = t(isPartnerRole() ? '隊友外觀' : '外觀');
+    updateCharTitle();
 
     appSexToggle.dataset.page = a.sex === 'F' ? '1' : '0';
     appSexToggle.querySelectorAll('button[data-sex]').forEach((b) => {
@@ -1631,8 +1646,32 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   appStageEl?.addEventListener('pointerup', endAppDrag);
   appStageEl?.addEventListener('pointercancel', endAppDrag);
   window.addEventListener('resize', () => {
-    if (openModal?.id === 'modal-appearance') appPreview?.resize();
+    if (openModal?.id === 'modal-character' && charView === 'appearance') appPreview?.resize();
   });
+  function ensureAppPreview() {
+    if (appPreview || !appCanvasEl) return;
+    const P = getRoleProfile();
+    appPreview = createAppearancePreview(appCanvasEl, appearanceToPlayerOpts(settings[P.appKey]));
+  }
+  function setCharView(view) {
+    charView = view === 'appearance' ? 'appearance' : 'char';
+    closeSkillZoom(true);
+    if (charBoxEl) charBoxEl.dataset.view = charView;
+    const isApp = charView === 'appearance';
+    charBoxEl?.querySelector('.char-view-main')?.setAttribute('aria-hidden', String(isApp));
+    charBoxEl?.querySelector('.char-view-app')?.setAttribute('aria-hidden', String(!isApp));
+    updateCharTitle();
+    if (isApp) {
+      renderAppearance();
+      ensureAppPreview();
+      const P = getRoleProfile();
+      appPreview?.update(appearanceToPlayerOpts(settings[P.appKey]));
+      appPreview?.start();
+    } else {
+      appPreview?.stop();
+      syncName(); syncCharacter(); renderSkills();
+    }
+  }
   renderAppearance();
 
   // ---------- 操作手冊分頁 ----------
@@ -1702,18 +1741,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     screen = name;
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === name));
   }
-  let modalTransTimer = null;
-  let leavingModal = null;
-  const MODAL_TRANS_CLS = ['modal-steady', 'modal-entering-fwd', 'modal-entering-back', 'modal-leaving-fwd', 'modal-leaving-back'];
-  function clearModalTrans() {
-    clearTimeout(modalTransTimer); modalTransTimer = null;
-    if (leavingModal) {
-      if (leavingModal.id === 'modal-appearance' && openModal !== leavingModal) appPreview?.stop();
-      leavingModal.classList.remove(...MODAL_TRANS_CLS);
-      leavingModal = null;
-    }
-    openModal?.classList.remove(...MODAL_TRANS_CLS);
-  }
+  let appPrewarmTimer = null;
   function openM(id) {
     closeModal(true);
     openModal = $(`#modal-${id}`);
@@ -1721,26 +1749,14 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     document.body.classList.add('modal-open');
     uiSound('open', settings);
   }
-  function switchModal(toId, dir = 'fwd', sound = 'open') {
-    const prev = openModal;
-    const next = $(`#modal-${toId}`);
-    if (!prev || prev === next) { openM(toId); return; }
-    clearModalTrans();
-    closeSkillZoom(true);
-    leavingModal = prev;
-    prev.classList.remove('open');
-    prev.classList.add(dir === 'fwd' ? 'modal-leaving-fwd' : 'modal-leaving-back');
-    openModal = next;
-    next.classList.add('open', 'modal-steady', dir === 'fwd' ? 'modal-entering-fwd' : 'modal-entering-back');
-    document.body.classList.add('modal-open');
-    uiSound(sound, settings);
-    modalTransTimer = setTimeout(clearModalTrans, 260);
-  }
   function closeModal(silent) {
-    clearModalTrans();
+    clearTimeout(appPrewarmTimer); appPrewarmTimer = null;
     closeSkillZoom(true);
     if (!openModal) return;
-    if (openModal.id === 'modal-appearance') appPreview?.stop();
+    if (openModal.id === 'modal-character') {
+      appPreview?.stop();
+      if (charView !== 'char') setCharView('char');
+    }
     openModal.classList.remove('open');
     openModal = null;
     document.body.classList.remove('modal-open');
@@ -1803,19 +1819,21 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
         sel?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       });
     },
-    character() { setCharRole('player'); setCharPage(0); openM('character'); },
+    character() {
+      setCharRole('player'); setCharPage(0); setCharView('char'); openM('character');
+      // 打開角色視窗後背景預熱 3D 外觀預覽器（保持停止不耗能），點頭像時即刻顯示零卡頓
+      clearTimeout(appPrewarmTimer);
+      appPrewarmTimer = setTimeout(() => {
+        if (openModal?.id === 'modal-character' && !appPreview) ensureAppPreview();
+      }, 220);
+    },
     appearance() {
-      renderAppearance();
-      switchModal('appearance', 'fwd', 'open');
-      const P = getRoleProfile();
-      const opts = appearanceToPlayerOpts(settings[P.appKey]);
-      if (!appPreview && appCanvasEl) appPreview = createAppearancePreview(appCanvasEl, opts);
-      else appPreview?.update(opts);
-      appPreview?.start();
+      uiSound('select', settings);
+      setCharView('appearance');
     },
     appearanceBack() {
-      syncName(); syncCharacter(); renderSkills();
-      switchModal('character', 'back', 'close');
+      uiSound('close', settings);
+      setCharView('char');
     },
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
@@ -1838,7 +1856,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       if (el.dataset.action === 'togglePause' && performance.now() - lastPauseTouchAt < 350) return;
       actions[el.dataset.action]?.();
     } else if (e.target.classList.contains('modal')) {
-      if (openModal?.id === 'modal-appearance') actions.appearanceBack();
+      if (openModal?.id === 'modal-character' && charView === 'appearance') actions.appearanceBack();
       else closeModal();   // 點背景關閉
     }
   });
@@ -1922,7 +1940,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     }
     if (e.key === 'Escape') {
       if (zoomState) { closeSkillZoom(); return; }
-      if (openModal?.id === 'modal-appearance') { actions.appearanceBack(); return; }
+      if (openModal?.id === 'modal-character' && charView === 'appearance') { actions.appearanceBack(); return; }
       if (openModal) closeModal();
       else if (screen === 'modes') actions.home();
       // 按 Esc 時瀏覽器會先解除游標鎖定而自動暫停，同一下 Esc 不要又把它取消
@@ -1942,7 +1960,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
       if (!zoomState.locked) stepSkillZoom(e.key === 'ArrowRight' ? 1 : -1);
       return;
     }
-    if (openModal?.id === 'modal-character' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    if (openModal?.id === 'modal-character' && charView === 'char' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       const next = charPage + (e.key === 'ArrowRight' ? 1 : -1);
       if (next >= 0 && next < CHAR_PAGES.length) { uiSound('select', settings); setCharPage(next); }
       return;

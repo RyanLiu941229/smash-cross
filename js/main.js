@@ -1,18 +1,36 @@
 import * as THREE from 'three';
 import { crowdAmbience, setVolume, unlockAudio } from './ui/sound.js?v=4';
-import { createCourt } from './scene/court.js?v=8';
+import { createCourt } from './scene/court.js?v=9';
 import { createArena } from './scene/arena.js?v=9';
 import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=4';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=34';
+import { initUI } from './ui/menu.js?v=35';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=34';
+import { Match } from './game/match.js?v=35';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
 
+const setBoot = (pct) => {
+  const bar = document.getElementById('boot-bar-fill');
+  if (bar) bar.style.width = `${pct}%`;
+};
+const hideBoot = () => {
+  const sp = document.getElementById('boot-splash');
+  if (!sp || sp.dataset.done) return;
+  sp.dataset.done = '1';
+  setBoot(100);
+  requestAnimationFrame(() => {
+    sp.classList.add('done');
+    setTimeout(() => sp.remove(), 420);
+  });
+};
+setBoot(32);
+
 const initialMobile = isTouchDevice();
+// 與場館建置並行預抓角色模型與動作，縮短冷啟動等待
+const charsReady = loadCharacters();
 let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
 let lastSize = '';                         // 上次的畫布尺寸，沒變就不重設
 const canvas = document.getElementById('scene');
@@ -41,9 +59,11 @@ scene.add(sun);
 // 場景
 const arena = createArena(initialMobile);
 scene.add(arena.group);
-scene.add(createCourt(renderer));
+scene.add(createCourt(renderer, initialMobile));
+setBoot(66);
 
-await loadCharacters();      // 角色模型（失敗就用方塊人）
+await charsReady;      // 角色模型（失敗就用方塊人）
+setBoot(88);
 const initSettings = loadSettings();
 const me = createPlayer(appearanceToPlayerOpts(initSettings.playerAppearance));
 const mate = createPlayer(appearanceToPlayerOpts(initSettings.partnerAppearance));
@@ -157,7 +177,14 @@ function frame(now) {
   last = now;
   // 視窗開啟時暫停背景 3D 繪製，讓角色／難度／技能卡介面在手機與電腦都維持滿幀流暢
   if (!match.active && document.body.classList.contains('modal-open')) {
-    requestAnimationFrame(frame);
+    // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
+demo.update(0);
+rig.focusX = me.root.position.x;
+rig.focusZ = me.root.position.z;
+rig.update(0, window.innerWidth, window.innerHeight);
+renderer.render(scene, camera);
+hideBoot();
+requestAnimationFrame(frame);
     return;
   }
   time += dt;
@@ -176,8 +203,22 @@ function frame(now) {
   rig.update(dt, window.innerWidth, window.innerHeight);
   renderer.render(scene, camera);
   adaptQuality(dt);
-  requestAnimationFrame(frame);
+  // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
+demo.update(0);
+rig.focusX = me.root.position.x;
+rig.focusZ = me.root.position.z;
+rig.update(0, window.innerWidth, window.innerHeight);
+renderer.render(scene, camera);
+hideBoot();
+requestAnimationFrame(frame);
 }
+// 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
+demo.update(0);
+rig.focusX = me.root.position.x;
+rig.focusZ = me.root.position.z;
+rig.update(0, window.innerWidth, window.innerHeight);
+renderer.render(scene, camera);
+hideBoot();
 requestAnimationFrame(frame);
 
 // 方便在主控台除錯

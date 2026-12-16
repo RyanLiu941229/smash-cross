@@ -15,8 +15,10 @@ export const COURT = {
 const MAT_W = 8.2;   // 球場地墊（含外圍緩衝區）
 const MAT_L = 16.4;
 
-function courtTexture() {
-  return canvasTexture(1024, 2048, (ctx, w, h) => {
+function courtTexture(mobile = false) {
+  return canvasTexture(mobile ? 512 : 1024, mobile ? 1024 : 2048, (ctx) => {
+    if (mobile) ctx.scale(0.5, 0.5);
+    const w = 1024, h = 2048;
     const sx = w / MAT_W, sz = h / MAT_L;
     const px = (x) => (x + MAT_W / 2) * sx;
     const pz = (z) => (z + MAT_L / 2) * sz;
@@ -50,11 +52,12 @@ function courtTexture() {
       ctx.fillRect(x + 1, 0, 1, h);
     }
 
-    // 細緻防滑地墊顆粒（亮暗交錯，更有真實 PVC 材質感）
-    for (let i = 0; i < 12000; i++) {
-      ctx.fillStyle = i % 3 === 0 ? `rgba(0, 28, 20, ${Math.random() * 0.035})` : `rgba(255, 255, 255, ${Math.random() * 0.038})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
+    // 細緻防滑地墊顆粒（批次填色大幅縮短啟動繪製時間）
+    const grainN = mobile ? 1400 : 3200;
+    ctx.fillStyle = 'rgba(0, 28, 20, 0.025)';
+    for (let i = 0; i < grainN; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+    for (let i = 0; i < grainN; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
 
     // 地墊外緣細飾線
     ctx.strokeStyle = 'rgba(145, 232, 204, 0.22)';
@@ -235,10 +238,10 @@ function createNet() {
   return g;
 }
 
-export function createCourt(renderer) {
+export function createCourt(renderer, mobile = false) {
   const g = new THREE.Group();
 
-  const tex = courtTexture();
+  const tex = courtTexture(mobile);
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const matMaterial = new THREE.MeshPhongMaterial({
     color: '#ffffff',
