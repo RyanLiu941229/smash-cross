@@ -64,7 +64,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=36">
+<link rel="stylesheet" href="css/style.css?v=37">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -1435,6 +1435,8 @@
   </div>
 </div>
 <script>
+  // 安全保護：極端慢網或例外時避免載入畫面卡住畫面
+  setTimeout(() => { document.getElementById('boot-splash')?.classList.add('done'); }, 6000);
   // 直接點兩下 index.html（file://）時瀏覽器不准載入遊戲程式，改顯示說明
   if (location.protocol === 'file:') {
     document.addEventListener('DOMContentLoaded', () => {

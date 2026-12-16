@@ -354,7 +354,7 @@ body.rallying .hud-keys { opacity: 0; }
   opacity: 0; visibility: hidden; transition: opacity 0.16s, visibility 0.16s;
 }
 .pause.open { opacity: 1; visibility: visible; }
-.pause:not(.open) { pointer-events: none; }
+.pause:not(.open), .pause:not(.open) * { pointer-events: none !important; }
 .pause-box {
   width: min(380px, 90vw); display: flex; flex-direction: column; gap: 12px; padding: 22px 20px 24px; border-radius: 28px;
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.3);
@@ -370,7 +370,7 @@ body.rallying .hud-keys { opacity: 0; }
   background: rgba(8, 15, 42, 0.64);
   opacity: 0; visibility: hidden; transition: opacity 0.16s, visibility 0.16s; pointer-events: auto;
 }
-.modal:not(.open) { pointer-events: none; }
+.modal:not(.open), .modal:not(.open) * { pointer-events: none !important; visibility: hidden !important; }
 .modal.open { opacity: 1; visibility: visible; }
 .modal-box {
   width: min(520px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
@@ -3244,10 +3244,12 @@ body.doubles .hh-owner {
   position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0;
   transition: opacity 0.14s ease, visibility 0.14s ease;
 }
-#char-modal-box[data-view="char"] .char-view-main { opacity: 1; visibility: visible; pointer-events: auto; z-index: 2; }
-#char-modal-box[data-view="char"] .char-view-app { opacity: 0; visibility: hidden; pointer-events: none; z-index: 1; }
-#char-modal-box[data-view="appearance"] .char-view-main { opacity: 0; visibility: hidden; pointer-events: none; z-index: 1; }
-#char-modal-box[data-view="appearance"] .char-view-app { opacity: 1; visibility: visible; pointer-events: auto; z-index: 2; }
+#modal-character.open #char-modal-box[data-view="char"] .char-view-main { opacity: 1; visibility: visible; pointer-events: auto; z-index: 2; }
+#modal-character.open #char-modal-box[data-view="char"] .char-view-app { opacity: 0; visibility: hidden; pointer-events: none; z-index: 1; }
+#modal-character.open #char-modal-box[data-view="char"] .char-view-app * { pointer-events: none !important; visibility: hidden !important; }
+#modal-character.open #char-modal-box[data-view="appearance"] .char-view-main { opacity: 0; visibility: hidden; pointer-events: none; z-index: 1; }
+#modal-character.open #char-modal-box[data-view="appearance"] .char-view-main * { pointer-events: none !important; visibility: hidden !important; }
+#modal-character.open #char-modal-box[data-view="appearance"] .char-view-app { opacity: 1; visibility: visible; pointer-events: auto; z-index: 2; }
 #char-modal-box[data-view="char"] #char-back-btn { display: none; }
 .app-back-btn {
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px;
