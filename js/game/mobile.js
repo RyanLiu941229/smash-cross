@@ -112,9 +112,11 @@ export class AutoMover {
 
   onIncoming(pos, vel, speeds) {
     this.pts = [];
+    this.apex = pos.y;
     predict(pos, vel, {
       dt: 1 / 120,
       onStep: (p, v, t) => {
+        if (p.y > this.apex) this.apex = p.y;
         // 網前很貼網的小球（離網 0.1 m 也算）一樣要追
         if (p.z > 0.1 && v.y < 0 && p.y < 2.55 && p.y > 0.12) this.pts.push({ x: p.x, y: p.y, z: p.z, t });
         return false;
@@ -129,22 +131,28 @@ export class AutoMover {
 
   onSelfHit() { this.pts = null; this.plan = null; }
 
+  // 挑擊球點：能「走」到就走（不浪費體力），只有走路怎樣都趕不上、或走到時球已經快落地才奔跑
   pick() {
     if (!this.pts?.length) { this.plan = null; this.sprint = false; return; }
     const r = this.p.root.position;
     const { walk, sprint, reach = 1.0 } = this.speeds;
-    let pick = null, needSprint = false;
+    let walkPick = null, runPick = null;
     for (const q of this.pts) {
       const remain = q.t - this.elapsed - Math.max(0, this.delay);
       if (remain <= 0) continue;
       // 扣除角色實際可揮拍半徑，避免明明走得到卻白白衝刺耗體力
       const hitReach = reach + (q.y < 1.0 ? 0.25 : 0) - 0.15;
       const travel = Math.max(0, Math.hypot(q.x - 0.3 - r.x, q.z + 0.2 - r.z) - hitReach);
-      if (travel / walk <= remain - 0.04) { pick = q; needSprint = false; break; }
-      if (travel / sprint <= remain) { pick = q; needSprint = true; break; }
+      if (!walkPick && travel / walk <= remain - 0.04) walkPick = q;
+      if (!runPick && travel / sprint <= remain) runPick = q;
+      if (walkPick) break;
     }
+    let pick, needSprint;
+    // 走得到而且球還夠高（0.7 m 以上）→ 走；走過去球已經貼地、跑的話接得比較舒服 → 才跑
+    if (walkPick && (walkPick.y >= 0.7 || !runPick || runPick.y < 0.7)) { pick = walkPick; needSprint = false; }
+    else if (runPick) { pick = runPick; needSprint = true; }
     // 怎樣都趕不到：還是往最後的落點衝刺（夠近的話會自動魚躍救球）
-    if (!pick) { pick = this.pts[this.pts.length - 1]; needSprint = true; }
+    else { pick = this.pts[this.pts.length - 1]; needSprint = true; }
     this.plan = pick;
     this.sprint = needSprint;
   }
@@ -176,20 +184,22 @@ export class AutoMover {
     return { x: (dx / d) * k, z: (dz / d) * k, sprint };
   }
 
-  // 球到了預定擊球高度就出手
-  wantsHit(y) {
-    if (!this.plan) return y < 1.3;
-    return y <= this.plan.y + 0.08;
+  // 球到了預定擊球高度就出手（自動起跳時，擊球點跟著跳起來的高度往上）
+  wantsHit(y, jumpY = 0) {
+    if (!this.plan) return y < 1.3 + jumpY;
+    return y <= this.plan.y + jumpY + 0.08;
   }
 }
 
 // 滑動 → 球路與落點。rel = 擊球點相對身高的高度，hitterZ = 玩家所在深度
-export function touchShot(swipe, rel, hitterZ, y = 2.5) {
+export function touchShot(swipe, rel, hitterZ, y = 2.5, jumping = false) {
   const { dir, sx, m } = swipe;
   const front = Math.abs(hitterZ) < 2.8;
   let type, depth;
   if (dir === 'up') {
-    if (rel >= 1.75) {
+    // 自動起跳在空中：快速往上撥 = 跳殺（長短決定深淺）；慢推一樣是長球
+    if (jumping && rel >= 1.75 && swipe.fast) { type = 'jumpSmash'; depth = 2.3 + m * 3.2; }
+    else if (rel >= 1.75) {
       // 頭頂的球：站在底線（被動）就打高遠；網前只比網高一點的球壓不下去，改推後場；其他殺球
       if (hitterZ < 2.4 && y < 2.05) { type = 'lift'; depth = 4.7 + m * 1.75; }
       // 慢慢往上推 = 高遠球；快速一撥 = 殺球（短撥點殺、長撥重殺）

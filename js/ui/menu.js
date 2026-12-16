@@ -6,7 +6,7 @@ import {
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
 } from '../config.js?v=28';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang } from './i18n.js?v=29';
+import { t, applyLang } from './i18n.js?v=30';
 
 // 選單、難度、設定、操作手冊
 export function initUI({ onStart, onBack, onPause, onSettings }) {

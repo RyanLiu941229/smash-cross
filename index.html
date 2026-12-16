@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A 3D cartoon badminton game played against a computer opponent in a colourful arena. On a computer you move with the keyboard and aim with the mouse; on a phone held upright the player runs automatically and you swipe up to smash or lift and swipe down to drop. Six difficulty levels including a custom one, a control manual and endless rally-point scoring.">
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/style.css?v=30">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -618,7 +618,7 @@
             <h3>角色自動跑，玩家只管滑</h3>
             <ol class="steps">
               <li><b>直著拿</b><span>手機打開就會自動切成觸控玩法</span></li>
-              <li><b>看球</b><span>角色會自己跑到球的位置，不用操作移動</span></li>
+              <li><b>看球</b><span>角色會自己走到球的位置，不用操作移動；球太遠走不到才會奔跑</span></li>
               <li><b>滑一下</b><span>球飛過來時，在畫面<b>任何地方</b>用手指滑一下就會出手</span></li>
             </ol>
             <p class="note">往上滑是重擊（殺球、長球、挑球），往下滑是輕擊（吊球、放網）。方向照手指，長短決定深淺。</p>
@@ -633,10 +633,16 @@
             <h3>手勢對應的球路</h3>
             <table class="shots">
               <thead><tr><th>手勢</th><th>球在頭頂</th><th>球在胸口以下</th></tr></thead>
-              <tr><td><b class="tag t-red">往上快撥</b></td><td>殺球（短撥 = 點殺、長撥 = 重殺）</td><td>挑球（中場胸口高 = 平抽）</td></tr>
+              <tr><td><b class="tag t-red">往上快撥</b></td><td>殺球（短撥 = 點殺、長撥 = 重殺；跳起來時 = 跳殺）</td><td>挑球（中場胸口高 = 平抽）</td></tr>
               <tr><td><b class="tag t-blue">往上慢推</b></td><td>長球</td><td>挑球</td></tr>
-              <tr><td><b class="tag t-green">往下滑</b></td><td>吊球</td><td>放網／擋網</td></tr>
+              <tr><td><b class="tag t-green">往下滑</b></td><td>吊球（跳起來時 = 跳吊）</td><td>放網／擋網</td></tr>
             </table>
+            <h3>自動奔跑與起跳</h3>
+            <ul>
+              <li><b>奔跑</b>：走得到就用走的，球太遠、走過去會來不及才會自動奔跑（奔跑耗體力）</li>
+              <li><b>起跳</b>：高球（長球、挑球、高發球）落到中後場，角色已經走到位、時間充裕、體力 40 以上，就會<b>自動跳起來</b>；這時快撥 = <b>跳殺</b>、往下滑 = <b>跳吊</b></li>
+              <li>剛趕到、要奔跑、球太低或體力不夠時不會跳；球還沒到就已經慢推（長球）也不會跳，省體力</li>
+            </ul>
             <h3>落點</h3>
             <ul>
               <li><b>方向</b>：球照手指的方向飛；直直滑就沿著球場直線打，斜太多會出界。吊球、放網的左右會比手指收一點</li>
@@ -1013,7 +1019,7 @@
             <h3>Your player runs, you just swipe</h3>
             <ol class="steps">
               <li><b>Hold it upright</b><span>Touch controls switch on automatically on a phone</span></li>
-              <li><b>Watch</b><span>Your player runs to the shuttle by itself</span></li>
+              <li><b>Watch</b><span>Your player walks to the shuttle by itself and only runs when it is too far to walk</span></li>
               <li><b>Swipe</b><span>When the shuttle comes, swipe <b>anywhere</b> on the screen to hit</span></li>
             </ol>
             <p class="note">Swipe up for power shots (smash, clear, lift), down for soft shots (drop, net shot). Direction follows your finger; length sets the depth.</p>
@@ -1028,10 +1034,16 @@
             <h3>Gestures and shots</h3>
             <table class="shots">
               <thead><tr><th>Gesture</th><th>Overhead</th><th>Below chest</th></tr></thead>
-              <tr><td><b class="tag t-red">Quick flick up</b></td><td>Smash (short = half smash, long = full smash)</td><td>Lift (chest height mid-court = drive)</td></tr>
+              <tr><td><b class="tag t-red">Quick flick up</b></td><td>Smash (short = half smash, long = full smash; in the air = jump smash)</td><td>Lift (chest height mid-court = drive)</td></tr>
               <tr><td><b class="tag t-blue">Slow push up</b></td><td>Clear</td><td>Lift</td></tr>
-              <tr><td><b class="tag t-green">Swipe down</b></td><td>Drop</td><td>Net shot / block</td></tr>
+              <tr><td><b class="tag t-green">Swipe down</b></td><td>Drop (in the air = jump drop)</td><td>Net shot / block</td></tr>
             </table>
+            <h3>Auto run and jump</h3>
+            <ul>
+              <li><b>Run</b>: the player walks whenever walking is fast enough, and only runs when the shuttle is too far (running costs stamina)</li>
+              <li><b>Jump</b>: when a high shuttle (clear, lift, high serve) comes down mid or deep court, and the player is already in place with time to spare and at least 40 stamina, it <b>jumps automatically</b>. Flick up = <b>jump smash</b>, swipe down = <b>jump drop</b></li>
+              <li>No jump when the player only just got there, has to run, the shuttle is too low or stamina is short. If you already pushed slowly (clear), it does not jump, to save stamina</li>
+            </ul>
             <h3>Where it lands</h3>
             <ul>
               <li><b>Direction</b>: the shuttle follows your finger. Straight swipes go down the line; too diagonal goes out. Drops and net shots turn a little less than your finger</li>
@@ -1245,7 +1257,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=29"></script></script>
+<script type="module" src="js/main.js?v=30"></script></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

@@ -3035,3 +3035,16 @@ button.mode-main:hover { filter: brightness(1.05); }
   }
   .pause-box h2 { font-size: 36px; margin-bottom: 4px; }
 }
+
+/* 手機：技能狀態欄固定尺寸（名稱、數字怎麼變都不會讓卡片忽大忽小、整排跳動） */
+@media (max-width: 640px) {
+  .hud-wing { min-width: 0; }
+  .hud-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 186px; flex-wrap: nowrap; }
+  .hud-skills-cpu { justify-self: end; }
+  .hs-chip { width: auto; min-width: 0; height: 24px; box-sizing: border-box; padding: 0 6px; justify-content: flex-start; overflow: hidden; }
+  .hs-ic { flex: none; }
+  .hs-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .hs-prog { flex: none; min-width: 2.7em; text-align: right; white-space: nowrap; }
+  /* 尚未觸發的被動技能保留位置（隱形），出現／消失時不會讓整排換行跳動 */
+  .hs-chip.hidden-status { display: flex; visibility: hidden; }
+}

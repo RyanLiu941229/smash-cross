@@ -7,8 +7,8 @@ import { COURT } from '../scene/court.js?v=8';
 import { CameraRig } from '../scene/camera.js?v=4';
 import { BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX, getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard, sanitizePlayerBuild, buildCpuAI, applyStatDelta } from '../config.js?v=28';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=29';
-import { AutoMover, touchShot } from './mobile.js?v=27';
+import { t } from '../ui/i18n.js?v=30';
+import { AutoMover, touchShot } from './mobile.js?v=30';
 
 const DT = 1 / 120;
 const REACH = 1.0;                 // 揮拍可及的水平半徑（公尺）
@@ -1235,14 +1235,10 @@ export class Match {
     else regen = (this.speeds.me < 1 ? STAM.regenStill : STAM.regenMove) * this.pMods.staminaRegen;
     this.stamina = THREE.MathUtils.clamp(this.stamina + regen * dt, 0, 100);
 
-    const jumpCost = STAM.jump * this.pMods.staminaDrain * (this.hasPassive('me', 'skywalker') ? 0.5 : 1);
-    if (e.jump && !inServe && this.jump.me.y <= 0 && this.stamina >= jumpCost) {
-      this.jump.me.vy = 3.4 * this.pMods.jumpVel;
-      sfx('jump', this.settings, { x: me.x, z: me.z });
-      this.stamina -= jumpCost;
-    }
+    if (e.jump && !inServe) this.playerJump();
 
     if (this.touchMode) {
+      this.tryAutoJump();
       if (this.touchSwing) {
         this.touchSwing.t += dt;
         if (this.touchSwing.t > 1.6) { this.touchSwing = null; this.P.me.setWindup(false); }   // 滑太早，過期
@@ -1367,6 +1363,37 @@ export class Match {
     this.cpuStamina = THREE.MathUtils.clamp(this.cpuStamina + cpuRegen * dt, 0, 100);
     this.tryCpuJump();
     this.cpuAI.jumpY = this.jump.cpu.y;
+  }
+
+  playerJump() {
+    const me = this.P.me.root.position;
+    const jumpCost = STAM.jump * this.pMods.staminaDrain * (this.hasPassive('me', 'skywalker') ? 0.5 : 1);
+    if (this.jump.me.y > 0 || this.jump.me.vy > 0 || this.stamina < jumpCost) return false;
+    this.jump.me.vy = 3.4 * this.pMods.jumpVel;
+    sfx('jump', this.settings, { x: me.x, z: me.z });
+    this.stamina -= jumpCost;
+    return true;
+  }
+
+  // 手機：高球（長球、挑球、高發球）落到中後場，角色已經走到位、時間充裕、體力夠 → 自動起跳，
+  // 讓玩家在空中快撥 = 跳殺、往下滑 = 跳吊。時機不好（剛趕到、要衝刺、球太低太平、體力不足）就不跳。
+  // 玩家已經慢推（長球）就不跳，省體力。每一球只決定一次。
+  tryAutoJump() {
+    if (this.autoJump !== 'pending') return;
+    if (this.state !== 'rally' || !this.flight || this.lastHitter !== 'cpu' || this.dive.me) { this.autoJump = 'no'; return; }
+    const plan = this.auto.plan;
+    if (!plan || this.auto.delay > 0 || this.vel.y >= 0) return;
+    if ((this.auto.apex ?? 0) < 4 || plan.y < 2.1 || plan.z < 2.4 || plan.z > 5.6) { this.autoJump = 'no'; return; }
+    const sw = this.touchSwing;
+    if (sw && sw.dir === 'up' && !sw.fast) { this.autoJump = 'no'; return; }
+    const p = predictAtHeight(this.pos, this.vel, plan.y + 0.5);
+    if (!p || p.t > 0.3) return;                       // 還太早，等球再掉一點
+    this.autoJump = 'no';
+    if (p.t < 0.2) return;                             // 太晚了，跳起來會揮空
+    const r = this.P.me.root.position;
+    const inPlace = Math.hypot(plan.x - 0.3 - r.x, plan.z + 0.2 - r.z) < 0.45 && !this.auto.sprint;
+    if (!inPlace || this.exhausted || this.stamina < 40) return;
+    if (this.playerJump()) this.autoJump = 'yes';
   }
 
   // 電腦起跳：高球往下掉到它的頭頂擊球點前，算好時間起跳，在跳到最高點附近出手
@@ -1556,8 +1583,8 @@ export class Match {
   }
 
   // 依滑動算出「會打出什麼球、落在哪」（擊球和預覽共用）
-  touchPlan(sw, rel, hitterZ, y) {
-    const pick = touchShot(sw, rel, hitterZ, y);
+  touchPlan(sw, rel, hitterZ, y, jumping = false) {
+    const pick = touchShot(sw, rel, hitterZ, y, jumping);
     pick.target.z = THREE.MathUtils.clamp(pick.target.z, RALLY_AIM.minZ, RALLY_AIM.maxZ);
     pick.depth = -pick.target.z;
     pick.target.x = this.swipeTargetX({ ...sw, depth: pick.depth }, pick.type);
@@ -1580,7 +1607,7 @@ export class Match {
     const plan = this.auto.plan;
     const y = plan ? plan.y : this.pos.y;
     const hz = plan ? plan.z + 0.2 : this.P.me.root.position.z;
-    const pick = this.touchPlan(plan ? { ...s, fromX: plan.x, fromZ: plan.z } : s, y - this.jump.me.y, hz, y);
+    const pick = this.touchPlan(plan ? { ...s, fromX: plan.x, fromZ: plan.z } : s, y, hz, y, this.jump.me.y > 0.15);
     let t = pick.target;
     if (plan && ['smash', 'halfSmash', 'jumpSmash', 'drive'].includes(pick.type)) {
       const sol = executeShot({ ...pick, from: new THREE.Vector3(plan.x, plan.y, plan.z), charge: s.power,
@@ -1604,7 +1631,8 @@ export class Match {
     this.touchSwing = null;
     const rel = this.pos.y - this.jump.me.y;
     const hitterZ = this.P.me.root.position.z;
-    const pick = this.touchPlan(sw, rel, hitterZ, this.pos.y);
+    const jumping = this.jump.me.y > 0.15;
+    const pick = this.touchPlan(sw, rel, hitterZ, this.pos.y, jumping);
     // 時機：球到之前 0.4 秒內滑 → PERFECT，再早一點 → GOOD，太早 → EARLY（手機角色會自動在球到時出手，所以不會 LATE）
     const quality = sw.t < 0.4 * this.pMods.timingMul ? 'perfect' : sw.t < 0.9 * this.pMods.timingMul ? 'good' : 'early';
     this.P.me.setWindup(false);
@@ -1621,6 +1649,7 @@ export class Match {
       if (!soft || Math.abs(res.landing.z) >= Math.abs(pick.target.z) - 0.5) break;
       mult *= 1.12;
     }
+    if (jumping && pick.type === 'drop') res.name = '跳吊';
     this.launch('me', res, quality);
   }
 
@@ -1679,7 +1708,7 @@ export class Match {
     const meIn = this.reachable('me');
     this.inZone = meIn ? this.inZone + dt : 0;
 
-    if (meIn && this.touchSwing && (this.auto.wantsHit(this.pos.y) || this.pos.y < 0.45 || this.inZone > 0.45)) {
+    if (meIn && this.touchSwing && (this.auto.wantsHit(this.pos.y, this.jump.me.y) || this.pos.y < 0.45 || this.inZone > 0.45)) {
       this.hitTouch();
       return;
     }
@@ -1761,6 +1790,7 @@ export class Match {
       this.cpuAI.onSelfHit();
       if (this.touchMode) {
         const fx = staminaEffect(this.stamina);
+        this.autoJump = 'pending';
         this.auto.onIncoming(this.pos, this.vel, {
           walk: WALK * this.pMods.moveSpeed * fx.move,
           sprint: SPRINT * this.pMods.moveSpeed * fx.move,

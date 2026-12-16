@@ -6,10 +6,10 @@ import { createPlayer } from './scene/player.js?v=4';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=4';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=29';
+import { initUI } from './ui/menu.js?v=30';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=29';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=27';
+import { Match } from './game/match.js?v=30';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=30';
 
 const initialMobile = isTouchDevice();
 let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
