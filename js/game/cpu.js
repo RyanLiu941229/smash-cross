@@ -38,6 +38,10 @@ export class Cpu {
     this.exhausted = false;
     this.receivingServe = false;
     this.chasing = true;
+    this.swingDelay = 0;
+    this.reactBeat = false;
+    this.whiffed = false;
+    this.jammed = false;
     this.vx = 0; this.vz = 0;
   }
 
@@ -60,10 +64,13 @@ export class Cpu {
   // - 一般誤差：讀球能力（read）越差越大
   // - 假動作：吊球／放網／擋網和高遠／挑／平抽的出手動作很像，
   //   電腦一開始會以為是深球，往後場移動，等看清楚時可能已經來不及
-  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false, chase = true } = {}) {
+  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false, chase = true, quality = 'good' } = {}) {
     this.receivingServe = serve;
     this.chasing = chase;
     this.leave = !!(landing && box && this.judgeOut(landing, box));
+    this.reactBeat = false;
+    this.whiffed = false;
+    this.jammed = false;
     this.pts = [];
     predict(pos, vel, {
       dt: 1 / 120,
@@ -84,7 +91,61 @@ export class Cpu {
     this.elapsed = 0;
     this.replan = 0;
     this.delay = this.d.reaction;
+    this.swingDelay = serve ? 0 : this.d.reaction * 0.75;
     this.pickTarget();
+
+    // 高速／刁鑽／追身球反應判定（完全依「反應」能力與當下體力決定能否接住）
+    if (!serve && !this.leave && this.pts.length) {
+      const v0 = Math.hypot(vel.x, vel.y, vel.z);
+      const land = landing || this.pts[this.pts.length - 1];
+      const arriveT = this.target ? this.target.t : this.pts[this.pts.length - 1].t;
+      const fastAttack = shotType === 'jumpSmash' || shotType === 'smash' || shotType === 'halfSmash' || shotType === 'drive';
+      const me = this.p.root.position;
+      const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
+      const spdF = Math.max(0, Math.min(1.2, (v0 - 26) / 34));
+      const timeF = Math.max(0, Math.min(1.05, (0.62 - arriveT) / 0.40));
+
+      // 刁鑽因素：追身殺腳邊 + 貼邊線 + 大角度斜線 + 抓反方向（逆向位移） + PERFECT 時機品質
+      const dMe = Math.hypot(land.x - me.x, land.z - me.z);
+      const bodyJam = (fastAttack && v0 >= 28 && dMe < 0.95)
+        ? Math.max(0, 0.26 * (1 - Math.abs(dMe - 0.30) / 0.70))
+        : 0;
+      const edgeDist = Math.max(0, hw - Math.abs(land.x));
+      const edgeF = edgeDist < 0.60 ? 0.28 * (1 - edgeDist / 0.60) : 0;
+      const angleRatio = Math.abs(land.x - pos.x) / Math.max(2.2, Math.abs(land.z - pos.z));
+      const crossF = angleRatio > 0.38 ? Math.min(0.24, (angleRatio - 0.38) * 0.55) : 0;
+      let wrongFootF = 0;
+      const curSp = Math.hypot(this.vx, this.vz);
+      if (curSp > 1.1 && dMe > 0.35) {
+        const dot = (this.vx * (land.x - me.x) + this.vz * (land.z - me.z)) / (curSp * dMe);
+        if (dot < -0.35) wrongFootF = Math.min(0.30, (-dot - 0.35) * 0.48 * Math.min(1, curSp / 3.2));
+      }
+      const qualF = quality === 'perfect' ? 0.12 : (quality === 'early' || quality === 'late') ? -0.14 : 0;
+
+      let threat = 0;
+      if (fastAttack) {
+        threat = spdF * 0.44 + timeF * 0.30 + (bodyJam + edgeF + crossF + wrongFootF + qualF) * 0.52;
+      } else if (soft && wrongFootF + edgeF > 0.28 && arriveT < 0.60) {
+        threat = (wrongFootF + edgeF) * 0.62 + timeF * 0.18;
+      }
+
+      if (threat > 0.28) {
+        const effReact = this.d.read * (0.80 + 0.20 * (this.staminaMul ?? 1));
+        const missThresh = 0.28 + effReact * 0.68;
+        if (threat > missThresh) {
+          const missProb = Math.min(0.78, (threat - missThresh) * 1.15);
+          if (Math.random() < missProb) {
+            this.reactBeat = true;
+            // 反應不及：明顯慢半拍，留到球飛過身邊時才揮空
+            this.delay = Math.max(this.delay, Math.min(0.45, arriveT * 0.72));
+          } else {
+            this.jammed = true;
+          }
+        } else if (threat > missThresh - 0.12) {
+          this.jammed = true;
+        }
+      }
+    }
   }
 
   // 從真實軌跡裡挑一個「現在出發還趕得到」的最早擊球點（走得到就不衝刺，趕不到才衝刺）
@@ -118,10 +179,15 @@ export class Cpu {
     this.plan = { x: q.x + this.offset.x * f, z: q.z + this.offset.z * f, y: q.y };
   }
 
-  onSelfHit() { this.receivingServe = false; this.plan = null; this.target = null; this.pts = null; this.delay = 0.15; this.leave = false; this.sprinting = false; }
+  onSelfHit() {
+    this.receivingServe = false; this.plan = null; this.target = null; this.pts = null;
+    this.delay = 0.15; this.swingDelay = 0; this.leave = false; this.sprinting = false;
+    this.reactBeat = false; this.whiffed = false; this.jammed = false;
+  }
 
   move(dt, limits, partnerPos = null) {
     const pos = this.p.root.position;
+    if (this.swingDelay > 0) this.swingDelay = Math.max(0, this.swingDelay - dt);
     let tx = this.basePos.x, tz = this.basePos.z;
     if (this.pts) {
       this.elapsed += dt;
@@ -185,9 +251,19 @@ export class Cpu {
   }
 
   wantsToHit(shuttleY) {
-    if (this.leave) return false;
+    if (this.leave || this.reactBeat || this.swingDelay > 0) return false;
     if (!this.plan) return shuttleY < 1.2;
     return shuttleY <= this.plan.y + 0.08 + (this.jumpY ?? 0) || shuttleY < 0.45;
+  }
+
+  // 反應不及被殺穿時，球逼近身邊仍做出晚半拍的揮空動作（視覺上更自然）
+  tryLateWhiff(shuttlePos) {
+    if (!this.reactBeat || this.whiffed) return;
+    const p = this.p.root.position;
+    if (shuttlePos.y < 0.6 && Math.hypot(shuttlePos.x - p.x, shuttlePos.z - p.z) < 1.35) {
+      this.whiffed = true;
+      this.p.strike('under');
+    }
   }
 
   chooseShot(shuttle, opponentPositions, relHeight, jumping = false) {
@@ -244,11 +320,22 @@ export class Cpu {
       type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4);
     }
     const q = Math.random();
-    const quality = q < d.perfectRate ? 'perfect' : q < 1 - (d.lateRate ?? 0.05) ? 'good' : 'late';
+    let quality = q < d.perfectRate ? 'perfect' : q < 1 - (d.lateRate ?? 0.05) ? 'good' : 'late';
+    let extraError = 0;
+    // 被高速／刁鑽殺球壓迫勉強救起：強制轉為被動回球（LATE + 偏移較大）
+    if (this.jammed) {
+      this.jammed = false;
+      quality = 'late';
+      extraError = 0.32;
+      if (type === 'drive' || type === 'smash' || type === 'jumpSmash') {
+        type = Math.random() < 0.65 ? 'lift' : 'block';
+        depth = type === 'lift' ? rand(4.2, 5.6) : rand(1.3, 2.5);
+      }
+    }
     const margin = Math.min(1.1, 0.15 + QUALITY[quality].error * this.mods.errorMul * 0.7);
     x = Math.max(-(hw - margin), Math.min(hw - margin, x));
     depth = Math.min(depth, COURT.halfLength - margin);
-    return { type, target: { x, y: 0, z: targetSide * depth }, charge: rand(0.5, 1), quality, extraError: 0 };
+    return { type, target: { x, y: 0, z: targetSide * depth }, charge: rand(0.5, 1), quality, extraError };
   }
 
   chooseServe(server) {

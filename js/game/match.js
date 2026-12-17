@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=5';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
-import { Cpu } from './cpu.js?v=34';
-import { Fx } from './fx.js?v=5';
+import { Cpu } from './cpu.js?v=35';
+import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
 import {
@@ -1181,6 +1181,7 @@ export class Match {
 
     this.mv.x = this.mv.z = 0;
     this.holdShuttle();
+    this.fx.setSelfMark(this.P.me.root.position, this.doubles);
     document.body.classList.add('in-match');
 
     if (this.server === 'me') {
@@ -1236,6 +1237,7 @@ export class Match {
       this.fx.setAim(this.aimPoint, !this.paused && this.state === 'rally');
     }
     this.fx.setZone(this.P.me.root.position, this.zoneLevel());
+    this.fx.setSelfMark(this.P.me.root.position, this.doubles);
 
     this.fx.setShuttleHint(this.pos, this.flight);
     if (this.landingTime) this.fx.setLandingCountdown((this.landingTime - this.flightTime) / this.landingTime);
@@ -1730,6 +1732,7 @@ export class Match {
     const p = this.pos.y > 0.25 ? predictAtHeight(this.pos, this.vel, 0.25) : { x: this.pos.x, z: this.pos.z, t: 0 };
     if (!p || p.t > 0.45) return;
 
+    if (who !== 'me' && this.ais[who]?.reactBeat) return;
     const r = this.P[who].root.position;
     const f = -sgn;
     const dx = p.x - r.x, dz = p.z - (r.z + f * 0.2);
@@ -2040,12 +2043,15 @@ export class Match {
     }
 
     // AI 隊友擊球（玩家優先：球不在玩家擊球範圍、且輪到隊友負責或緊急低球救球才出手）
-    if (this.doubles && this.reachable('mate') && this.ais.mate.wantsToHit(this.pos.y)) {
-      const meDist = Math.hypot(this.pos.x - this.P.me.root.position.x, this.pos.z - this.P.me.root.position.z);
-      const emergency = !meIn && this.pos.y < 0.72 && meDist > 1.35;
-      if (this.blueClaimer === 'mate' || emergency) {
-        this.executeAiHit('mate');
-        return;
+    if (this.doubles && this.ais.mate) {
+      this.ais.mate.tryLateWhiff(this.pos);
+      if (this.reachable('mate') && this.ais.mate.wantsToHit(this.pos.y)) {
+        const meDist = Math.hypot(this.pos.x - this.P.me.root.position.x, this.pos.z - this.P.me.root.position.z);
+        const emergency = !meIn && this.pos.y < 0.72 && meDist > 1.35;
+        if (this.blueClaimer === 'mate' || emergency) {
+          this.executeAiHit('mate');
+          return;
+        }
       }
     }
 
@@ -2055,7 +2061,9 @@ export class Match {
       : ['cpu'];
     for (const cWho of cpuList) {
       const ai = this.ais[cWho];
-      if (!ai || !this.reachable(cWho) || !ai.wantsToHit(this.pos.y)) continue;
+      if (!ai) continue;
+      ai.tryLateWhiff(this.pos);
+      if (!this.reachable(cWho) || !ai.wantsToHit(this.pos.y)) continue;
       if (!this.doubles || cWho === this.redClaimer || this.pos.y < 0.85) {
         this.executeAiHit(cWho);
         return;
@@ -2113,8 +2121,8 @@ export class Match {
     if (oppTeam === 'cpu') {
       if (!this.doubles) {
         this.redClaimer = 'cpu';
-        this.ais.cpu.onOpponentHit(this.pos, this.vel, res.type, { landing: res.landing, box: this.judgeBox('cpu'), serve: !!this.serveLaunch, chase: true });
-        this.aiDiveOK.cpu = !this.ais.cpu.leave && Math.random() < 0.1 + this.ais.cpu.d.read * 0.88;
+        this.ais.cpu.onOpponentHit(this.pos, this.vel, res.type, { landing: res.landing, box: this.judgeBox('cpu'), serve: !!this.serveLaunch, chase: true, quality });
+        this.aiDiveOK.cpu = !this.ais.cpu.leave && !this.ais.cpu.reactBeat && Math.random() < 0.1 + this.ais.cpu.d.read * 0.88;
       } else {
         if (this.serveLaunch) {
           this.redClaimer = this.receiver;
@@ -2126,8 +2134,8 @@ export class Match {
         const jBox = this.judgeBox('cpu');
         for (const cWho of ['cpu', 'cpu2']) {
           const chase = cWho === this.redClaimer;
-          this.ais[cWho].onOpponentHit(this.pos, this.vel, res.type, { landing: res.landing, box: jBox, serve: !!this.serveLaunch, chase });
-          this.aiDiveOK[cWho] = chase && !this.ais[cWho].leave && Math.random() < 0.1 + this.ais[cWho].d.read * 0.88;
+          this.ais[cWho].onOpponentHit(this.pos, this.vel, res.type, { landing: res.landing, box: jBox, serve: !!this.serveLaunch, chase, quality });
+          this.aiDiveOK[cWho] = chase && !this.ais[cWho].leave && !this.ais[cWho].reactBeat && Math.random() < 0.1 + this.ais[cWho].d.read * 0.88;
         }
       }
     } else {
@@ -2144,9 +2152,9 @@ export class Match {
         }
         const mateChase = this.blueClaimer === 'mate';
         this.ais.mate.onOpponentHit(this.pos, this.vel, res.type, {
-          landing: res.landing, box: this.judgeBox('me'), serve: !!this.serveLaunch, chase: mateChase,
+          landing: res.landing, box: this.judgeBox('me'), serve: !!this.serveLaunch, chase: mateChase, quality,
         });
-        this.aiDiveOK.mate = mateChase && !this.ais.mate.leave && Math.random() < 0.12 + this.ais.mate.d.read * 0.85;
+        this.aiDiveOK.mate = mateChase && !this.ais.mate.leave && !this.ais.mate.reactBeat && Math.random() < 0.12 + this.ais.mate.d.read * 0.85;
       }
       if (this.touchMode) {
         const fx = staminaEffect(this.stamina.me);

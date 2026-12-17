@@ -44,6 +44,28 @@ export class Fx {
     this.zone.position.y = 0.019;
     this.group.add(this.zone);
 
+    // 雙打玩家腳下標示圈（一眼辨識哪位是自己，內圈位於擊球範圍圈內不互相干擾）
+    this.selfMark = new THREE.Group();
+    this.selfMark.add(ring(0.0, 0.45, '#38bdf8', 0.14));
+    this.selfMark.add(ring(0.45, 0.54, '#ffe047', 0.92));
+    this.selfMark.add(ring(0.54, 0.62, '#38bdf8', 0.36));
+    const triShape = new THREE.Shape();
+    triShape.moveTo(0, 0.16);
+    triShape.lineTo(-0.14, -0.08);
+    triShape.lineTo(0.14, -0.08);
+    triShape.closePath();
+    const chevron = new THREE.Mesh(
+      new THREE.ShapeGeometry(triShape),
+      new THREE.MeshBasicMaterial({ color: '#ffe047', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    chevron.rotation.x = -Math.PI / 2;
+    chevron.position.set(0, 0.001, -0.66);
+    chevron.renderOrder = 2;
+    this.selfMark.add(chevron);
+    this.selfMark.position.y = 0.016;
+    this.selfMark.visible = false;
+    this.group.add(this.selfMark);
+
     // 拖尾
     this.trailN = 22;
     this.trailPts = [];
@@ -166,6 +188,11 @@ export class Fx {
     m.color.set(level === 2 ? '#7dff6a' : '#ffd84a');
   }
 
+  setSelfMark(pos, visible) {
+    this.selfMark.visible = !!visible;
+    if (visible && pos) this.selfMark.position.set(pos.x, 0.016, pos.z);
+  }
+
   resetTrail() {
     this.trailPts.length = 0;
     const pos = this.trail.geometry.attributes.position;
@@ -184,6 +211,7 @@ export class Fx {
     this.glow.visible = false;
     this.dropLine.visible = false;
     this.groundMark.visible = false;
+    this.selfMark.visible = false;
     this.zone.material.opacity = 0;
   }
 
@@ -195,6 +223,7 @@ export class Fx {
     this.aim.scale.setScalar(s);
     this.aim.rotation.y += dt * 0.8;
     if (this.landing.visible) this.landing.scale.setScalar(1 + Math.sin(this.time * 9) * 0.08);
+    if (this.selfMark.visible) this.selfMark.scale.setScalar(1 + Math.sin(this.time * 4.5) * 0.035);
 
     if (moving) {
       this.trailPts.unshift(shuttlePos.clone());

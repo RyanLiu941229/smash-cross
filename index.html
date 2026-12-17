@@ -63,7 +63,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/style.css?v=40">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -888,7 +888,7 @@
               <h3>五項能力值影響一覽</h3>
               <table class="keys">
                 <tr><td><b class="tag t-purple">耐力</b></td><td>減少衝刺、跳躍、魚躍與擊球的體力消耗，並加快站立、走動與死球時的體力回復。</td></tr>
-                <tr><td><b class="tag t-yellow">反應</b></td><td>放寬 PERFECT／GOOD 擊球時機窗、擴大揮拍與魚躍救球範圍、縮短魚躍起身時間（手機模式亦加快自動跑位反應）。</td></tr>
+                <tr><td><b class="tag t-yellow">反應</b></td><td>放寬 PERFECT／GOOD 擊球時機窗、擴大揮拍與魚躍救球範圍、縮短魚躍起身時間；對 AI 與雙打隊友則同時決定面對高速殺球、貼線與追身球時的接殺成功率（手機模式亦加快自動跑位反應）。</td></tr>
                 <tr><td><b class="tag t-blue">速度</b></td><td>提高基礎走路與衝刺跑速、加快起步與急停加速，並小幅提升魚躍滑行速度。</td></tr>
                 <tr><td><b class="tag t-red">力量</b></td><td>增強各種球路的出球速度、提高跳殺起跳初速，並加快左鍵蓄力條充能速度。</td></tr>
                 <tr><td><b class="tag t-green">控制</b></td><td>縮小擊球落點誤差，並讓吊球／放網過網弧線更低、更貼網。</td></tr>
@@ -1446,7 +1446,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=37"></script>
+<script type="module" src="js/main.js?v=39"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {
