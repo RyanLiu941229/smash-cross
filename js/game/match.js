@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=5';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
 import { Cpu } from './cpu.js?v=34';
-import { Fx } from './fx.js?v=4';
+import { Fx } from './fx.js?v=5';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
 import {
@@ -203,6 +203,24 @@ export class Match {
     if (this.P.mate) this.P.mate.root.rotation.y = 0;
     this.P.cpu.root.rotation.y = Math.PI;
     if (this.P.cpu2) this.P.cpu2.root.rotation.y = Math.PI;
+    for (const k of ['me', 'mate', 'cpu', 'cpu2']) {
+      if (!this.P[k]) continue;
+      this.P[k].setJump(0);
+      this.P[k].setWindup(false);
+      this.P[k].setDive(0);
+    }
+
+    const pop = $('#popups');
+    if (pop) pop.innerHTML = '';
+    this.touchPreview = null;
+    this.swing = null;
+    this.charging = false;
+    this.landingPoint = null;
+    this.landingTime = 0;
+    this.flight = false;
+    this.rig.shake = 0;
+    this.rig.lookLift = 0;
+    this.liftVel = 0;
 
     this.input.enabled = true;
     this.input.reset();
@@ -212,6 +230,7 @@ export class Match {
     if (!this.touchMode) this.input.setRelative(true);
     this.syncMouseToAim(0, -4.0);
     this.applyAimPoint(0, -4.0);
+    this.fx.reset();
     this.fx.setVisible(true);
     this.updateScoreHud();
     for (const a of ['me', 'mate', 'cpu', 'cpu2']) {
@@ -1021,26 +1040,53 @@ export class Match {
 
   stop() {
     this.active = false;
+    this.paused = false;
+    this.doubles = false;
+    this.flight = false;
+    this.swing = null;
+    this.touchSwing = null;
+    this.touchPreview = null;
+    this.charging = false;
+    this.landingPoint = null;
+    this.landingTime = 0;
+    this.freeze = 0;
+    this.acc = 0;
     this.input.enabled = false;
+    this.input.reset();
     this.input.setRelative(false);
+    this.fx.reset();
     this.fx.setVisible(false);
-    this.fx.setLanding(null);
     for (const k of ['me', 'mate', 'cpu', 'cpu2']) {
       if (!this.P[k]) continue;
       this.P[k].setJump(0);
       this.P[k].setWindup(false);
       this.P[k].setDive(0);
     }
+    this.P.me.root.rotation.y = 0;
+    this.P.cpu.root.rotation.y = Math.PI;
     if (this.P.mate) this.P.mate.root.visible = false;
     if (this.P.cpu2) this.P.cpu2.root.visible = false;
+    const pop = $('#popups');
+    if (pop) pop.innerHTML = '';
     this.showCharge(false);
     this.message(null);
-    this.rig.lookLift = 0; this.liftVel = 0;
+    this.rig.shake = 0;
+    this.rig.lookLift = 0;
+    this.liftVel = 0;
     document.body.classList.remove('rallying', 'in-match', 'doubles');
     $('#shuttle-ind').classList.remove('show');
-    for (const sel of ['#hud-skill', '#hud-skill-mate', '#hud-skill-cpu', '#hud-skill-cpu2', '#hud-row-me', '#hud-row-mate', '#hud-row-cpu', '#hud-row-cpu2', '#hud-hotbar', '#hud-hotbar-mate', '#hud-hotbar-cpu', '#hud-hotbar-cpu2']) {
+    for (const sel of ['#hud-stamina-me', '#hud-stamina-mate', '#hud-stamina-cpu', '#hud-stamina-cpu2']) {
+      this.updateStaminaBar(sel, 100, false);
+    }
+    for (const sel of ['#hud-skill', '#hud-skill-mate', '#hud-skill-cpu', '#hud-skill-cpu2', '#hud-hotbar', '#hud-hotbar-mate', '#hud-hotbar-cpu', '#hud-hotbar-cpu2']) {
+      const el = $(sel);
+      if (el) { el.classList.remove('show'); el.innerHTML = ''; }
+    }
+    for (const sel of ['#hud-row-me', '#hud-row-mate', '#hud-row-cpu', '#hud-row-cpu2']) {
       $(sel)?.classList.remove('show');
     }
+    this.skillHudNodes = { me: [], mate: [], cpu: [], cpu2: [] };
+    this.hotbarNodes = { me: [], mate: [], cpu: [], cpu2: [] };
   }
 
   setPaused(p) {

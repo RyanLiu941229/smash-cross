@@ -166,7 +166,26 @@ export class Fx {
     m.color.set(level === 2 ? '#7dff6a' : '#ffd84a');
   }
 
-  resetTrail() { this.trailPts.length = 0; }
+  resetTrail() {
+    this.trailPts.length = 0;
+    const pos = this.trail.geometry.attributes.position;
+    const col = this.trail.geometry.attributes.color;
+    pos.array.fill(0);
+    col.array.fill(0);
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+  }
+
+  reset() {
+    this.resetTrail();
+    this.aim.visible = false;
+    this.landing.visible = false;
+    this.serveBox.visible = false;
+    this.glow.visible = false;
+    this.dropLine.visible = false;
+    this.groundMark.visible = false;
+    this.zone.material.opacity = 0;
+  }
 
   setTrailColor(c) { this.trailColor.set(c); }
 

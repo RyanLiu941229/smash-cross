@@ -11,16 +11,25 @@ export class DemoRally {
     this.side = [1, -1];
     this.targets = [new THREE.Vector3(0, 0, 4.3), new THREE.Vector3(0, 0, -4.3)];
     near.root.position.copy(this.targets[0]);
+    near.root.rotation.y = 0;
     far.root.position.copy(this.targets[1]);
     far.root.rotation.y = Math.PI;
+    for (const p of this.players) {
+      p.setJump(0);
+      p.setDive(0);
+      p.setWindup(false);
+    }
     this.shuttle = shuttle;
     this.from = new THREE.Vector3();
     this.to = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.prev = new THREE.Vector3();
-    this.vel = new THREE.Vector3();
+    this.vel = new THREE.Vector3(0, 1, 0);
     this.hitter = 0;
     this.from.copy(this.handOf(0, this.targets[0]));
+    this.pos.copy(this.from);
+    this.prev.copy(this.from);
+    this.shuttle.setPose(this.pos, this.vel);
     this.plan();
   }
 

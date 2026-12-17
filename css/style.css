@@ -724,14 +724,14 @@ body.doubles .sk-cpu2 .hud-sk-tag { color: #ffd4a3; background: rgba(249, 115, 2
 body.doubles .hud-sk-row .hud-skills { gap: 4px; align-items: center; }
 body.doubles .hud-wing-l .hud-sk-row .hud-skills { flex-direction: row-reverse; }
 body.doubles .hud-sk-row .hs-chip {
-  position: relative; width: auto; min-width: 74px; height: 28px; box-sizing: border-box;
+  position: relative; width: 94px; min-width: 94px; max-width: 94px; height: 28px; flex: none; box-sizing: border-box;
   flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px;
-  padding: 0 7px 3px 5px; border-radius: 8px;
+  padding: 0 6px 3px 5px; border-radius: 8px; overflow: hidden;
 }
-body.doubles .hud-sk-row .hs-ic { width: 17px; height: 17px; border-radius: 5px; }
+body.doubles .hud-sk-row .hs-ic { width: 17px; height: 17px; border-radius: 5px; flex: none; }
 body.doubles .hud-sk-row .hs-ic svg { width: 11px; height: 11px; }
-body.doubles .hud-sk-row .hs-name { font-size: 10px; }
-body.doubles .hud-sk-row .hs-prog { font-size: 10px; margin-left: auto; }
+body.doubles .hud-sk-row .hs-name { flex: 1 1 auto; min-width: 0; font-size: 10px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+body.doubles .hud-sk-row .hs-prog { flex: none; width: 34px; font-size: 10px; text-align: right; white-space: nowrap; margin-left: 0; }
 body.doubles .hud-sk-row .hs-bar {
   position: absolute; left: 5px; right: 5px; bottom: 2px; width: auto; height: 2.5px; margin: 0;
 }
@@ -2471,15 +2471,16 @@ button.char-avatar:active { transform: scale(0.95); }
 }
 .cp-skills-body .skill-grid { grid-template-columns: repeat(auto-fill, 102px); gap: 11px; }
 
-/* 比賽中技能狀態 HUD（緊鄰分數板左右兩側，精巧卡片可並排顯示最多 3 個技能） */
+/* 比賽中技能狀態 HUD（緊鄰分數板左右兩側，所有技能狀態皆固定尺寸，倒數不跳動） */
 .hud-skills {
-  display: flex; align-items: stretch; gap: 6px; pointer-events: none;
+  display: flex; align-items: flex-start; gap: 6px; pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s;
 }
 .hud-skills.show { opacity: 1; visibility: visible; }
 .hs-chip {
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px;
-  width: 68px; padding: 6px 5px 5px; border-radius: 14px; color: #fff; text-align: center;
+  width: 72px; min-width: 72px; max-width: 72px; height: 74px; flex: none; box-sizing: border-box;
+  padding: 6px 5px 5px; border-radius: 14px; color: #fff; text-align: center; overflow: hidden;
   background: rgba(12, 20, 52, 0.82); border: 1px solid rgba(120, 175, 255, 0.34);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
   transition: border-color 0.22s, background 0.22s, opacity 0.22s, box-shadow 0.22s;
@@ -2509,8 +2510,8 @@ button.char-avatar:active { transform: scale(0.95); }
 .hs-chip.theme-shine .hs-ic { color: #ffe27a; }
 .hs-chip.unlocked .hs-ic, .hs-chip.active-on .hs-ic, .hs-chip.debuff-on .hs-ic { background: rgba(255, 255, 255, 0.24); color: #fff; }
 .hs-ic svg { width: 13px; height: 13px; }
-.hs-name { font-size: 10px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
-.hs-prog { font: 900 10.5px/1 var(--font-display); font-variant-numeric: tabular-nums; color: #ffd84a; }
+.hs-name { max-width: 100%; font-size: 10px; font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-prog { width: 100%; font: 900 10.5px/1 var(--font-display); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; white-space: nowrap; color: #ffd84a; }
 .hs-chip.cooling .hs-prog { color: #b8c6e8; }
 .hs-chip.debuff-on .hs-prog { color: #ffc2c9; }
 .hs-bar { width: 80%; margin: 0 auto; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
@@ -2669,7 +2670,7 @@ body.doubles .hud-hotbar-cpu2 {
 }
 @media (max-width: 1020px) {
   .hud-top { width: min(560px, 56vw); }
-  .hs-chip { width: 58px; padding: 5px 4px; }
+  body:not(.doubles) .hs-chip { width: 62px; min-width: 62px; max-width: 62px; height: 70px; padding: 5px 4px; }
 }
 @media (max-width: 820px) {
   .cp-body { grid-template-columns: 1fr; }
@@ -3433,18 +3434,21 @@ body.doubles .hud-hotbar-cpu2 {
   body.doubles .hud-sk-row .hud-skills { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 100%; }
   body.doubles .hud-wing-l .hud-sk-row .hud-skills { flex-direction: row; justify-content: flex-start; }
   body.doubles .hud-wing-r .hud-sk-row .hud-skills { justify-content: flex-end; }
-  body.doubles .hud-sk-row .hs-chip { min-width: 0; width: auto; height: 22px; padding: 0 6px; gap: 4px; border-radius: 7px; }
-  body.doubles .hud-sk-row .hs-name { flex: none; overflow: visible; text-overflow: clip; }
-  body.doubles .hud-sk-row .hs-prog { min-width: 0; }
+  body.doubles .hud-sk-row .hs-chip { width: 84px; min-width: 84px; max-width: 84px; height: 22px; flex: none; box-sizing: border-box; padding: 0 5px; gap: 3px; border-radius: 7px; overflow: hidden; }
+  body.doubles .hud-sk-row .hs-ic { width: 15px; height: 15px; }
+  body.doubles .hud-sk-row .hs-ic svg { width: 10px; height: 10px; }
+  body.doubles .hud-sk-row .hs-name { flex: 1 1 auto; min-width: 0; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  body.doubles .hud-sk-row .hs-prog { flex: none; width: 32px; font-size: 9.5px; text-align: right; white-space: nowrap; }
   body.doubles .hud-sk-row .hs-bar { display: none; }
   .char-role-pill { width: 118px; height: 28px; margin-left: 10px; }
   .char-role-pill button { font-size: 11.5px; }
+  body:not(.doubles) .hud-sk-row { width: 100%; max-width: 186px; }
   .hud-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 186px; flex-wrap: nowrap; }
   .hud-skills-cpu, .hud-skills-cpu2 { justify-self: end; }
-  .hs-chip { width: auto; min-width: 0; height: 24px; box-sizing: border-box; padding: 0 6px; justify-content: flex-start; overflow: hidden; }
+  .hs-chip { width: 100%; min-width: 0; max-width: none; height: 24px; box-sizing: border-box; padding: 0 6px; justify-content: flex-start; overflow: hidden; }
   .hs-ic { flex: none; }
   .hs-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .hs-prog { flex: none; min-width: 2.7em; text-align: right; white-space: nowrap; }
+  .hs-prog { flex: none; width: 32px; min-width: 32px; text-align: right; white-space: nowrap; }
   /* 尚未觸發的被動技能保留位置（隱形），出現／消失時不會讓整排換行跳動 */
   .hs-chip.hidden-status { display: flex; visibility: hidden; }
   body.doubles .hud-sk-row .hs-chip.hidden-status { display: none; }

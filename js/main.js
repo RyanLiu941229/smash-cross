@@ -4,11 +4,11 @@ import { createCourt } from './scene/court.js?v=9';
 import { createArena } from './scene/arena.js?v=9';
 import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
-import { DemoRally } from './scene/demo.js?v=4';
+import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
 import { initUI } from './ui/menu.js?v=35';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=35';
+import { Match } from './game/match.js?v=36';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
 
@@ -114,8 +114,8 @@ async function goFullscreen() {
 }
 
 const ui = initUI({
-  onStart: (settings) => { goFullscreen(); rig.setMode('game'); match.start(settings); touch.enabled = true; },
-  onBack: () => { touch.enabled = false; match.stop(); rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
+  onStart: (settings) => { goFullscreen(); camVel.x = camVel.z = 0; rig.setMode('game'); match.start(settings); touch.enabled = true; },
+  onBack: () => { touch.enabled = false; match.stop(); camVel.x = camVel.z = 0; rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
   onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
   onAppearance: (app, role) => {
@@ -177,14 +177,7 @@ function frame(now) {
   last = now;
   // 視窗開啟時暫停背景 3D 繪製，讓角色／難度／技能卡介面在手機與電腦都維持滿幀流暢
   if (!match.active && document.body.classList.contains('modal-open')) {
-    // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
-demo.update(0);
-rig.focusX = me.root.position.x;
-rig.focusZ = me.root.position.z;
-rig.update(0, window.innerWidth, window.innerHeight);
-renderer.render(scene, camera);
-hideBoot();
-requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
     return;
   }
   time += dt;
@@ -203,14 +196,7 @@ requestAnimationFrame(frame);
   rig.update(dt, window.innerWidth, window.innerHeight);
   renderer.render(scene, camera);
   adaptQuality(dt);
-  // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
-demo.update(0);
-rig.focusX = me.root.position.x;
-rig.focusZ = me.root.position.z;
-rig.update(0, window.innerWidth, window.innerHeight);
-renderer.render(scene, camera);
-hideBoot();
-requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
 }
 // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
 demo.update(0);
