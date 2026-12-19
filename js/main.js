@@ -8,7 +8,7 @@ import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
 import { initUI } from './ui/menu.js?v=35';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=38';
+import { Match } from './game/match.js?v=39';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
 

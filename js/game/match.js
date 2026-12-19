@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=5';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
-import { Cpu } from './cpu.js?v=35';
+import { Cpu } from './cpu.js?v=36';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
@@ -1577,8 +1577,32 @@ export class Match {
       }
       if (this.stamina[who] <= 1) this.exhausted[who] = true;
       if (this.exhausted[who] && this.stamina[who] >= STAM.recover) this.exhausted[who] = false;
+      ai.staminaVal = this.stamina[who];
       ai.staminaMul = staminaEffect(this.stamina[who]).move;
       ai.exhausted = this.exhausted[who];
+      // 雙打動態補救：原本由玩家接的球若玩家沒衝過去（特別是網前球或中路球），隊友立即接手衝刺救球
+      if (who === 'mate' && this.doubles && this.state === 'rally' && this.flight && !this.isServe
+        && teamOf(this.lastHitter) === 'cpu' && this.blueClaimer === 'me' && this.landingPoint
+        && this.pos.z > -0.8 && this.pos.y < 2.5) {
+        const lx = this.landingPoint.x, lz = this.landingPoint.z;
+        const meP = this.P.me.root.position;
+        const mateP = this.P.mate.root.position;
+        const dMe = Math.hypot(lx - meP.x, lz - meP.z);
+        const dMate = Math.hypot(lx - mateP.x, lz - mateP.z);
+        // 檢查玩家是否正朝落點跑去（往落點方向的移動分量）
+        const meToward = dMe > 0.2 ? ((lx - meP.x) * this.mv.x + (lz - meP.z) * this.mv.z) / dMe : 0;
+        const meNotChasing = meToward < 1.2;
+        const mateCanTake = (dMe > 1.55 && meNotChasing && dMate <= dMe + 0.35)
+          || (dMe > 1.75 && dMate < dMe - 0.25);
+        if (mateCanTake) {
+          this.blueClaimer = 'mate';
+          if (this.touchMode) this.auto.onSelfHit();
+          ai.chasing = true;
+          ai.delay = Math.min(ai.delay, 0.04);
+          ai.pickTarget();
+          this.aiDiveOK.mate = !ai.leave && !ai.reactBeat && Math.random() < 0.2 + ai.d.read * 0.8;
+        }
+      }
       const pPos = this.doubles ? this.P[partnerOf(who)]?.root.position : null;
       this.speeds[who] = ai.move(dt, lim, pPos);
 
@@ -1677,22 +1701,23 @@ export class Match {
   tryAiJump(who) {
     const j = this.jump[who], ai = this.ais[who], plan = ai?.plan;
     const myTeam = teamOf(who);
-    if (this.state !== 'rally' || !this.flight || teamOf(this.lastHitter) === myTeam || !ai?.chasing || ai.leave || !plan) return;
+    if (this.state !== 'rally' || !this.flight || teamOf(this.lastHitter) === myTeam || !ai?.chasing || ai.leave || ai.reactBeat || !plan) return;
     if (j.y > 0 || j.vy > 0 || this.dive[who] || this.vel.y >= 0) return;
     const sgn = sideSign(who);
-    if (sgn * this.pos.z < 0.5) return;
+    if (sgn * this.pos.z < 0.2 || this.pos.y < 2.0) return;
     const absPZ = Math.abs(plan.z);
-    if (plan.y < 2.0 || absPZ < 2.6 || absPZ > 5.2) return;
+    if (plan.y < 1.75 || absPZ < 2.1 || absPZ > 6.1) return;
     if (this.aiJumpFor[who] !== this.rally) {
       this.aiJumpFor[who] = this.rally;
-      this.aiJumpWant[who] = this.stamina[who] > 30 && Math.random() < ai.jumpChance();
+      this.aiJumpWant[who] = this.stamina[who] > 28 && Math.random() < ai.jumpChance();
     }
     if (!this.aiJumpWant[who]) return;
     const r = this.P[who].root.position;
     const m = this.modsOf(who);
-    if (Math.hypot(plan.x - r.x, plan.z - r.z) > 0.8 * m.reachMul) return;
-    const p = predictAtHeight(this.pos, this.vel, plan.y + 0.5);
-    if (!p || p.t > 0.3) return;
+    if (Math.hypot(plan.x - r.x, plan.z - r.z) > 1.15 * m.reachMul) return;
+    const hitH = Math.min(this.pos.y - 0.05, Math.max(plan.y + 0.35, 2.3));
+    const p = predictAtHeight(this.pos, this.vel, hitH);
+    if (!p || p.t > 0.36 || p.t < 0.1) return;
     j.vy = 3.4 * m.jumpVel;
     this.aiJumpWant[who] = false;
     const jumpCost = STAM.jump * m.staminaDrain * (this.hasPassive(who, 'skywalker') ? 0.5 : 1);
@@ -2145,10 +2170,26 @@ export class Match {
         if (this.serveLaunch) {
           this.blueClaimer = this.receiver;
         } else {
-          const dMe = Math.hypot(lx - this.P.me.root.position.x, lz - this.P.me.root.position.z);
-          const dMate = Math.hypot(lx - this.P.mate.root.position.x, lz - this.P.mate.root.position.z);
-          // 玩家優先權：球在玩家附近或中路偏近玩家時由玩家接球，隊友自動讓球補位
-          this.blueClaimer = (dMe <= dMate + 1.1 || dMe < 2.1) ? 'me' : 'mate';
+          const meP = this.P.me.root.position;
+          const mateP = this.P.mate.root.position;
+          const dMe = Math.hypot(lx - meP.x, lz - meP.z);
+          const dMate = Math.hypot(lx - mateP.x, lz - mateP.z);
+          const sideBySide = Math.abs(meP.x - mateP.x) >= 1.0 && Math.abs(meP.z - mateP.z) < 1.5;
+          const frontBack = Math.abs(meP.z - mateP.z) >= 1.5;
+          if (sideBySide) {
+            // 左右平站防守：以兩人中線分左右半邊（網前球不會因深度拉近歐氏距離而被另一側搶權）
+            const dxMe = Math.abs(lx - meP.x);
+            const dxMate = Math.abs(lx - mateP.x);
+            this.blueClaimer = dxMate + 0.15 < dxMe ? 'mate' : 'me';
+          } else if (frontBack) {
+            // 前後站位進攻：前排專接網前／中前場，後排負責中後場
+            const midZ = (meP.z + mateP.z) * 0.5;
+            const mateFront = mateP.z < meP.z;
+            if (mateFront) this.blueClaimer = lz <= midZ + 0.3 ? 'mate' : 'me';
+            else this.blueClaimer = lz >= midZ - 0.15 ? 'mate' : 'me';
+          } else {
+            this.blueClaimer = (dMe <= dMate + 0.35 || (dMe < 1.35 && dMe <= dMate + 0.65)) ? 'me' : 'mate';
+          }
         }
         const mateChase = this.blueClaimer === 'mate';
         this.ais.mate.onOpponentHit(this.pos, this.vel, res.type, {

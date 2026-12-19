@@ -81,12 +81,14 @@ export class Cpu {
     });
     const read = this.d.read;
     const soft = shotType === 'drop' || shotType === 'net' || shotType === 'block';
+    // 只有高點擊球的吊球（drop）有長球假動作、擋網微幅混淆；低點放網（net）不會被誤認成長球
+    const fakeW = shotType === 'drop' ? 1.0 : shotType === 'block' ? 0.4 : 0.0;
     const e0 = 0.35 + (1 - read) * 1.6;
     const a = Math.random() * Math.PI * 2;
     this.offset = {
       x: Math.cos(a) * e0 * 0.7,
       // 往自己底線方向偏移（假動作時以為球更深）
-      z: Math.sin(a) * e0 * 0.5 + this.side * (soft ? Math.max(0, 1 - read) * 2.8 + rand(0, 0.6) : 0),
+      z: Math.sin(a) * e0 * 0.5 + this.side * (fakeW > 0 ? (Math.max(0, 1 - read) * 2.4 + rand(0, 0.5)) * fakeW : 0),
     };
     this.elapsed = 0;
     this.replan = 0;
@@ -161,7 +163,14 @@ export class Cpu {
       const remain = q.t - this.elapsed - Math.max(0, this.delay);
       if (remain <= 0) continue;
       const travel = Math.max(0, Math.hypot(q.x - me.x, q.z - me.z) - reach);
-      if (travel / walk <= remain) { pick = q; needSprint = false; break; }
+      // 高球搶高點、或網前短球需要搶上網時主動衝刺（不只等到走路趕不及才跑）
+      if (travel / walk <= remain) {
+        pick = q;
+        const frontRush = q.z * this.side < 2.6 && travel > 0.75;
+        const highRush = travel > 1.15 && q.y >= 1.55;
+        needSprint = !this.exhausted && (this.staminaVal ?? 100) > 25 && (frontRush || highRush);
+        break;
+      }
       if (travel / sprint <= remain) { pick = q; needSprint = true; break; }
     }
     if (!pick) { pick = this.pts[this.pts.length - 1]; needSprint = !this.exhausted; }
@@ -229,7 +238,10 @@ export class Cpu {
       : Math.max(limits.zMin, Math.min(limits.zMax, tz));
     const dx = tx - pos.x, dz = tz - pos.z;
     const dist = Math.hypot(dx, dz);
-    const activeSprint = this.chasing && this.sprinting && !this.exhausted && this.delay <= 0 && dist > 0.25;
+    const chaseSprint = this.chasing && this.sprinting && this.delay <= 0 && dist > 0.25;
+    // 雙打補位距離較遠且體力充足時也會加速跑到位，不會慢吞吞散步
+    const coverSprint = !this.chasing && this.doubles && dist > 1.35 && (this.staminaVal ?? 100) > 38;
+    const activeSprint = !this.exhausted && (chaseSprint || coverSprint);
     const baseSpeed = activeSprint ? SPRINT : WALK;
     const maxV = baseSpeed * this.mods.moveSpeed * (this.staminaMul ?? 1);
     const want = dist > 0.05 ? Math.min(maxV, dist * 6) : 0;
@@ -244,10 +256,12 @@ export class Cpu {
   }
 
   // 球進到揮拍範圍時呼叫：是否現在出手
-  // 這顆高球要不要跳：越強越常跳殺（職業以上），弱的偶爾跳一下
+  // 這顆高球要不要跳：綜合進攻傾向（力量）與控制決定，預設能力值的隊友也會積極跳殺
   jumpChance() {
-    const aim = this.d.aim;
-    return aim >= 0.75 ? 0.35 + (aim - 0.75) : aim >= 0.5 ? 0.12 : 0.04;
+    const aim = this.d.aim ?? 0.5;
+    const atk = this.d.smashRate ?? 0.4;
+    const score = aim * 0.45 + atk * 0.55;
+    return Math.min(0.82, Math.max(0.08, (score - 0.12) * 0.95));
   }
 
   wantsToHit(shuttleY) {
@@ -301,8 +315,8 @@ export class Cpu {
       if (tactic && oppFront && r >= 0.62) r = 0.61;
       const dropIt = tactic && oppBack && Math.random() < 0.55;
       if (dropIt) r = 0.9;
-      if (!dropIt && Math.abs(shuttle.z) < 5.4 && r < d.smashRate * (this.doubles ? 1.7 : 1.5)) {
-        type = jumping && aim >= 0.75 ? 'jumpSmash' : 'smash';
+      if (!dropIt && Math.abs(shuttle.z) < 5.8 && (jumping || r < d.smashRate * (this.doubles ? 1.7 : 1.5))) {
+        type = jumping ? 'jumpSmash' : 'smash';
         depth = rand(2.4, 5.0);
         if (aim >= 0.5 && Math.random() < aim * 0.35) {
           x = primaryOpp.x + 0.35 * targetSide;

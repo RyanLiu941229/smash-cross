@@ -2932,50 +2932,64 @@ body.doubles .hud-hotbar-cpu2 {
   .cps-act { display: none; }
   .cp-skills-body { padding: 10px 10px 12px; overflow: visible; flex: none; }
 
-  /* 5. 角色視窗（雷達圖與剩餘祈點改左右並排完全不重疊，技能圖鑑寬敞好滑） */
-  #modal-character { padding: 8px; }
+  /* 5. 角色視窗（能力值頁免滑動完整呈現不裁切上方，技能卡頁僅下方圖鑑捲動） */
+  #modal-character { padding: 6px; }
   .modal-box.modal-char {
     width: 100%;
-    height: calc(100dvh - 16px);
-    max-height: calc(100dvh - 16px);
-    border-radius: 20px;
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+    border-radius: 18px;
   }
-  .modal-box.modal-char header { padding: 11px 14px; }
-  .modal-box.modal-char header h2 { font-size: 19px; }
-  .modal-box.modal-char footer { padding: 8px 14px max(10px, env(safe-area-inset-bottom)); }
+  .modal-box.modal-char header { padding: 8px 12px; }
+  .modal-box.modal-char header h2 { font-size: 18px; }
+  .modal-box.modal-char footer { padding: 7px 12px max(8px, env(safe-area-inset-bottom)); }
+  .modal-box.modal-char footer .btn-small { padding: 8px 15px; font-size: 13.5px; }
   .char-body {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 10px 10px 10px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 7px 8px;
+    overflow: hidden;
   }
-  .char-side { flex: none; gap: 8px; }
-  .char-card { padding: 8px 10px; border-radius: 14px; }
-  .char-equipped-card { padding: 9px 10px 8px; border-radius: 14px; gap: 8px; }
-  .char-mini-slots { gap: 6px; padding-top: 4px; }
-  .cm-slot { height: 64px; min-height: 64px; max-height: 64px; padding: 6px 3px 4px; }
+  .char-side { flex: none; gap: 6px; }
+  .char-card { padding: 5px 9px; border-radius: 12px; gap: 8px; }
+  .char-avatar { width: 34px; height: 34px; border-radius: 10px; }
+  .char-avatar svg { width: 18px; height: 18px; }
+  .char-name-field { flex-direction: row; align-items: center; gap: 8px; }
+  .char-name-field span { white-space: nowrap; font-size: 11px; letter-spacing: 0.06em; }
+  .char-name-field input { padding: 4px 8px; font-size: 13.5px; border-radius: 8px; }
+  .char-equipped-card { padding: 6px 9px 6px; border-radius: 12px; gap: 4px; }
+  .ce-head span { font-size: 11px; }
+  .ce-head small { font-size: 10.5px; }
+  .char-mini-slots { gap: 6px; padding-top: 3px; }
+  .cm-slot { height: 58px; min-height: 58px; max-height: 58px; padding: 5px 3px 4px; gap: 2px; border-radius: 10px; }
+  .cm-ic { width: 20px; height: 20px; border-radius: 6px; }
+  .cm-ic svg { width: 12px; height: 12px; }
+  .cm-name { font-size: 11px; line-height: 1.2; }
+  .cm-sub { font-size: 9px; line-height: 1.15; }
+  .cm-refund, .cm-free { top: -5px; right: -4px; height: 16px; font-size: 9px; line-height: 13px; padding: 0 5px; }
   .char-radar-card {
     flex: none;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
-    border-radius: 14px;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 12px;
     height: auto;
   }
   .char-radar-wrap {
-    flex: 0 0 132px;
-    width: 132px;
-    height: 118px;
+    flex: 0 0 112px;
+    width: 112px;
+    height: 92px;
   }
   .char-radar {
-    width: 132px;
-    height: 118px;
-    max-width: 132px;
-    max-height: 118px;
+    width: 112px;
+    height: 92px;
+    max-width: 112px;
+    max-height: 92px;
   }
   .char-pts-box {
     flex: 1;
@@ -2983,30 +2997,63 @@ body.doubles .hud-hotbar-cpu2 {
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 4px;
-    padding: 10px 12px;
+    gap: 2px;
+    padding: 7px 10px;
+    border-radius: 10px;
   }
-  .char-pts-num { font-size: 24px; }
-  .char-main { flex: none; overflow: visible; border-radius: 16px; }
+  .char-pts-label { font-size: 11.5px; }
+  .char-pts-info small { font-size: 10px; }
+  .char-pts-num { font-size: 21px; }
+  .char-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 15px;
+  }
   .char-sec-head {
+    flex: none;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
-    padding: 10px 12px;
+    gap: 3px;
+    padding: 6px 10px 5px;
     min-height: 0;
   }
-  .char-sec-head .char-pill-toggle { width: 100%; height: 34px; }
-  .char-tab-sub { font-size: 11px; white-space: normal; text-align: center; line-height: 1.35; }
-  .char-page { flex: none; overflow: visible; }
-  .char-stats { padding: 4px 12px 10px; gap: 4px; }
-  .char-row { padding: 6px 0; gap: 5px; }
+  .char-sec-head .char-pill-toggle { width: 100%; height: 30px; }
+  .char-pill-toggle button { font-size: 13px; }
+  .char-tab-sub { font-size: 10.5px; white-space: normal; text-align: center; line-height: 1.25; }
+  .char-page { flex: 1; min-height: 0; overflow: hidden; }
+  .char-stats {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 2px 10px 5px;
+    gap: 0;
+  }
+  .char-row { padding: 3px 0; gap: 3px; }
+  .char-row-top { gap: 6px; }
+  .char-row-top .cp-ic { width: 21px; height: 21px; border-radius: 7px; }
+  .char-row-top .cp-ic svg { width: 13px; height: 13px; }
+  .char-row-name { font-size: 13px; }
+  .char-val { padding: 1px 7px; font-size: 12px; min-width: 2.8em; }
   .char-row-desc { display: none; }
   .char-step.big { display: none; }
-  .char-step { height: 28px; min-width: 32px; font-size: 13px; border-radius: 8px; }
-  .skill-panel { flex: none; overflow: visible; padding: 10px 10px 14px; gap: 8px; }
+  .char-step { height: 24px; min-width: 28px; font-size: 13px; border-radius: 7px; }
+  .char-track { height: 22px; }
+  .skill-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 9px 12px;
+    gap: 7px;
+  }
   .skill-lib-head { gap: 6px; }
   .skill-lib-left { width: 100%; justify-content: space-between; }
-  .skill-lib-head > span { font-size: 11px; }
+  .skill-lib-head > span { font-size: 10.5px; }
   .skill-grid,
   .cp-skills-body .skill-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3460,4 +3507,8 @@ body.doubles .hud-hotbar-cpu2 {
   /* 尚未觸發的被動技能保留位置（隱形），出現／消失時不會讓整排換行跳動 */
   .hs-chip.hidden-status { display: flex; visibility: hidden; }
   body.doubles .hud-sk-row .hs-chip.hidden-status { display: none; }
+}
+@media (max-width: 640px) and (max-height: 620px) {
+  .char-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .char-main, .char-page, .skill-panel { flex: none; overflow: visible; }
 }
