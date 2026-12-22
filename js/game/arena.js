@@ -5,7 +5,7 @@
 // - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
 import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
-} from '../config.js?v=35';
+} from '../config.js?v=36';
 import { uiSound } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
 
@@ -90,7 +90,7 @@ function arenaCardEffect(card) {
     case 'gambler':  return '被動：每球抽籤（40% +16% · 15% 大獎 +34% · 45% 厄運 -22%）';
     case 'mirror':   return '被動：對手開主動技時回體 +10、全屬性 +24%';
     case 'acrobat':  return '被動：反應 +20%，魚躍救球回體 +18、速 +28%';
-    case 'baseline': return '被動：後場力量 +24%、控制 +22%、耐力 +18%';
+    case 'baseline': return '被動：後場力 +24%、控 +22%、耐 +18%（前場 4.2m 內速 -18%、控 -18%）';
     case 'clutch':   return '被動：本場平手或差 1 分時全屬性 +16%';
     case 'assassin': return '被動：每回合前 3 拍力 +20%、速 +16%、控 +18%';
     case 'chrono':   return '主動：羽球減速至 70% 子彈時間（持續 3.5s）';

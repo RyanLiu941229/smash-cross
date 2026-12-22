@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=6';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=28';
-import { Cpu } from './cpu.js?v=40';
+import { Cpu } from './cpu.js?v=41';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
@@ -9,7 +9,7 @@ import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
-} from '../config.js?v=35';
+} from '../config.js?v=36';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
 import { AutoMover, touchShot } from './mobile.js?v=32';
@@ -833,7 +833,7 @@ export class Match {
         el.classList.remove('unlocked', 'cooling', 'debuff-on');
         if (on) {
           name.textContent = t(c.name);
-          prog.textContent = '+30%';
+          prog.textContent = `+${Math.round(c.lowBoost.stamina * 100)}%`;
           fill.style.width = '100%';
           visible++;
         }
@@ -844,7 +844,7 @@ export class Match {
         el.classList.remove('unlocked', 'cooling', 'debuff-on');
         if (on) {
           name.textContent = t(c.name);
-          prog.textContent = '+40%';
+          prog.textContent = `+${Math.round(c.netBoost.aim * 100)}%`;
           fill.style.width = '100%';
           visible++;
         }
@@ -862,7 +862,7 @@ export class Match {
         el.classList.remove('unlocked', 'cooling', 'debuff-on');
         if (on) {
           name.textContent = t(c.name);
-          prog.textContent = '+55%';
+          prog.textContent = `+${Math.round(c.airBoost.power * 100)}%`;
           fill.style.width = '100%';
           visible++;
         }
@@ -893,7 +893,7 @@ export class Match {
         el.classList.remove('unlocked', 'cooling', 'debuff-on');
         if (on) {
           name.textContent = t(c.name);
-          prog.textContent = st.enemyActive ? '+35%' : '+12%';
+          prog.textContent = st.enemyActive ? `+${Math.round(c.mirrorBoost * 100)}%` : `+${Math.round((c.trailingBoost || 0) * 100)}%`;
           fill.style.width = '100%';
           visible++;
         }
@@ -902,7 +902,7 @@ export class Match {
         el.classList.remove('hidden-status', 'cooling', 'debuff-on', 'active-on', 'unlocked');
         el.classList.add(on ? 'active-on' : 'unlocked');
         name.textContent = t(c.name);
-        prog.textContent = on ? `${st.buffTimer.toFixed(1)}s` : '+22%';
+        prog.textContent = on ? `${st.buffTimer.toFixed(1)}s` : `+${Math.round((c.boost?.react || 0) * 100)}%`;
         fill.style.width = on ? `${Math.min(100, (st.buffTimer / c.diveDuration) * 100)}%` : '100%';
         visible++;
       } else if (c.id === 'baseline') {
@@ -910,7 +910,7 @@ export class Match {
         el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on', 'debuff-on');
         el.classList.add(on ? 'active-on' : 'debuff-on');
         name.textContent = t(c.name);
-        prog.textContent = on ? '+28%' : '-15%';
+        prog.textContent = on ? `+${Math.round(c.backBoost.power * 100)}%` : `${Math.round(c.nearPenalty.speed * 100)}%`;
         fill.style.width = '100%';
         visible++;
       } else if (c.id === 'clutch') {
@@ -919,14 +919,14 @@ export class Match {
           el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
           el.classList.add('active-on');
           name.textContent = t(c.name);
-          prog.textContent = '+24%';
+          prog.textContent = `+${Math.round(c.clutchBoost * 100)}%`;
           fill.style.width = '100%';
           visible++;
         } else if (diff >= c.farDiff) {
           el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
           el.classList.add('debuff-on');
           name.textContent = t(c.name);
-          prog.textContent = '-12%';
+          prog.textContent = `${Math.round(c.farPenalty * 100)}%`;
           fill.style.width = '100%';
           visible++;
         } else {
@@ -945,7 +945,7 @@ export class Match {
           el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
           el.classList.add('debuff-on');
           name.textContent = t('力竭');
-          prog.textContent = '-15%';
+          prog.textContent = `${Math.round(c.latePenalty * 100)}%`;
           fill.style.width = '100%';
           visible++;
         } else {
@@ -1113,6 +1113,7 @@ export class Match {
   stop() {
     const wasOnline = !!this.online;
     this.active = false;
+    this.state = 'idle';
     this.paused = false;
     const wasArena = !!this.arena;
     clearTimeout(this._arenaEndTimer);
@@ -2458,6 +2459,10 @@ export class Match {
       };
       this.state = 'matchOver';
       this.active = false;
+      this.flight = false;
+      this.mv.x = this.mv.z = 0;
+      this.speeds = { me: 0, mate: 0, cpu: 0, cpu2: 0 };
+      this.shuttle.setPose(this.pos, this.vel, 0);
       this.input.enabled = false;
       this.input.setRelative(false);
       this.message(won ? t('過關！') : t('命數歸零'), t(reason), won ? 'good' : 'bad');
@@ -2497,6 +2502,10 @@ export class Match {
     if (!this.online) return;
     this.state = 'matchOver';
     this.active = false;
+    this.flight = false;
+    this.mv.x = this.mv.z = 0;
+    this.speeds = { me: 0, mate: 0, cpu: 0, cpu2: 0 };
+    this.shuttle.setPose(this.pos, this.vel, 0);
     this.input.enabled = false;
     this.input.setRelative(false);
     const cb = this.online.onMatchOver;

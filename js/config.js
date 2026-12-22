@@ -294,7 +294,7 @@ export const SKILL_CARDS = [
   },
   {
     id: 'baseline', name: '底線', en: 'BASELINE', kind: 'passive', theme: 'baseline', icon: 'baseline',
-    pointCost: 10, backDist: 4.2, nearPenalty: { speed: -0.15, aim: -0.15 }, backBoost: { power: 0.24, aim: 0.22, stamina: 0.18 },
+    pointCost: 10, backDist: 4.2, nearPenalty: { speed: -0.18, aim: -0.18 }, backBoost: { power: 0.24, aim: 0.22, stamina: 0.18 },
   },
   {
     id: 'clutch', name: '絕境', en: 'CLUTCH', kind: 'passive', theme: 'clutch', icon: 'clutch',

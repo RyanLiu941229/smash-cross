@@ -1,22 +1,22 @@
 // 離線快取（PWA）
 // 1. 安裝時一次預快取所有遊戲檔案（HTML / CSS / JS / Three.js / 音效 / 圖示，共 ~2.2 MB），連網開過一次即可完整離線遊玩
 // 2. 有網路時一律先抓最新檔案並更新快取；斷網時自動讀取快取（含 ignoreSearch 容錯）
-const CACHE = 'smash-cross-v53';
+const CACHE = 'smash-cross-v55';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest?v=2',
   './css/style.css?v=45',
   './vendor/three.module.min.js',
-  './js/main.js?v=48',
-  './js/config.js?v=35',
+  './js/main.js?v=50',
+  './js/config.js?v=36',
   './js/net/rtc.js?v=5',
-  './js/net/online.js?v=6',
-  './js/game/arena.js?v=2',
-  './js/game/cpu.js?v=40',
+  './js/net/online.js?v=7',
+  './js/game/arena.js?v=3',
+  './js/game/cpu.js?v=41',
   './js/game/fx.js?v=6',
   './js/game/input.js?v=4',
-  './js/game/match.js?v=46',
+  './js/game/match.js?v=48',
   './js/game/mobile.js?v=32',
   './js/game/physics.js?v=6',
   './js/game/shots.js?v=28',
@@ -31,7 +31,7 @@ const CORE = [
   './assets/chars/anims.json?v=1',
   './js/scene/shuttle.js?v=4',
   './js/ui/i18n.js?v=35',
-  './js/ui/menu.js?v=38',
+  './js/ui/menu.js?v=39',
   './js/ui/sound.js?v=4',
   './sfx/hit1.wav?v=1',
   './sfx/hit2.wav?v=1',
@@ -74,9 +74,13 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // HTML 入口一律略過瀏覽器 10 分鐘 HTTP 快取（ETag 驗證），避免更新推送後還看到舊版按鈕
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  const netReq = isHtml ? new Request(req, { cache: 'no-cache' }) : req;
   e.respondWith(
-    fetch(req)
+    fetch(netReq)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

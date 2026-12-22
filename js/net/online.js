@@ -4,7 +4,7 @@ import {
 } from './rtc.js?v=5';
 import {
   PLAYER_STAT_KEYS, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
-} from '../config.js?v=35';
+} from '../config.js?v=36';
 import { t } from '../ui/i18n.js?v=35';
 import { uiSound } from '../ui/sound.js?v=4';
 

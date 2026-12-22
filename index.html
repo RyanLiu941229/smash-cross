@@ -1649,11 +1649,11 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=48"></script>
+<script type="module" src="js/main.js?v=50"></script>
 <script>
-  // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
+  // PWA：註冊離線快取（只在 https 正式網址上；updateViaCache: 'none' 確保更新立即生效）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
   }
 </script>
 </body>

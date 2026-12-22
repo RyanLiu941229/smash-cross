@@ -1,7 +1,7 @@
 import { predict, NET_CLEAR } from './physics.js?v=6';
 import { QUALITY } from './shots.js?v=28';
 import { COURT } from '../scene/court.js?v=9';
-import { BASE_WALK, BASE_SPRINT } from '../config.js?v=35';
+import { BASE_WALK, BASE_SPRINT } from '../config.js?v=36';
 
 // 簡易電腦對手（這一階段先能對打；下一階段再加入完整戰術）
 const rand = (a, b) => a + Math.random() * (b - a);

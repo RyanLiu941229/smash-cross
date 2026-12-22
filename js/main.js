@@ -6,13 +6,13 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=38';
+import { initUI } from './ui/menu.js?v=39';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=46';
+import { Match } from './game/match.js?v=48';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
-import { appearanceToPlayerOpts, loadSettings } from './config.js?v=35';
-import { initOnline } from './net/online.js?v=6';
-import { initArena } from './game/arena.js?v=2';
+import { appearanceToPlayerOpts, loadSettings } from './config.js?v=36';
+import { initOnline } from './net/online.js?v=7';
+import { initArena } from './game/arena.js?v=3';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -255,10 +255,10 @@ function frame(now) {
     crowdAmbience(ui.settings, match.active ? match.crowdLevel() : (document.hidden ? 0 : 0.3));
   }
   if (match.active) match.update(dt);
-  else demo.update(dt);
+  else if (match.state !== 'matchOver') demo.update(dt);
   arena.update(time, match.touchMode);
   // 鏡頭平滑跟隨：用彈簧（速度連續），目標突然換位置也不會頓一下
-  const fz = match.active ? match.cameraFocusZ() : me.root.position.z;
+  const fz = (match.active || match.state === 'matchOver') ? match.cameraFocusZ() : me.root.position.z;
   rig.focusX = smoothDamp(rig.focusX, me.root.position.x, camVel, 'x', 0.32, dt);
   rig.focusZ = smoothDamp(rig.focusZ, fz, camVel, 'z', 0.38, dt);
   rig.update(dt, window.innerWidth, window.innerHeight);

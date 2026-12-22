@@ -5,8 +5,8 @@ import {
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=35';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=2';
+} from '../config.js?v=36';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=3';
 import { uiSound } from './sound.js?v=4';
 import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
@@ -254,7 +254,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'gambler':   return `${pt}；${t('每球開球有')} <b>45%</b> ${t('機率陷入厄運（全屬性 -22%）')}`;
       case 'mirror':    return `${pt}；${t('開局全能力')} <b>-5${SP_IC}</b>`;
       case 'acrobat':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('控制')} <b>-10${SP_IC}</b>`;
-      case 'baseline':  return `${pt}；${t('離網 4.2 m 內速度')} <b>-15%</b>、${t('控制')} <b>-15%</b>`;
+      case 'baseline':  return `${pt}；${t('離網 4.2 m 內速度')} <b>-18%</b>、${t('控制')} <b>-18%</b>`;
       case 'clutch':    return `${pt}；${t('雙方分差達 3 分以上時全屬性')} <b>-12%</b>`;
       case 'assassin':  return `${pt}；${t('同回合第 5 拍起全屬性')} <b>-15%</b>`;
       case 'chrono':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
