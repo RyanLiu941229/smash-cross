@@ -35,10 +35,14 @@ const DROP_STYLE = {
   good:    { margin: 0.22, errCap: 0.6, errW: 0.8 },
 };
 // 短發球專用求解：從 1.1m 發球高度打出緊貼球網、過網即開始下墜的低平弧線，
-// 避免因搜尋仰角上限或步長過粗退化成高拋球而輕易被對手撲殺
+// 限制弧頂 <= 1.82m 並用細步長精搜，確保瞄準前發球線時每球高度一致、絕不忽高忽低
 function solveShortServe(from, t) {
-  const minZ = COURT.shortService + 0.06;
-  const dx = t.x - from.x, dz = t.z - from.z, h = Math.hypot(dx, dz) || 1;
+  const minZ = COURT.shortService + 0.05;
+  // 若玩家瞄準位置在前發球線附近（含壓線），將求解目標微推至線內安全區，避免隨機微誤差讓求解掉出範圍
+  const nearLine = Math.abs(t.z) >= COURT.shortService - 0.28;
+  const tz = nearLine ? Math.sign(t.z || -1) * Math.max(Math.abs(t.z), minZ + 0.03) : t.z;
+  const tx = t.x;
+  const dx = tx - from.x, dz = tz - from.z, h = Math.hypot(dx, dz) || 1;
   const ux = dx / h, uz = dz / h;
   let best = null;
   const tryShot = (deg, sp) => {
@@ -47,29 +51,32 @@ function solveShortServe(from, t) {
     let top = from.y, aborted = false;
     const r = predict(from, vel, {
       dt: 1 / 90,
-      maxT: 1.5,
+      maxT: 1.35,
       onStep: (p) => {
         if (p.y > top) top = p.y;
-        if (p.y > 2.25) { aborted = true; return true; }
+        if (p.y > 1.82) { aborted = true; return true; }
         return false;
       },
     });
     if (aborted || !r.netCross || r.netCross.y < NET_CLEAR + 0.025) return;
     const land = r.pos;
-    if (Math.sign(land.z) !== Math.sign(t.z)) return;
-    if (Math.abs(land.z) < minZ) return;
-    const err = Math.hypot(land.x - t.x, land.z - t.z);
-    if (err > 0.45) return;
-    // 優先壓低最高點與過網高度，並偏好俐落較短的飛行時間，不飄高給對手撲球
-    const score = (top - NET_CLEAR) * 4.5 + (r.netCross.y - NET_CLEAR) * 2.5 + r.t * 0.55 + Math.max(0, err - 0.15) * 2.0;
+    if (Math.sign(land.z) !== Math.sign(tz)) return;
+    if (nearLine && Math.abs(land.z) < minZ) return;
+    const err = Math.hypot(land.x - tx, land.z - tz);
+    if (err > 0.55) return;
+    // 優先壓低最高點與過網高度，並維持落點貼近瞄準點與俐落飛行時間
+    const score = (top - NET_CLEAR) * 5.0 + (r.netCross.y - NET_CLEAR) * 3.0 + r.t * 0.45 + Math.max(0, err - 0.12) * 2.2;
     if (!best || score < best.score) {
       best = { vel, landing: { x: land.x, y: 0, z: land.z }, time: r.t, ok: true, speed: sp, score, deg };
     }
   };
-  for (let deg = 4; deg <= 44; deg += 1.5) for (let sp = 6.5; sp <= 21.5; sp += 0.7) tryShot(deg, sp);
+  for (let deg = 6; deg <= 36; deg += 1.0) {
+    for (let sp = 6.5; sp <= 14.0; sp += 0.35) tryShot(deg, sp);
+    for (let sp = 14.6; sp <= 21.6; sp += 0.7) tryShot(deg, sp);
+  }
   if (best) {
     const d0 = best.deg, s0 = best.speed;
-    for (let deg = d0 - 1.5; deg <= d0 + 1.5; deg += 0.25) for (let sp = s0 - 0.7; sp <= s0 + 0.7; sp += 0.15) tryShot(deg, sp);
+    for (let deg = d0 - 1.0; deg <= d0 + 1.0; deg += 0.2) for (let sp = s0 - 0.4; sp <= s0 + 0.4; sp += 0.1) tryShot(deg, sp);
   }
   return best;
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=6';
-import { chooseShot, executeShot, QUALITY } from './shots.js?v=27';
-import { Cpu } from './cpu.js?v=38';
+import { chooseShot, executeShot, QUALITY } from './shots.js?v=28';
+import { Cpu } from './cpu.js?v=39';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
