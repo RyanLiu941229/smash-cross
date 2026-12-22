@@ -15,6 +15,7 @@ const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.miwifi.com:3478' },
 ];
 
 const enc = new TextEncoder();
@@ -69,9 +70,10 @@ function mqttPkt(hdr, body) {
 }
 
 class MiniMqtt {
-  constructor(url, topic, onText, onStatus) {
+  constructor(url, pubTopic, subTopic, onText, onStatus) {
     this.url = url;
-    this.topic = topic;
+    this.pubTopic = pubTopic;
+    this.subTopic = subTopic;
     this.onText = onText;
     this.onStatus = onStatus;
     this.ws = null;
@@ -81,8 +83,7 @@ class MiniMqtt {
     this.keepAlive = 0;
     this.reconnTimer = 0;
     this.latencyMs = 9999;
-    this._probeId = `bp_${Math.random().toString(36).slice(2, 7)}`;
-    this._probeSentAt = 0;
+    this._subSentAt = 0;
     this._connect();
   }
 
@@ -114,14 +115,17 @@ class MiniMqtt {
           const end = off + rem;
           if (end > buf.length) return;
           if (type === 2) {
-            // CONNACK → 訂閱房間頻道
-            ws.send(mqttPkt(0x82, [0, 1, ...mqttStr(this.topic), 0]));
+            // CONNACK → 僅訂閱對方發送頻道（獨立收發頻道，徹底消除自我回音與雙倍封包壅塞）
+            this._subSentAt = performance.now();
+            ws.send(mqttPkt(0x82, [0, 1, ...mqttStr(this.subTopic), 0]));
           } else if (type === 9) {
-            // SUBACK → 頻道就緒，立刻量測此節點 RTT 供中繼優先選最快的伺服器
+            // SUBACK → 頻道就緒，以 SUBSCRIBE→SUBACK 往返時間紀錄此節點延遲
             this.ready = true;
+            if (this._subSentAt) {
+              this.latencyMs = Math.max(1, performance.now() - this._subSentAt);
+              this._subSentAt = 0;
+            }
             this.onStatus?.(true);
-            this._probeSentAt = performance.now();
-            this.publish(JSON.stringify({ _bp: this._probeId }));
             while (this.queue.length) {
               const txt = this.queue.shift();
               this.publish(txt);
@@ -138,15 +142,7 @@ class MiniMqtt {
             const qos = (hdr >> 1) & 3;
             const pStart = off + 2 + tLen + (qos ? 2 : 0);
             if (pStart <= end) {
-              const txt = dec.decode(buf.subarray(pStart, end));
-              if (txt.startsWith('{"_bp":')) {
-                if (this._probeSentAt && txt.includes(this._probeId)) {
-                  this.latencyMs = Math.max(1, performance.now() - this._probeSentAt);
-                  this._probeSentAt = 0;
-                }
-              } else {
-                this.onText(txt);
-              }
+              this.onText(dec.decode(buf.subarray(pStart, end)));
             }
           }
           off = end;
@@ -167,10 +163,10 @@ class MiniMqtt {
   publish(text, { dropIfBacklogged = false } = {}) {
     if (this.closed) return false;
     if (this.ready && this.ws?.readyState === WebSocket.OPEN) {
-      if (dropIfBacklogged && this.ws.bufferedAmount > 4096) return false;
+      if (dropIfBacklogged && this.ws.bufferedAmount > 1024) return false;
       try {
         const payload = enc.encode(text);
-        this.ws.send(mqttPkt(0x30, [...mqttStr(this.topic), ...payload]));
+        this.ws.send(mqttPkt(0x30, [...mqttStr(this.pubTopic), ...payload]));
         return true;
       } catch {
         return false;
@@ -191,18 +187,22 @@ class MiniMqtt {
   }
 }
 
-// ---------- 雙公開 MQTT + BroadcastChannel 信令匯流排 ----------
+// ---------- 雙向獨立頻道 MQTT + BroadcastChannel 信令匯流排 ----------
 class SignalBus {
-  constructor(roomCode, myId, onMessage, onReadyChange) {
+  constructor(roomCode, myId, role, onMessage, onReadyChange) {
     this.roomCode = roomCode;
     this.myId = myId;
+    this.role = role;
     this.onMessage = onMessage;
     this.onReadyChange = onReadyChange;
     this.seen = new Set();
     this.closed = false;
     this.bc = null;
     this.brokers = [];
-    this.topic = `smashcross/v2/room/${roomCode}`;
+    const mine = role === 'host' ? 'h' : 'g';
+    const peer = role === 'host' ? 'g' : 'h';
+    this.pubTopic = `smashcross/v3/room/${roomCode}/${mine}`;
+    this.subTopic = `smashcross/v3/room/${roomCode}/${peer}`;
 
     if (typeof BroadcastChannel !== 'undefined') {
       try {
@@ -214,7 +214,8 @@ class SignalBus {
     for (const url of MQTT_BROKERS) {
       const m = new MiniMqtt(
         url,
-        this.topic,
+        this.pubTopic,
+        this.subTopic,
         (txt) => {
           try { this._deliver(JSON.parse(txt)); } catch { /* ignore */ }
         },
@@ -242,27 +243,32 @@ class SignalBus {
     this.onMessage(msg);
   }
 
-  send(type, data = {}, { fastOnly = false } = {}) {
+  send(type, data = {}, { fastOnly = false, singleBest = false } = {}) {
     if (this.closed) return false;
-    const msg = {
-      sig: type,
-      mid: fastOnly ? '' : `${this.myId.slice(-5)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      from: this.myId,
-      ...data,
-    };
+    const msg = fastOnly
+      ? { sig: type, from: this.myId, ...data }
+      : {
+          sig: type,
+          mid: `${this.myId.slice(-4)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          from: this.myId,
+          ...data,
+        };
     if (msg.mid) this.seen.add(msg.mid);
     const json = JSON.stringify(msg);
 
     let sent = false;
     try { this.bc?.postMessage(msg); sent = true; } catch { /* ignore */ }
 
-    if (fastOnly) {
-      // 中繼串流位置只送到延遲最低的已就緒 broker，且避免積壓造成延遲堆積
+    if (fastOnly || singleBest) {
+      // 僅送到延遲最低的已就緒 broker，避免多節點重複流量引發公有伺服器限速爆 ping
       let best = null;
       for (const b of this.brokers) {
         if (b.ready && (!best || b.latencyMs < best.latencyMs)) best = b;
       }
-      if (best) sent = best.publish(json, { dropIfBacklogged: true }) || sent;
+      if (best) sent = best.publish(json, { dropIfBacklogged: fastOnly }) || sent;
+      else if (singleBest) {
+        for (const b of this.brokers) if (b.publish(json)) sent = true;
+      }
     } else {
       for (const b of this.brokers) {
         if (b.publish(json)) sent = true;
@@ -312,6 +318,7 @@ export class OnlineRoom {
     this._lastOfferSdp = null;
     this._lastAnswerSdp = null;
     this._lastRelayPoseAt = 0;
+    this._lastRelayPoseKey = '';
   }
 
   get isHost() { return this.role === 'host'; }
@@ -338,6 +345,7 @@ export class OnlineRoom {
     this.sig = new SignalBus(
       this.roomCode,
       this._myId,
+      'host',
       (msg) => this._onSignal(msg),
       (ok) => {
         if (this.state === 'waiting') {
@@ -363,6 +371,7 @@ export class OnlineRoom {
     this.sig = new SignalBus(
       clean,
       this._myId,
+      'guest',
       (msg) => this._onSignal(msg),
       (ok) => {
         if (this.state === 'connecting' && !this._remoteDescSet && ok) {
@@ -668,7 +677,9 @@ export class OnlineRoom {
   sendEvent(payload) {
     const wrapped = { from: this.seat, ...payload };
     if (this.transport === 'relay') {
-      return !!this.sig?.send('r_evt', { p: wrapped });
+      // ping/pong 走單一最快節點避免三倍封包；關鍵擊球/得分走多節點防遺失
+      const singleBest = payload.t === 'ping' || payload.t === 'pong';
+      return !!this.sig?.send('r_evt', { p: wrapped }, { singleBest });
     }
     if (this.evtCh?.readyState !== 'open') return false;
     try {
@@ -682,9 +693,27 @@ export class OnlineRoom {
   sendPose(payload) {
     if (this.transport === 'relay') {
       const now = performance.now();
-      if (now - this._lastRelayPoseAt < 40) return false;
+      // 中繼模式精簡位置陣列並智慧降頻（移動 12.5Hz / 靜止 5.5Hz），減少 85% 流量徹底杜絕公有伺服器限速爆 ping
+      const moving = Math.hypot(payload.vx || 0, payload.vz || 0) > 0.15 || (payload.jy || 0) > 0.02 || (payload.dk || 0) > 0.02;
+      const minGap = moving ? 80 : 180;
+      if (now - this._lastRelayPoseAt < minGap) return false;
+      const flags = (payload.ex ? 1 : 0) | (payload.wind ? 2 : 0) | (payload.wk ? 4 : 0);
+      const compact = [
+        +(payload.x || 0).toFixed(2),
+        +(payload.z || 0).toFixed(2),
+        +(payload.vx || 0).toFixed(1),
+        +(payload.vz || 0).toFixed(1),
+        +(payload.jy || 0).toFixed(2),
+        Math.round(payload.stam ?? 100),
+        flags,
+        +(payload.dk || 0).toFixed(2),
+        +(payload.dy || 0).toFixed(2),
+      ];
+      const key = compact.join(',');
+      if (!moving && key === this._lastRelayPoseKey && now - this._lastRelayPoseAt < 500) return false;
+      this._lastRelayPoseKey = key;
       this._lastRelayPoseAt = now;
-      return !!this.sig?.send('r_pos', { p: payload }, { fastOnly: true });
+      return !!this.sig?.send('r_pos', { p: compact }, { fastOnly: true });
     }
     if (this.posCh?.readyState !== 'open') return false;
     if (this.posCh.bufferedAmount > 4096) return false;

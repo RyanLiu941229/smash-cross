@@ -6,13 +6,13 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=37';
+import { initUI } from './ui/menu.js?v=38';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=44';
+import { Match } from './game/match.js?v=46';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
-import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
-import { initOnline } from './net/online.js?v=4';
-import { initArena } from './game/arena.js?v=1';
+import { appearanceToPlayerOpts, loadSettings } from './config.js?v=35';
+import { initOnline } from './net/online.js?v=6';
+import { initArena } from './game/arena.js?v=2';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -145,6 +145,7 @@ const ui = initUI({
 arenaRun = initArena({
   getSettings: () => ui.settings,
   getFormat: () => ui.getModeFormat('arena'),
+  getDifficultyLevel: () => ui.settings.arenaDifficulty || 2,
   openModalById: (id) => ui.openModal(id),
   closeModals: (silent) => ui.closeModal(silent),
   showScreen: (name) => ui.showScreen(name),

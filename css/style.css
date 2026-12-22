@@ -1174,8 +1174,8 @@ button.mode-main:hover { filter: brightness(1.05); }
 .md-mid-static { cursor: default; }
 .md-mid-static:hover { background: transparent; }
 .md-soon { font-size: 16px; font-weight: 900; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.72); }
-.md-name { font-size: 20px; letter-spacing: 0.05em; margin-left: 2px; text-shadow: 0 0 18px color-mix(in srgb, var(--c) 55%, transparent); }
-.mode-diff .stars { letter-spacing: 0.05em; font-size: 12.5px; }
+.md-name { font-size: 18px; letter-spacing: 0.04em; margin-left: 0; text-shadow: 0 0 18px color-mix(in srgb, var(--c) 55%, transparent); }
+.mode-diff .stars { letter-spacing: 0.02em; font-size: 11.5px; }
 .md-label { padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); font-size: 11px; }
 @media (max-width: 900px) {
   .mode-art { top: 48px; right: 18px; width: 116px; height: 116px; }
@@ -1303,7 +1303,7 @@ button.mode-main:hover { filter: brightness(1.05); }
 }
 
 /* 模式卡的難度列：固定靠左，不會因為難度名稱或星星長度改變而移動 */
-.md-mid { justify-content: flex-start; padding-left: 22px; }
+.md-mid { justify-content: center; padding: 0 2px; gap: 5px; }
 
 /* 遊戲底部按鍵提示：一樣小、一樣圓角深色底，只整理內容和細節 */
 .hud-keys { align-items: center; gap: 2px 9px; }

@@ -1,10 +1,10 @@
 // 線上對戰大廳與會話控制器（串接 OnlineRoom、角色檔案同步、房主規則、結算與再戰）
 import {
   OnlineRoom, normalizeRoomCode, roomInviteUrl, readRoomFromUrl,
-} from './rtc.js?v=4';
+} from './rtc.js?v=5';
 import {
   PLAYER_STAT_KEYS, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
-} from '../config.js?v=34';
+} from '../config.js?v=35';
 import { t } from '../ui/i18n.js?v=35';
 import { uiSound } from '../ui/sound.js?v=4';
 
@@ -126,10 +126,12 @@ export function initOnline({
       const val = fair ? 50 : (profile.stats?.[key] ?? 50);
       return `<span>${esc(t(name))} ${val}</span>`;
     }).join('');
-    const skHtml = (profile.skills || []).filter(Boolean).map((id) => {
-      const c = getSkillCard(id);
-      return c ? `<span class="ol-sk-pill">${esc(t(c.name))}</span>` : '';
-    }).join('') || '<span class="ol-sk-pill empty">無技能卡</span>';
+    const skHtml = fair
+      ? '<span class="ol-sk-pill empty">公平模式停用技能卡</span>'
+      : ((profile.skills || []).filter(Boolean).map((id) => {
+          const c = getSkillCard(id);
+          return c ? `<span class="ol-sk-pill">${esc(t(c.name))}</span>` : '';
+        }).join('') || '<span class="ol-sk-pill empty">無技能卡</span>');
     el.innerHTML = `
       <div class="ol-seat-top">
         <span class="ol-seat-role">${esc(roleLabel)}${isSelf ? '（你）' : ''}</span>
@@ -150,8 +152,8 @@ export function initOnline({
     });
     if (ruleNote) {
       ruleNote.textContent = room.isHost
-        ? '你是房主，可自由切換賽制與公平模式（雙方保留各自外觀與技能卡）'
-        : '由房主決定賽制與公平模式，按下「準備」後即可開賽';
+        ? '你是房主，可自由切換賽制與公平模式（公平模式：全能力 50 且停用技能卡，僅保留外觀）'
+        : '由房主決定賽制與公平模式（公平模式全 50 且無技能卡），按「準備」即可開賽';
     }
   };
 

@@ -4,14 +4,21 @@
 // - 玩家（與雙打隊友）基礎能力固定全 50、3 格卡槽全開、空卡開局；開打前 3 選 1（不重複已有卡）
 // - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
 import {
-  SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI,
-} from '../config.js?v=34';
+  SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
+} from '../config.js?v=35';
 import { uiSound } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
 
 export const ARENA_MAX_LIVES = 10;
 export const ARENA_LAYERS = 10;
 export const ARENA_REST_HEAL = 3;
+export const ARENA_DIFFICULTIES = [
+  { level: 1, name: '輕鬆', stars: 2, color: '#34d399', statOffset: -10, lifeBonus: 0, skillBonus: -1 },
+  { level: 2, name: '標準', stars: 3, color: '#ffb82e', statOffset: 0,   lifeBonus: 0, skillBonus: 0 },
+  { level: 3, name: '困難', stars: 4, color: '#fb7185', statOffset: 10,  lifeBonus: 0, skillBonus: 1 },
+  { level: 4, name: '夢魘', stars: 5, color: '#c084fc', statOffset: 18,  lifeBonus: 1, skillBonus: 1 },
+];
+export const getArenaDifficulty = (lv) => ARENA_DIFFICULTIES.find((d) => d.level === Number(lv)) || ARENA_DIFFICULTIES[1];
 const STORAGE_KEY = 'smash-cross-arena-run-v1';
 
 const $ = (s) => document.querySelector(s);
@@ -52,49 +59,49 @@ const OPPONENT_THEMES = {
   ],
 };
 
-// 簡明純增益說明（競技場選卡不收祈點，只展示核心效果）
+// 簡明純增益說明（競技場選卡不收祈點，與最新平衡數值完全同步）
 function arenaCardEffect(card) {
   switch (card.id) {
     case 'shackles': return `累計擊球 ${card.hitsNeeded} 拍解除封印，全能力 +${card.bonus}`;
-    case 'shine':    return '主動：全屬性 +30%（持續 10s · 冷卻 30s）';
+    case 'shine':    return '主動：全屬性 +22%（持續 8s · 冷卻 32s）';
     case 'gale':     return '被動：速度 +22%、反應 +8%';
     case 'cannon':   return '被動：力量 +24%';
-    case 'pinpoint': return '被動：控制 +35%、反應 +12%';
-    case 'berserk':  return '被動：落後時每差 1 分全屬性 +6%（最高 +36%）';
-    case 'rhythm':   return '被動：同回合每連擊 1 拍全屬性 +4%（最高 +40%）';
-    case 'dash':     return '主動：速度 +55%、反應 +30%（持續 5s · 冷卻 18s）';
-    case 'revive':   return '主動：回體 +45 並解除力竭，耐力 +60%（持續 6s）';
-    case 'hammer':   return '主動：力量 +50%（持續 7s · 冷卻 24s）';
-    case 'focus':    return '主動：反應 +50%、控制 +60%（持續 8s · 冷卻 25s）';
-    case 'surge':    return '主動：全屬性 +50%（持續 6s · 冷卻 32s）';
-    case 'aegis':    return '被動：耐力 +32%、反應 +18%';
-    case 'momentum': return '被動：領先時每多 1 分全屬性 +5%（最高 +25%）';
-    case 'mastery':  return '被動：PERFECT 回體 +8 並全屬性 +15%（4s）';
-    case 'swallow':  return '被動：體力低於 60 時速度／反應 +25%、耐力 +30%';
-    case 'netlord':  return '被動：網前反應 +25%、控制 +40%、速度 +12%';
-    case 'charge':   return '主動：全屬性 +20%（持續 4s · 冷卻 12s）';
-    case 'blaze':    return '主動：速度 +40%、力量 +40%（持續 7s · 冷卻 22s）';
-    case 'bastion':  return '主動：耐力 +70%、反應 +45%、控制 +35%（8s）';
-    case 'hawkeye':  return '主動：控制 +80%、力量 +25%（持續 6s · 冷卻 20s）';
-    case 'dawn':     return '主動：回體 +30 並解除力竭，速／力／反 +30%（8s）';
-    case 'vampire':  return '被動：每次擊球吸取對手 7–12 體力';
-    case 'skywalker':return '被動：跳躍耗體減半，滯空力量 +55%、控制 +40%';
-    case 'phoenix':  return '被動：殘體時重生回體 +70、全屬性 +30%（6s）';
-    case 'gambler':  return '被動：每球抽籤，最高全屬性 +55%';
-    case 'mirror':   return '被動：對手開主動技時回體 +15、全屬性 +35%';
-    case 'acrobat':  return '被動：反應 +22%，魚躍救球回體 +22、速 +35%';
-    case 'baseline': return '被動：後場力量 +28%、控制 +25%、耐力 +20%';
-    case 'clutch':   return '被動：平手或差 1 分時全屬性 +24%';
-    case 'assassin': return '被動：每回合前 3 拍力 +28%、速 +22%、控 +25%';
-    case 'chrono':   return '主動：羽球減速至 62% 子彈時間（持續 4s）';
-    case 'gravity':  return '主動：壓制對手速度 -25% 與體力（持續 6s）';
-    case 'blink':    return '主動：瞬移至落點附近，反應 +45%、控制 +35%';
-    case 'overclock':return '主動：其他技能冷卻 -12s，速度／反應 +28%';
-    case 'mirage':   return '主動：隱匿落點並干擾對手，自身控制 +40%';
-    case 'thunder':  return '主動：下拍力量 +65%、控制 +45%';
-    case 'sacrifice':return '主動：獻祭體力換取全屬性 +38%~+58%（6s）';
-    case 'vortex':   return '主動：吸取對手 28 體力，速度 +25%（5s）';
-    case 'zen':      return '主動：耐力 +100% 並持續回體，控制 +65%（7s）';
+    case 'pinpoint': return '被動：控制 +32%、反應 +12%';
+    case 'berserk':  return '被動：本場落後時每差 1 分全屬性 +5%（最高 +25%）';
+    case 'rhythm':   return '被動：同回合每連擊 1 拍全屬性 +3%（最高 +27%）';
+    case 'dash':     return '主動：速度 +38%、反應 +22%（持續 5s · 冷卻 18s）';
+    case 'revive':   return '主動：回體 +35 並解除力竭，耐力 +45%（持續 6s）';
+    case 'hammer':   return '主動：力量 +36%（持續 6s · 冷卻 24s）';
+    case 'focus':    return '主動：反應 +35%、控制 +42%（持續 7s · 冷卻 25s）';
+    case 'surge':    return '主動：全屬性 +36%（持續 5s · 冷卻 34s）';
+    case 'aegis':    return '被動：耐力 +30%、反應 +16%';
+    case 'momentum': return '被動：本場領先時每多 1 分全屬性 +4%（最高 +20%）';
+    case 'mastery':  return '被動：PERFECT 回體 +6 並全屬性 +12%（4s）';
+    case 'swallow':  return '被動：體力低於 60 時速 +22%、反 +20%、耐 +25%';
+    case 'netlord':  return '被動：網前反應 +22%、控制 +32%、速度 +10%';
+    case 'charge':   return '主動：全屬性 +16%（持續 4s · 冷卻 14s）';
+    case 'blaze':    return '主動：速度 +28%、力量 +28%（持續 6s · 冷卻 22s）';
+    case 'bastion':  return '主動：耐力 +50%、反應 +32%、控制 +25%（7s）';
+    case 'hawkeye':  return '主動：控制 +55%、力量 +18%（持續 6s · 冷卻 20s）';
+    case 'dawn':     return '主動：回體 +25 並解除力竭，速／力／反 +22%（7s）';
+    case 'vampire':  return '被動：每次擊球吸取對手 4–7 體力';
+    case 'skywalker':return '被動：跳躍耗體減半，滯空力 +38%、控 +28%、反 +20%';
+    case 'phoenix':  return '被動：殘體時重生回體 +50、全屬性 +20%（5s）';
+    case 'gambler':  return '被動：每球抽籤（40% +16% · 15% 大獎 +34% · 45% 厄運 -22%）';
+    case 'mirror':   return '被動：對手開主動技時回體 +10、全屬性 +24%';
+    case 'acrobat':  return '被動：反應 +20%，魚躍救球回體 +18、速 +28%';
+    case 'baseline': return '被動：後場力量 +24%、控制 +22%、耐力 +18%';
+    case 'clutch':   return '被動：本場平手或差 1 分時全屬性 +16%';
+    case 'assassin': return '被動：每回合前 3 拍力 +20%、速 +16%、控 +18%';
+    case 'chrono':   return '主動：羽球減速至 70% 子彈時間（持續 3.5s）';
+    case 'gravity':  return '主動：壓制對手速度 -18% 與體力（持續 5s）';
+    case 'blink':    return '主動：瞬移至落點附近，反應 +28%、控制 +22%（CD 20s）';
+    case 'overclock':return '主動：其他技能冷卻 -9s，速度／反應 +20%';
+    case 'mirage':   return '主動：隱匿落點並干擾對手，自身控制 +30%';
+    case 'thunder':  return '主動：下拍力量 +45%、控制 +30%（CD 26s）';
+    case 'sacrifice':return '主動：獻祭體力換取全屬性 +26%~+40%（5s）';
+    case 'vortex':   return '主動：吸取對手 20 體力，速度 +18%（5s）';
+    case 'zen':      return '主動：耐力 +65% 並持續回體，控 +45%（6s）';
     default:         return '';
   }
 }
@@ -124,22 +131,23 @@ function drawEnemySkills(count) {
   return pool.slice(0, count);
 }
 
-function nodeLives(type, layer) {
-  if (type === 'boss') return 7;
-  if (type === 'miniboss') return 5;
-  if (type === 'elite') return 5;
-  if (type === 'normal') return layer <= 3 ? 3 : 4;
+function nodeLives(type, layer, diff) {
+  const bonus = diff?.lifeBonus || 0;
+  if (type === 'boss') return 7 + bonus;
+  if (type === 'miniboss') return 5 + bonus;
+  if (type === 'elite') return 5 + bonus;
+  if (type === 'normal') return (layer <= 3 ? 3 : 4) + bonus;
   return 0;
 }
 
-function buildNodeEnemy(type, layer) {
+function buildNodeEnemy(type, layer, diff) {
   if (type === 'rest') return null;
   const themes = OPPONENT_THEMES[type] || OPPONENT_THEMES.normal;
   const primary = pickRandom(themes);
   const secondaryPool = themes.filter((x) => x !== primary);
   const secondary = secondaryPool.length ? pickRandom(secondaryPool) : primary;
 
-  // 隨層數與階級平滑遞增的 0–100 能力值（玩家固定 50 + 技能卡構築）
+  // 隨層數、階級與選擇的競技場難度平滑遞增的能力值（玩家固定 50 + 技能卡構築）
   let baseStat;
   let skCount;
   if (type === 'boss') {
@@ -152,13 +160,14 @@ function buildNodeEnemy(type, layer) {
     baseStat = layer < 4 ? 54 : 68;
     skCount = 2;
   } else {
-    // normal: 第 1 層溫和暖身 (32)，隨層數上升到後段 (60)
     baseStat = Math.round(32 + layer * 3.4);
     skCount = layer === 0 ? 0 : layer <= 3 ? 1 : 2;
   }
+  baseStat += (diff?.statOffset || 0);
+  skCount = Math.max(0, Math.min(3, skCount + (layer === 0 && (diff?.skillBonus || 0) < 0 ? 0 : (diff?.skillBonus || 0))));
 
   const jitter = () => Math.round((Math.random() - 0.5) * 8);
-  const clampStat = (v) => Math.max(22, Math.min(92, v));
+  const clampStat = (v) => Math.max(18, Math.min(108, v));
   const stats = {
     stamina: clampStat(baseStat + jitter()),
     react:   clampStat(baseStat + jitter()),
@@ -172,7 +181,7 @@ function buildNodeEnemy(type, layer) {
   return {
     name: primary.name,
     partnerName: secondary.name === primary.name ? `${secondary.name} 搭檔` : secondary.name,
-    lives: nodeLives(type, layer),
+    lives: nodeLives(type, layer, diff),
     stats,
     skills,
     partnerSkills,
@@ -182,7 +191,8 @@ function buildNodeEnemy(type, layer) {
 }
 
 // 生成整張固定 10 層分岔 DAG（開局生成、全趟不變、無交叉邊、所有節點可達頭目）
-export function generateArenaRun(format = 'singles') {
+export function generateArenaRun(format = 'singles', difficulty = 2) {
+  const diff = getArenaDifficulty(difficulty);
   const layerLayouts = [
     // layer 0 (第 1 層)：2 個普通起點
     [0.28, 0.72],
@@ -262,7 +272,7 @@ export function generateArenaRun(format = 'singles') {
         x: xs[col],
         type,
         next: [],
-        enemy: buildNodeEnemy(type, row),
+        enemy: buildNodeEnemy(type, row, diff),
         draftOffers: null,
         draftDone: false,
       };
@@ -314,6 +324,7 @@ export function generateArenaRun(format = 'singles') {
   return {
     id: `run-${Date.now().toString(36)}`,
     format: format === 'doubles' ? 'doubles' : 'singles',
+    difficulty: diff.level,
     maxLives: ARENA_MAX_LIVES,
     lives: ARENA_MAX_LIVES,
     playerSkills: [null, null, null],
@@ -403,6 +414,7 @@ export function buildArenaMatchContext(run, node, onBattleEnd) {
 export function initArena({
   getSettings,
   getFormat,
+  getDifficultyLevel,
   openModalById,
   closeModals,
   showScreen,
@@ -420,7 +432,7 @@ export function initArena({
   const restWrap = $('#ar-rest-wrap');
   const summaryWrap = $('#ar-summary-wrap');
   const abandonBtn = $('#ar-abandon-btn');
-  const cardBadge = $('#mode-arena-status');
+  const cardSub = $('#mode-arena-sub');
 
   let run = loadArenaRun();
   let inBattle = false;
@@ -436,13 +448,14 @@ export function initArena({
   };
 
   const syncModeCard = () => {
-    if (!cardBadge) return;
+    if (!cardSub) return;
     if (run && run.status === 'active') {
       const fmt = run.format === 'doubles' ? t('雙打') : t('單打');
+      const d = getArenaDifficulty(run.difficulty);
       const cleared = run.clearedIds.length;
-      cardBadge.innerHTML = `<span class="md-label">${t('繼續挑戰')} · ${esc(fmt)}</span><b class="ar-card-prog">♥ ${run.lives}/${run.maxLives} · ${cleared}/${ARENA_LAYERS}</b>`;
+      cardSub.textContent = `${t('進行中')} · ${fmt} · ${t(d.name)} · ♥ ${run.lives}/${run.maxLives} · ${cleared}/${ARENA_LAYERS}`;
     } else {
-      cardBadge.innerHTML = `<span class="md-label">${t('Roguelike 闖關')}</span><b class="ar-card-prog">♥ ${ARENA_MAX_LIVES} · ${ARENA_LAYERS} ${t('層')}</b>`;
+      cardSub.textContent = t('10 條命分岔路線 · 戰前隨機選卡');
     }
   };
 
@@ -479,7 +492,8 @@ export function initArena({
       floorEl.textContent = `${cur} / ${ARENA_LAYERS}`;
     }
     if (formatEl) {
-      formatEl.textContent = run.format === 'doubles' ? t('雙打 2v2') : t('單打 1v1');
+      const d = getArenaDifficulty(run.difficulty);
+      formatEl.textContent = `${run.format === 'doubles' ? t('雙打 2v2') : t('單打 1v1')} · ${t(d.name)}`;
     }
     if (buildStrip) {
       const s = getSettings();
@@ -654,10 +668,10 @@ export function initArena({
       : '';
 
     const promptText = !isFull
-      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('從 3 張技能卡中選擇 1 張（未滿 3 格必選）')}`
+      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('從 3 張技能卡中選擇 1 張（必選）')}`
       : draftState.selectedCardId
         ? `${t('請點擊下方')} <b>${esc(ownerName)}</b> ${t('的其中一個卡槽以替換為')} <b>${esc(t(getSkillCard(draftState.selectedCardId)?.name || ''))}</b>`
-        : `${esc(ownerName)} ${t('卡槽已滿：點選新卡再指定替換欄位，或直接點「不換」')}`;
+        : `${esc(ownerName)} ${t('卡槽已滿：必選 1 張新卡，再點擊下方卡槽進行替換')}`;
 
     const cardsHtml = offers.map((id) => {
       const card = getSkillCard(id);
@@ -686,9 +700,6 @@ export function initArena({
       <div class="ar-draft-foot">
         <div class="ar-draft-slots">
           ${renderSlotStrip(owned, `${ownerName} ${t('現有技能槽')}`, { highlightReplace: isFull && !!draftState.selectedCardId, selectedCard: draftState.selectedCardId })}
-        </div>
-        <div class="ar-draft-actions">
-          ${isFull ? `<button type="button" class="btn btn-small ar-skip-btn" id="ar-draft-skip">${t('不換，繼續')}</button>` : ''}
         </div>
       </div>
     `;
@@ -889,11 +900,6 @@ export function initArena({
       }
       return;
     }
-
-    if (e.target.closest('#ar-draft-skip')) {
-      uiSound('select', getSettings());
-      finishDraftStep();
-    }
   });
 
   restWrap?.addEventListener('click', (e) => {
@@ -914,7 +920,7 @@ export function initArena({
   summaryWrap?.addEventListener('click', (e) => {
     if (e.target.closest('#ar-new-run-btn')) {
       uiSound('start', getSettings());
-      run = generateArenaRun(getFormat());
+      run = generateArenaRun(getFormat(), getDifficultyLevel?.() ?? 2);
       saveArenaRun(run);
       syncModeCard();
       renderMap();
@@ -945,7 +951,7 @@ export function initArena({
   return {
     openArena() {
       if (!run || run.status !== 'active') {
-        run = generateArenaRun(getFormat());
+        run = generateArenaRun(getFormat(), getDifficultyLevel?.() ?? 2);
         saveArenaRun(run);
         syncModeCard();
       }

@@ -181,11 +181,11 @@ export const SKILL_SLOT_COST = 50;
 export const SKILL_CARDS = [
   {
     id: 'shackles', name: '枷鎖', en: 'SHACKLES', kind: 'passive', theme: 'shackles', icon: 'chain',
-    pointCost: 0, penalty: 25, hitsNeeded: 24, bonus: 18,
+    pointCost: 5, penalty: 25, hitsNeeded: 24, bonus: 18,
   },
   {
     id: 'shine', name: '閃耀', en: 'SHINE', kind: 'active', theme: 'shine', icon: 'shine',
-    pointCost: 30, boost: { all: 0.30 }, duration: 10, cooldown: 30,
+    pointCost: 25, boost: { all: 0.22 }, duration: 8, cooldown: 32,
   },
   {
     id: 'gale', name: '狂風', en: 'GALE', kind: 'passive', theme: 'gale', icon: 'gale',
@@ -197,148 +197,148 @@ export const SKILL_CARDS = [
   },
   {
     id: 'pinpoint', name: '針眼', en: 'PINPOINT', kind: 'passive', theme: 'pinpoint', icon: 'pinpoint',
-    pointCost: 5, statDelta: { power: -25 }, boost: { aim: 0.35, react: 0.12 },
+    pointCost: 5, statDelta: { power: -25 }, boost: { aim: 0.32, react: 0.12 },
   },
   {
     id: 'berserk', name: '燃血', en: 'BERSERK', kind: 'passive', theme: 'berserk', icon: 'berserk',
-    pointCost: 20, perDeficit: 0.06, maxBoost: 0.36,
+    pointCost: 20, perDeficit: 0.05, maxBoost: 0.25,
   },
   {
     id: 'rhythm', name: '連韻', en: 'RHYTHM', kind: 'passive', theme: 'rhythm', icon: 'rhythm',
-    pointCost: 0, penalty: 15, perHit: 0.04, maxBoost: 0.40,
+    pointCost: 5, penalty: 15, perHit: 0.03, maxBoost: 0.27,
   },
   {
     id: 'dash', name: '瞬步', en: 'DASH', kind: 'active', theme: 'dash', icon: 'dash',
-    pointCost: 15, staminaCost: 15, boost: { speed: 0.55, react: 0.30 }, duration: 5, cooldown: 18,
+    pointCost: 15, staminaCost: 15, boost: { speed: 0.38, react: 0.22 }, duration: 5, cooldown: 18,
   },
   {
     id: 'revive', name: '回春', en: 'REVIVE', kind: 'active', theme: 'revive', icon: 'revive',
-    pointCost: 15, healStamina: 45, boost: { stamina: 0.60, power: -0.15 }, duration: 6, cooldown: 22,
+    pointCost: 15, healStamina: 35, boost: { stamina: 0.45, power: -0.15 }, duration: 6, cooldown: 22,
   },
   {
     id: 'hammer', name: '重錘', en: 'HAMMER', kind: 'active', theme: 'hammer', icon: 'hammer',
-    pointCost: 20, boost: { power: 0.50, speed: -0.15 }, duration: 7, cooldown: 24,
+    pointCost: 20, boost: { power: 0.36, speed: -0.15 }, duration: 6, cooldown: 24,
   },
   {
     id: 'focus', name: '凝神', en: 'FOCUS', kind: 'active', theme: 'focus', icon: 'focus',
-    pointCost: 20, boost: { react: 0.50, aim: 0.60, power: -0.10 }, duration: 8, cooldown: 25,
+    pointCost: 20, boost: { react: 0.35, aim: 0.42, power: -0.10 }, duration: 7, cooldown: 25,
   },
   {
     id: 'surge', name: '逆襲', en: 'SURGE', kind: 'active', theme: 'surge', icon: 'surge',
-    pointCost: 25, boost: { all: 0.50 }, duration: 6, afterDuration: 5, afterBoost: { all: -0.20 }, cooldown: 32,
+    pointCost: 25, boost: { all: 0.36 }, duration: 5, afterDuration: 5, afterBoost: { all: -0.22 }, cooldown: 34,
   },
   {
     id: 'aegis', name: '鐵壁', en: 'AEGIS', kind: 'passive', theme: 'aegis', icon: 'aegis',
-    pointCost: 5, statDelta: { power: -20, speed: -15 }, boost: { stamina: 0.32, react: 0.18 },
+    pointCost: 5, statDelta: { power: -20, speed: -15 }, boost: { stamina: 0.30, react: 0.16 },
   },
   {
     id: 'momentum', name: '順風', en: 'MOMENTUM', kind: 'passive', theme: 'momentum', icon: 'momentum',
-    pointCost: 20, perLead: 0.05, maxBoost: 0.25, behindPenalty: -0.10,
+    pointCost: 20, perLead: 0.04, maxBoost: 0.20, behindPenalty: -0.10,
   },
   {
     id: 'mastery', name: '精準', en: 'MASTERY', kind: 'passive', theme: 'mastery', icon: 'mastery',
-    pointCost: 15, perfectHeal: 8, perfectBoost: 0.15, perfectDuration: 4, missStaminaCost: 6,
+    pointCost: 15, perfectHeal: 6, perfectBoost: 0.12, perfectDuration: 4, missStaminaCost: 6,
   },
   {
     id: 'swallow', name: '飛燕', en: 'SWALLOW', kind: 'passive', theme: 'swallow', icon: 'swallow',
-    pointCost: 15, threshold: 60, highPowerPenalty: -0.10, lowBoost: { speed: 0.25, react: 0.25, stamina: 0.30 },
+    pointCost: 15, threshold: 60, highPowerPenalty: -0.10, lowBoost: { speed: 0.22, react: 0.20, stamina: 0.25 },
   },
   {
     id: 'netlord', name: '網神', en: 'NETLORD', kind: 'passive', theme: 'netlord', icon: 'netlord',
-    pointCost: 5, statDelta: { power: -20, stamina: -10 }, netDist: 3.2, netBoost: { react: 0.25, aim: 0.40, speed: 0.12 },
+    pointCost: 5, statDelta: { power: -20, stamina: -10 }, netDist: 3.2, netBoost: { react: 0.22, aim: 0.32, speed: 0.10 },
   },
   {
     id: 'charge', name: '蓄勢', en: 'CHARGE', kind: 'active', theme: 'charge', icon: 'charge',
-    pointCost: 10, staminaCost: 10, boost: { all: 0.20 }, duration: 4, cooldown: 12,
+    pointCost: 10, staminaCost: 12, boost: { all: 0.16 }, duration: 4, cooldown: 14,
   },
   {
     id: 'blaze', name: '燃燒', en: 'BLAZE', kind: 'active', theme: 'blaze', icon: 'blaze',
-    pointCost: 20, staminaPerSec: 8, boost: { speed: 0.40, power: 0.40 }, duration: 7, cooldown: 22,
+    pointCost: 20, staminaPerSec: 8, boost: { speed: 0.28, power: 0.28 }, duration: 6, cooldown: 22,
   },
   {
     id: 'bastion', name: '磐石', en: 'BASTION', kind: 'active', theme: 'bastion', icon: 'bastion',
-    pointCost: 15, boost: { stamina: 0.70, react: 0.45, aim: 0.35, power: -0.20 }, duration: 8, cooldown: 22,
+    pointCost: 15, boost: { stamina: 0.50, react: 0.32, aim: 0.25, power: -0.20 }, duration: 7, cooldown: 22,
   },
   {
     id: 'hawkeye', name: '鷹眼', en: 'HAWKEYE', kind: 'active', theme: 'hawkeye', icon: 'hawkeye',
-    pointCost: 15, boost: { aim: 0.80, power: 0.25, speed: -0.15 }, duration: 6, cooldown: 20,
+    pointCost: 15, boost: { aim: 0.55, power: 0.18, speed: -0.15 }, duration: 6, cooldown: 20,
   },
   {
     id: 'dawn', name: '破曉', en: 'DAWN', kind: 'active', theme: 'dawn', icon: 'dawn',
-    pointCost: 25, capStaminaBefore: 50, healStamina: 30, boost: { speed: 0.30, power: 0.30, react: 0.30 }, duration: 8, cooldown: 28,
+    pointCost: 25, capStaminaBefore: 50, healStamina: 25, boost: { speed: 0.22, power: 0.22, react: 0.22 }, duration: 7, cooldown: 28,
   },
   // ---------- 新增 18 張技能卡（9 被動 + 9 主動，含大膽創新機制） ----------
   {
     id: 'vampire', name: '嗜血', en: 'VAMPIRE', kind: 'passive', theme: 'vampire', icon: 'vampire',
-    pointCost: 15, statDelta: { stamina: -10 }, drainHit: 7, drainPerfect: 12,
+    pointCost: 15, statDelta: { stamina: -10 }, drainHit: 4, drainPerfect: 7,
   },
   {
     id: 'skywalker', name: '凌空', en: 'SKYWALKER', kind: 'passive', theme: 'skywalker', icon: 'skywalker',
-    pointCost: 15, groundSpeedPenalty: -0.10, jumpCostMul: 0.5, airBoost: { power: 0.55, aim: 0.40, react: 0.30 },
+    pointCost: 15, groundSpeedPenalty: -0.12, jumpCostMul: 0.5, airBoost: { power: 0.38, aim: 0.28, react: 0.20 },
   },
   {
     id: 'phoenix', name: '鳳凰', en: 'PHOENIX', kind: 'passive', theme: 'phoenix', icon: 'phoenix',
-    pointCost: 15, statDelta: { stamina: -10 }, triggerBelow: 15, reviveHeal: 70, reviveBoost: 0.30, reviveDuration: 6,
+    pointCost: 15, statDelta: { stamina: -10 }, triggerBelow: 15, reviveHeal: 50, reviveBoost: 0.20, reviveDuration: 5,
   },
   {
     id: 'gambler', name: '賭徒', en: 'GAMBLER', kind: 'passive', theme: 'gambler', icon: 'gambler',
-    pointCost: 15, badChance: 0.35, jackpotChance: 0.25, badBoost: -0.20, goodBoost: 0.25, jackpotBoost: 0.55,
+    pointCost: 15, badChance: 0.45, jackpotChance: 0.15, badBoost: -0.22, goodBoost: 0.16, jackpotBoost: 0.34,
   },
   {
     id: 'mirror', name: '鏡像', en: 'MIRROR', kind: 'passive', theme: 'mirror', icon: 'mirror',
-    pointCost: 15, penalty: 5, mirrorBoost: 0.35, mirrorHeal: 15, trailingBoost: 0.12, trailingDiff: 2,
+    pointCost: 15, penalty: 5, mirrorBoost: 0.24, mirrorHeal: 10, trailingBoost: 0.10, trailingDiff: 2,
   },
   {
     id: 'acrobat', name: '魚躍', en: 'ACROBAT', kind: 'passive', theme: 'acrobat', icon: 'acrobat',
-    pointCost: 10, statDelta: { power: -20, aim: -10 }, boost: { react: 0.22 }, diveHeal: 22, diveBoost: { speed: 0.35, power: 0.25 }, diveDuration: 5,
+    pointCost: 10, statDelta: { power: -20, aim: -10 }, boost: { react: 0.20 }, diveHeal: 18, diveBoost: { speed: 0.28, power: 0.20 }, diveDuration: 5,
   },
   {
     id: 'baseline', name: '底線', en: 'BASELINE', kind: 'passive', theme: 'baseline', icon: 'baseline',
-    pointCost: 10, backDist: 4.2, nearPenalty: { speed: -0.15, aim: -0.15 }, backBoost: { power: 0.28, aim: 0.25, stamina: 0.20 },
+    pointCost: 10, backDist: 4.2, nearPenalty: { speed: -0.15, aim: -0.15 }, backBoost: { power: 0.24, aim: 0.22, stamina: 0.18 },
   },
   {
     id: 'clutch', name: '絕境', en: 'CLUTCH', kind: 'passive', theme: 'clutch', icon: 'clutch',
-    pointCost: 15, tightDiff: 1, farDiff: 3, clutchBoost: 0.24, farPenalty: -0.12,
+    pointCost: 15, tightDiff: 1, farDiff: 3, clutchBoost: 0.16, farPenalty: -0.12,
   },
   {
     id: 'assassin', name: '奇襲', en: 'ASSASSIN', kind: 'passive', theme: 'assassin', icon: 'assassin',
-    pointCost: 20, earlyHits: 3, lateFrom: 5, earlyBoost: { power: 0.28, speed: 0.22, aim: 0.25 }, latePenalty: -0.15,
+    pointCost: 20, earlyHits: 3, lateFrom: 5, earlyBoost: { power: 0.20, speed: 0.16, aim: 0.18 }, latePenalty: -0.15,
   },
   {
     id: 'chrono', name: '時滯', en: 'CHRONO', kind: 'active', theme: 'chrono', icon: 'chrono',
-    pointCost: 30, staminaCost: 18, timeScale: 0.62, boost: { react: 0.25, speed: 0.18 }, duration: 4, cooldown: 28,
+    pointCost: 30, staminaCost: 20, timeScale: 0.70, boost: { react: 0.18, speed: 0.12 }, duration: 3.5, cooldown: 30,
   },
   {
     id: 'gravity', name: '重壓', en: 'GRAVITY', kind: 'active', theme: 'gravity', icon: 'gravity',
-    pointCost: 25, boost: { speed: -0.15 }, enemyDebuff: { speed: -0.25, stamina: -0.28 }, enemyDrainPerSec: 5, duration: 6, cooldown: 26,
+    pointCost: 25, boost: { speed: -0.15 }, enemyDebuff: { speed: -0.18, stamina: -0.20 }, enemyDrainPerSec: 3.5, duration: 5, cooldown: 26,
   },
   {
     id: 'blink', name: '閃現', en: 'BLINK', kind: 'active', theme: 'blink', icon: 'blink',
-    pointCost: 25, staminaCost: 18, boost: { react: 0.45, aim: 0.35 }, duration: 3, cooldown: 16,
+    pointCost: 25, staminaCost: 18, boost: { react: 0.28, aim: 0.22 }, duration: 3, cooldown: 20,
   },
   {
     id: 'overclock', name: '超頻', en: 'OVERCLOCK', kind: 'active', theme: 'overclock', icon: 'overclock',
-    pointCost: 20, staminaCost: 25, cdReduce: 12, boost: { speed: 0.28, react: 0.28 }, duration: 5, cooldown: 30,
+    pointCost: 20, staminaCost: 25, cdReduce: 9, boost: { speed: 0.20, react: 0.20 }, duration: 5, cooldown: 30,
   },
   {
     id: 'mirage', name: '幻影', en: 'MIRAGE', kind: 'active', theme: 'mirage', icon: 'mirage',
-    pointCost: 20, boost: { aim: 0.40, power: -0.15 }, enemyDebuff: { aim: -0.38, react: -0.22 }, hideLanding: true, duration: 7, cooldown: 24,
+    pointCost: 20, boost: { aim: 0.30, power: -0.15 }, enemyDebuff: { aim: -0.28, react: -0.16 }, hideLanding: true, duration: 6, cooldown: 24,
   },
   {
     id: 'thunder', name: '雷殛', en: 'THUNDER', kind: 'active', theme: 'thunder', icon: 'thunder',
-    pointCost: 25, staminaCost: 20, oneShot: true, boost: { power: 0.65, aim: 0.45 }, duration: 5, cooldown: 24,
+    pointCost: 25, staminaCost: 20, oneShot: true, boost: { power: 0.45, aim: 0.30 }, duration: 5, cooldown: 26,
   },
   {
     id: 'sacrifice', name: '獻祭', en: 'SACRIFICE', kind: 'active', theme: 'sacrifice', icon: 'sacrifice',
-    pointCost: 25, sacrificeFrac: 0.50, baseBoost: 0.38, perTenStam: 0.04, maxExtra: 0.20, duration: 6, cooldown: 30,
+    pointCost: 25, sacrificeFrac: 0.50, baseBoost: 0.26, perTenStam: 0.03, maxExtra: 0.14, duration: 5, cooldown: 32,
   },
   {
     id: 'vortex', name: '虹吸', en: 'VORTEX', kind: 'active', theme: 'vortex', icon: 'vortex',
-    pointCost: 25, siphonStamina: 28, boost: { speed: 0.25, aim: -0.20 }, duration: 5, cooldown: 26,
+    pointCost: 25, siphonStamina: 20, boost: { speed: 0.18, aim: -0.18 }, duration: 5, cooldown: 26,
   },
   {
     id: 'zen', name: '止水', en: 'ZEN', kind: 'active', theme: 'zen', icon: 'zen',
-    pointCost: 20, regenPerSec: 6, boost: { stamina: 1.00, react: 0.55, aim: 0.65, speed: -0.12, power: -0.12 }, duration: 7, cooldown: 24,
+    pointCost: 20, regenPerSec: 4, boost: { stamina: 0.65, react: 0.38, aim: 0.45, speed: -0.12, power: -0.12 }, duration: 6, cooldown: 26,
   },
 ];
 export const getSkillCard = (id) => SKILL_CARDS.find((c) => c.id === id) || null;
@@ -670,6 +670,7 @@ export const DEFAULT_SETTINGS = {
   partnerEquippedSkills: [null, null, null],                             // 隊友 3 格技能卡槽
   partnerAppearance: { ...DEFAULT_PARTNER_APPEARANCE },                  // 隊友外觀（純外觀無數值加成）
   matchFormat: 'singles',                                                // 自由對打賽制：singles | doubles
+  arenaDifficulty: 2,                                                    // 競技場難度：1 輕鬆 / 2 標準 / 3 困難 / 4 夢魘
 };
 
 export function loadSettings() {
@@ -715,6 +716,7 @@ export function loadSettings() {
       partnerEquippedSkills: pBuild.skills,
       partnerAppearance: saved.partnerAppearance ? sanitizeAppearance(saved.partnerAppearance) : { ...DEFAULT_PARTNER_APPEARANCE },
       matchFormat: saved.matchFormat === 'doubles' ? 'doubles' : 'singles',
+      arenaDifficulty: Math.max(1, Math.min(4, Math.round(Number(saved.arenaDifficulty) || DEFAULT_SETTINGS.arenaDifficulty))),
     };
   } catch {
     return {

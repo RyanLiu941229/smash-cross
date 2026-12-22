@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=6';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=28';
-import { Cpu } from './cpu.js?v=39';
+import { Cpu } from './cpu.js?v=40';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
@@ -9,7 +9,7 @@ import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
-} from '../config.js?v=34';
+} from '../config.js?v=35';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
 import { AutoMover, touchShot } from './mobile.js?v=32';
@@ -170,7 +170,8 @@ export class Match {
     const rBuild = this.online
       ? sanitizePlayerBuild(this.online.remoteProfile.stats, this.online.remoteProfile.unlockedSlots, this.online.remoteProfile.skills)
       : null;
-    const fair = !!this.online?.rules?.fairMode || !!this.arena;
+    const onlineFair = !!this.online?.rules?.fairMode;
+    const fair = onlineFair || !!this.arena;
     const cpu2Diff = this.arena?.cpu2Diff || this.diff;
     this.baseStats = {
       me: fair ? { ...FAIR_STATS } : pBuild.stats,
@@ -193,9 +194,9 @@ export class Match {
     this.stamina = { me: 100, mate: 100, cpu: 100, cpu2: 100 };
     this.exhausted = { me: false, mate: false, cpu: false, cpu2: false };
     this.skillSlots = {
-      me: initSlots(pBuild.skills),
+      me: onlineFair ? [null, null, null] : initSlots(pBuild.skills),
       mate: this.doubles ? initSlots(mateBuild.skills) : [null, null, null],
-      cpu: initSlots(this.online ? rBuild.skills : (this.diff.skills || [])),
+      cpu: onlineFair ? [null, null, null] : initSlots(this.online ? rBuild.skills : (this.diff.skills || [])),
       cpu2: this.doubles ? initSlots(cpu2Diff.skills || []) : [null, null, null],
     };
     this.rallyTime = 0;
@@ -427,26 +428,26 @@ export class Match {
 
   activePopupSub(card, st) {
     switch (card.id) {
-      case 'shine':     return `${t('全屬性')} +30%`;
-      case 'dash':      return `${t('速度')} +55%`;
+      case 'shine':     return `${t('全屬性')} +22%`;
+      case 'dash':      return `${t('速度')} +38%`;
       case 'revive':    return `${t('體力')} +${card.healStamina}`;
-      case 'hammer':    return `${t('力量')} +50%`;
-      case 'focus':     return `${t('控制')} +60%`;
-      case 'surge':     return `${t('全屬性')} +50%`;
-      case 'charge':    return `${t('全屬性')} +20%`;
-      case 'blaze':     return `${t('速/力')} +40%`;
-      case 'bastion':   return `${t('體力')} +70%`;
-      case 'hawkeye':   return `${t('控制')} +80%`;
+      case 'hammer':    return `${t('力量')} +36%`;
+      case 'focus':     return `${t('控制')} +42%`;
+      case 'surge':     return `${t('全屬性')} +36%`;
+      case 'charge':    return `${t('全屬性')} +16%`;
+      case 'blaze':     return `${t('速/力')} +28%`;
+      case 'bastion':   return `${t('耐力')} +50%`;
+      case 'hawkeye':   return `${t('控制')} +55%`;
       case 'dawn':      return `${t('體力')} +${card.healStamina}`;
-      case 'chrono':    return t('球速 62%');
-      case 'gravity':   return `${t('對手速度')} -25%`;
+      case 'chrono':    return t('球速 70%');
+      case 'gravity':   return `${t('對手速度')} -18%`;
       case 'blink':     return t('瞬移救球');
       case 'overclock': return `${t('冷卻')} -${card.cdReduce}s`;
       case 'mirage':    return t('隱匿落點');
-      case 'thunder':   return `${t('下拍力量')} +65%`;
+      case 'thunder':   return `${t('下拍力量')} +45%`;
       case 'sacrifice': return `${t('全屬性')} +${Math.round((st?.dynamicBoost || card.baseBoost) * 100)}%`;
       case 'vortex':    return `${t('吸體')} ${card.siphonStamina}`;
-      case 'zen':       return `${t('控制')} +65%`;
+      case 'zen':       return `${t('控制')} +45%`;
       default:          return '';
     }
   }
@@ -2344,7 +2345,7 @@ export class Match {
   // ---------- 羽球飛行 ----------
   tickShuttle(dt) {
     this.prev.copy(this.pos);
-    const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.62 : 1;
+    const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
     step(this.pos, this.vel, dt * chronoSlow);
     this.flightTime += dt * chronoSlow;
 
@@ -2539,18 +2540,33 @@ export class Match {
 
   onNetPose(p) {
     if (!this.online || !this.remotePose || !p) return;
-    // 鏡像轉換：對方本地座標 (+x, +z) → 我方視角對手座標 (-x, -z)
-    this.remotePose.x = -(Number(p.x) || 0);
-    this.remotePose.z = -(Number(p.z) || 0);
-    this.remotePose.vx = -(Number(p.vx) || 0);
-    this.remotePose.vz = -(Number(p.vz) || 0);
-    this.remotePose.jy = Math.max(0, Number(p.jy) || 0);
-    this.remotePose.stam = THREE.MathUtils.clamp(Number(p.stam) ?? 100, 0, 100);
-    this.remotePose.ex = !!p.ex;
-    this.remotePose.wind = !!p.wind;
-    this.remotePose.windKind = p.wk ? 'over' : 'under';
-    this.remotePose.diveK = Number(p.dk) || 0;
-    this.remotePose.diveYaw = Number(p.dy) || 0;
+    // 支援 P2P 物件封包與中繼精簡陣列封包，並做鏡像座標轉換 (+x,+z) → (-x,-z)
+    if (Array.isArray(p)) {
+      const flags = p[6] || 0;
+      this.remotePose.x = -(Number(p[0]) || 0);
+      this.remotePose.z = -(Number(p[1]) || 0);
+      this.remotePose.vx = -(Number(p[2]) || 0);
+      this.remotePose.vz = -(Number(p[3]) || 0);
+      this.remotePose.jy = Math.max(0, Number(p[4]) || 0);
+      this.remotePose.stam = THREE.MathUtils.clamp(Number(p[5]) ?? 100, 0, 100);
+      this.remotePose.ex = !!(flags & 1);
+      this.remotePose.wind = !!(flags & 2);
+      this.remotePose.windKind = (flags & 4) ? 'over' : 'under';
+      this.remotePose.diveK = Number(p[7]) || 0;
+      this.remotePose.diveYaw = Number(p[8]) || 0;
+    } else {
+      this.remotePose.x = -(Number(p.x) || 0);
+      this.remotePose.z = -(Number(p.z) || 0);
+      this.remotePose.vx = -(Number(p.vx) || 0);
+      this.remotePose.vz = -(Number(p.vz) || 0);
+      this.remotePose.jy = Math.max(0, Number(p.jy) || 0);
+      this.remotePose.stam = THREE.MathUtils.clamp(Number(p.stam) ?? 100, 0, 100);
+      this.remotePose.ex = !!p.ex;
+      this.remotePose.wind = !!p.wind;
+      this.remotePose.windKind = p.wk ? 'over' : 'under';
+      this.remotePose.diveK = Number(p.dk) || 0;
+      this.remotePose.diveYaw = Number(p.dy) || 0;
+    }
     this.remotePose.has = true;
   }
 
@@ -2589,7 +2605,7 @@ export class Match {
       const rttSec = Math.max(0, (this.online.room.rtt || 0) / 1000);
       const lag = Math.min(0.14, rttSec * 0.35);
       const steps = Math.floor(lag / DT);
-      const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.62 : 1;
+      const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
       for (let i = 0; i < steps; i++) {
         step(this.pos, this.vel, DT * chronoSlow);
         if (this.pos.y < CORK_R + 0.05) { this.pos.y = CORK_R + 0.05; break; }

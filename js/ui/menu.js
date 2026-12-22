@@ -5,7 +5,8 @@ import {
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=34';
+} from '../config.js?v=35';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=2';
 import { uiSound } from './sound.js?v=4';
 import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
@@ -56,6 +57,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     $('#mode-diff-name').textContent = t(d.name);
     $('#mode-diff').style.setProperty('--c', d.color);
     $('#mode-diff-stars').textContent = starsOf(d);
+    const ad = getArenaDifficulty(settings.arenaDifficulty);
+    const adBox = $('#mode-arena-diff');
+    if (adBox) {
+      adBox.style.setProperty('--c', ad.color);
+      const adName = $('#mode-arena-diff-name'); if (adName) adName.textContent = t(ad.name);
+      const adStars = $('#mode-arena-diff-stars'); if (adStars) adStars.textContent = stars(ad.stars);
+    }
     $('#hud-me').textContent = isDoubles ? `${pname} · ${mname}` : pname;
     $('#hud-cpu').textContent = `${t('電腦')} · ${t(d.name)}`;
     const stMe = $('#hud-st-lbl-me'); if (stMe) stMe.textContent = pname;
@@ -126,90 +134,90 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     if (active) return t('已裝備');
     switch (card.id) {
       case 'shackles': return `${t('全能力')}+${card.bonus}`;
-      case 'shine':    return `${t('全屬性')}+30%`;
+      case 'shine':    return `${t('全屬性')}+22%`;
       case 'gale':      return `${t('速度')}+22%`;
       case 'cannon':    return `${t('力量')}+24%`;
-      case 'pinpoint':  return `${t('控制')}+35%`;
-      case 'berserk':   return `${t('落後')}+36%`;
-      case 'rhythm':    return `${t('連擊')}+40%`;
-      case 'dash':      return `${t('速度')}+55%`;
+      case 'pinpoint':  return `${t('控制')}+32%`;
+      case 'berserk':   return `${t('落後')}+25%`;
+      case 'rhythm':    return `${t('連擊')}+27%`;
+      case 'dash':      return `${t('速度')}+38%`;
       case 'revive':    return `${t('回體')}+${card.healStamina}`;
-      case 'hammer':    return `${t('力量')}+50%`;
-      case 'focus':     return `${t('控制')}+60%`;
-      case 'surge':     return `${t('全屬性')}+50%`;
-      case 'aegis':     return `${t('耐力')}+32%`;
-      case 'momentum':  return `${t('領先')}+25%`;
-      case 'mastery':   return `${t('完美')}+15%`;
-      case 'swallow':   return `${t('低體')}+30%`;
-      case 'netlord':   return `${t('網前')}+40%`;
-      case 'charge':    return `${t('全屬性')}+20%`;
-      case 'blaze':     return `${t('速力')}+40%`;
-      case 'bastion':   return `${t('耐力')}+70%`;
-      case 'hawkeye':   return `${t('控制')}+80%`;
-      case 'dawn':      return `${t('回體')}+30`;
-      case 'vampire':   return `${t('吸體')}+12`;
-      case 'skywalker': return `${t('空中')}+55%`;
-      case 'phoenix':   return `${t('重生')}+70`;
-      case 'gambler':   return `${t('最高')}+55%`;
-      case 'mirror':    return `${t('反制')}+35%`;
-      case 'acrobat':   return `${t('魚躍')}+35%`;
-      case 'baseline':  return `${t('後場')}+28%`;
-      case 'clutch':    return `${t('焦灼')}+24%`;
-      case 'assassin':  return `${t('前3拍')}+28%`;
-      case 'chrono':    return t('時滯62%');
-      case 'gravity':   return `${t('重壓')}-25%`;
+      case 'hammer':    return `${t('力量')}+36%`;
+      case 'focus':     return `${t('控制')}+42%`;
+      case 'surge':     return `${t('全屬性')}+36%`;
+      case 'aegis':     return `${t('耐力')}+30%`;
+      case 'momentum':  return `${t('領先')}+20%`;
+      case 'mastery':   return `${t('完美')}+12%`;
+      case 'swallow':   return `${t('低體')}+25%`;
+      case 'netlord':   return `${t('網前')}+32%`;
+      case 'charge':    return `${t('全屬性')}+16%`;
+      case 'blaze':     return `${t('速力')}+28%`;
+      case 'bastion':   return `${t('耐力')}+50%`;
+      case 'hawkeye':   return `${t('控制')}+55%`;
+      case 'dawn':      return `${t('回體')}+25`;
+      case 'vampire':   return `${t('吸體')}+7`;
+      case 'skywalker': return `${t('空中')}+38%`;
+      case 'phoenix':   return `${t('重生')}+50`;
+      case 'gambler':   return `${t('最高')}+34%`;
+      case 'mirror':    return `${t('反制')}+24%`;
+      case 'acrobat':   return `${t('魚躍')}+28%`;
+      case 'baseline':  return `${t('後場')}+24%`;
+      case 'clutch':    return `${t('焦灼')}+16%`;
+      case 'assassin':  return `${t('前3拍')}+20%`;
+      case 'chrono':    return t('時滯70%');
+      case 'gravity':   return `${t('重壓')}-18%`;
       case 'blink':     return t('瞬移救球');
-      case 'overclock': return `${t('冷卻')}-12s`;
+      case 'overclock': return `${t('冷卻')}-9s`;
       case 'mirage':    return t('隱匿落點');
-      case 'thunder':   return `${t('下拍')}+65%`;
-      case 'sacrifice': return `${t('最高')}+58%`;
-      case 'vortex':    return `${t('吸體')}+28`;
-      case 'zen':       return `${t('控制')}+65%`;
+      case 'thunder':   return `${t('下拍')}+45%`;
+      case 'sacrifice': return `${t('最高')}+40%`;
+      case 'vortex':    return `${t('吸體')}+20`;
+      case 'zen':       return `${t('控制')}+45%`;
       default:          return '';
     }
   }
   function skillSlotSummary(card) {
     switch (card.id) {
       case 'shackles': return `${t('被動')} · ${t('全能力')} +${card.bonus}${SP_IC}`;
-      case 'shine':    return `${t('主動')} · +30% / 10s`;
+      case 'shine':    return `${t('主動')} · +22% / 8s`;
       case 'gale':      return `${t('被動')} · ${t('速度')} +22%`;
       case 'cannon':    return `${t('被動')} · ${t('力量')} +24%`;
-      case 'pinpoint':  return `${t('被動')} · ${t('控制')} +35%`;
-      case 'berserk':   return `${t('被動')} · ${t('落後')} +6%/分`;
-      case 'rhythm':    return `${t('被動')} · ${t('連擊')} +4%/拍`;
-      case 'dash':      return `${t('主動')} · ${t('速度')} +55% / 5s`;
-      case 'revive':    return `${t('主動')} · ${t('回體')} +45 / 6s`;
-      case 'hammer':    return `${t('主動')} · ${t('力量')} +50% / 7s`;
-      case 'focus':     return `${t('主動')} · ${t('控制')} +60% / 8s`;
-      case 'surge':     return `${t('主動')} · +50% / 6s`;
-      case 'aegis':     return `${t('被動')} · ${t('耐力')} +32%`;
-      case 'momentum':  return `${t('被動')} · ${t('領先')} +5%/分`;
-      case 'mastery':   return `${t('被動')} · PERFECT +15%`;
-      case 'swallow':   return `${t('被動')} · ${t('低體力')} +30%`;
-      case 'netlord':   return `${t('被動')} · ${t('網前')} +40%`;
-      case 'charge':    return `${t('主動')} · +20% / 4s`;
-      case 'blaze':     return `${t('主動')} · ${t('速/力')} +40% / 7s`;
-      case 'bastion':   return `${t('主動')} · ${t('耐力')} +70% / 8s`;
-      case 'hawkeye':   return `${t('主動')} · ${t('控制')} +80% / 6s`;
-      case 'dawn':      return `${t('主動')} · ${t('回體')} +30 / 8s`;
-      case 'vampire':   return `${t('被動')} · ${t('擊球吸體')} 7–12`;
-      case 'skywalker': return `${t('被動')} · ${t('空中力量')} +55%`;
-      case 'phoenix':   return `${t('被動')} · ${t('殘體重生')} +70`;
-      case 'gambler':   return `${t('被動')} · ${t('抽籤')} -20%~+55%`;
-      case 'mirror':    return `${t('被動')} · ${t('反制主動')} +35%`;
-      case 'acrobat':   return `${t('被動')} · ${t('魚躍救球')} +35%`;
-      case 'baseline':  return `${t('被動')} · ${t('後場力量')} +28%`;
-      case 'clutch':    return `${t('被動')} · ${t('焦灼全屬')} +24%`;
-      case 'assassin':  return `${t('被動')} · ${t('前3拍力')} +28%`;
-      case 'chrono':    return `${t('主動')} · ${t('子彈時間')} / 4s`;
-      case 'gravity':   return `${t('主動')} · ${t('重壓對手')} / 6s`;
+      case 'pinpoint':  return `${t('被動')} · ${t('控制')} +32%`;
+      case 'berserk':   return `${t('被動')} · ${t('落後')} +5%/分`;
+      case 'rhythm':    return `${t('被動')} · ${t('連擊')} +3%/拍`;
+      case 'dash':      return `${t('主動')} · ${t('速度')} +38% / 5s`;
+      case 'revive':    return `${t('主動')} · ${t('回體')} +35 / 6s`;
+      case 'hammer':    return `${t('主動')} · ${t('力量')} +36% / 6s`;
+      case 'focus':     return `${t('主動')} · ${t('控制')} +42% / 7s`;
+      case 'surge':     return `${t('主動')} · +36% / 5s`;
+      case 'aegis':     return `${t('被動')} · ${t('耐力')} +30%`;
+      case 'momentum':  return `${t('被動')} · ${t('領先')} +4%/分`;
+      case 'mastery':   return `${t('被動')} · PERFECT +12%`;
+      case 'swallow':   return `${t('被動')} · ${t('低體力')} +25%`;
+      case 'netlord':   return `${t('被動')} · ${t('網前')} +32%`;
+      case 'charge':    return `${t('主動')} · +16% / 4s`;
+      case 'blaze':     return `${t('主動')} · ${t('速/力')} +28% / 6s`;
+      case 'bastion':   return `${t('主動')} · ${t('耐力')} +50% / 7s`;
+      case 'hawkeye':   return `${t('主動')} · ${t('控制')} +55% / 6s`;
+      case 'dawn':      return `${t('主動')} · ${t('回體')} +25 / 7s`;
+      case 'vampire':   return `${t('被動')} · ${t('擊球吸體')} 4–7`;
+      case 'skywalker': return `${t('被動')} · ${t('空中力量')} +38%`;
+      case 'phoenix':   return `${t('被動')} · ${t('殘體重生')} +50`;
+      case 'gambler':   return `${t('被動')} · ${t('抽籤')} -22%~+34%`;
+      case 'mirror':    return `${t('被動')} · ${t('反制主動')} +24%`;
+      case 'acrobat':   return `${t('被動')} · ${t('魚躍救球')} +28%`;
+      case 'baseline':  return `${t('被動')} · ${t('後場力量')} +24%`;
+      case 'clutch':    return `${t('被動')} · ${t('焦灼全屬')} +16%`;
+      case 'assassin':  return `${t('被動')} · ${t('前3拍力')} +20%`;
+      case 'chrono':    return `${t('主動')} · ${t('子彈時間')} / 3.5s`;
+      case 'gravity':   return `${t('主動')} · ${t('重壓對手')} / 5s`;
       case 'blink':     return `${t('主動')} · ${t('瞬移落點')} / 3s`;
-      case 'overclock': return `${t('主動')} · ${t('減冷卻')} 12s`;
-      case 'mirage':    return `${t('主動')} · ${t('隱匿落點')} / 7s`;
-      case 'thunder':   return `${t('主動')} · ${t('下拍力')} +65%`;
-      case 'sacrifice': return `${t('主動')} · ${t('獻祭全屬')} +38%+`;
-      case 'vortex':    return `${t('主動')} · ${t('吸取體力')} 28`;
-      case 'zen':       return `${t('主動')} · ${t('止水回體')} / 7s`;
+      case 'overclock': return `${t('主動')} · ${t('減冷卻')} 9s`;
+      case 'mirage':    return `${t('主動')} · ${t('隱匿落點')} / 6s`;
+      case 'thunder':   return `${t('主動')} · ${t('下拍力')} +45%`;
+      case 'sacrifice': return `${t('主動')} · ${t('獻祭全屬')} +26%+`;
+      case 'vortex':    return `${t('主動')} · ${t('吸取體力')} 20`;
+      case 'zen':       return `${t('主動')} · ${t('止水回體')} / 6s`;
       default:          return '';
     }
   }
@@ -229,7 +237,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'revive':    return `${pt}；${t('期間力量')} <b>-15%</b>`;
       case 'hammer':    return `${pt}；${t('期間速度')} <b>-15%</b>`;
       case 'focus':     return `${pt}；${t('期間力量')} <b>-10%</b>`;
-      case 'surge':     return `${pt}；${t('結束後虛弱')} <b>5</b> ${t('秒（全屬性 -20%）')}`;
+      case 'surge':     return `${pt}；${t('結束後虛弱')} <b>5</b> ${t('秒（全屬性 -22%）')}`;
       case 'aegis':     return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('速度')} <b>-15${SP_IC}</b>`;
       case 'momentum':  return `${pt}；${t('比分落後時全屬性')} <b>-10%</b>`;
       case 'mastery':   return `${pt}；${t('打出 EARLY／LATE 額外消耗體力')} <b>${card.missStaminaCost}</b>`;
@@ -241,9 +249,9 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'hawkeye':   return `${pt}；${t('期間速度')} <b>-15%</b>`;
       case 'dawn':      return `${pt}；${t('開啟時體力高於 50 會先降至 50')}`;
       case 'vampire':   return `${pt}；${t('耐力')} <b>-10${SP_IC}</b>`;
-      case 'skywalker': return `${pt}；${t('站在地面時速度')} <b>-10%</b>`;
+      case 'skywalker': return `${pt}；${t('站在地面時速度')} <b>-12%</b>`;
       case 'phoenix':   return `${pt}；${t('耐力')} <b>-10${SP_IC}</b>`;
-      case 'gambler':   return `${pt}；${t('每球開球有')} <b>35%</b> ${t('機率陷入厄運（全屬性 -20%）')}`;
+      case 'gambler':   return `${pt}；${t('每球開球有')} <b>45%</b> ${t('機率陷入厄運（全屬性 -22%）')}`;
       case 'mirror':    return `${pt}；${t('開局全能力')} <b>-5${SP_IC}</b>`;
       case 'acrobat':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('控制')} <b>-10${SP_IC}</b>`;
       case 'baseline':  return `${pt}；${t('離網 4.2 m 內速度')} <b>-15%</b>、${t('控制')} <b>-15%</b>`;
@@ -256,7 +264,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'mirage':    return `${pt}；${t('期間自身力量')} <b>-15%</b>`;
       case 'thunder':   return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>${t('（5 秒內未擊球失效）')}`;
       case 'sacrifice': return `${pt}；${t('開啟立即獻祭當前')} <b>50%</b> ${t('體力（至少保留 5）')}`;
-      case 'vortex':    return `${pt}；${t('期間自身控制')} <b>-20%</b>`;
+      case 'vortex':    return `${pt}；${t('期間自身控制')} <b>-18%</b>`;
       case 'zen':       return `${pt}；${t('期間速度')} <b>-12%</b>、${t('力量')} <b>-12%</b>`;
       default:          return pt;
     }
@@ -264,45 +272,45 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   function skillBonusLine(card) {
     switch (card.id) {
       case 'shackles': return `${t('單場比賽累計擊球')} <b>${card.hitsNeeded}</b> ${t('拍解除，能力復原並全能力')} <b>+${card.bonus}${SP_IC}</b>`;
-      case 'shine':    return `${t('主動開啟全屬性')} <b>+30%</b>，${t('持續')} <b>10</b> ${t('秒、冷卻')} <b>30</b> ${t('秒')}`;
+      case 'shine':    return `${t('主動開啟全屬性')} <b>+22%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
       case 'gale':      return `${t('速度')} <b>+22%</b>、${t('反應')} <b>+8%</b>`;
       case 'cannon':    return `${t('力量')} <b>+24%</b>`;
-      case 'pinpoint':  return `${t('控制')} <b>+35%</b>、${t('反應')} <b>+12%</b>`;
-      case 'berserk':   return `${t('比分落後時每差 1 分全屬性')} <b>+6%</b>${t('（最高 +36%）')}`;
-      case 'rhythm':    return `${t('同回合每連續擊球 1 拍全屬性')} <b>+4%</b>${t('（最高 +40%，得分重置）')}`;
-      case 'dash':      return `${t('速度')} <b>+55%</b>、${t('反應')} <b>+30%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>18</b> ${t('秒')}`;
-      case 'revive':    return `${t('立即回復')} <b>45</b> ${t('體力並解除力竭，耐力')} <b>+60%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
-      case 'hammer':    return `${t('力量')} <b>+50%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
-      case 'focus':     return `${t('反應')} <b>+50%</b>、${t('控制')} <b>+60%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>25</b> ${t('秒')}`;
-      case 'surge':     return `${t('全屬性')} <b>+50%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
-      case 'aegis':     return `${t('耐力')} <b>+32%</b>、${t('反應')} <b>+18%</b>`;
-      case 'momentum':  return `${t('比分領先時每多 1 分全屬性')} <b>+5%</b>${t('（最高 +25%）')}`;
-      case 'mastery':   return `${t('打出 PERFECT 回復')} <b>8</b> ${t('體力，並於')} <b>4</b> ${t('秒內全屬性')} <b>+15%</b>${t('（不疊加，可刷新）')}`;
-      case 'swallow':   return `${t('體力低於 60 時速度')} <b>+25%</b>、${t('反應')} <b>+25%</b>、${t('耐力')} <b>+30%</b>`;
-      case 'netlord':   return `${t('離網 3.2 m 內反應')} <b>+25%</b>、${t('控制')} <b>+40%</b>、${t('速度')} <b>+12%</b>`;
-      case 'charge':    return `${t('全屬性')} <b>+20%</b>，${t('持續')} <b>4</b> ${t('秒、冷卻')} <b>12</b> ${t('秒')}`;
-      case 'blaze':     return `${t('速度')} <b>+40%</b>、${t('力量')} <b>+40%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
-      case 'bastion':   return `${t('耐力')} <b>+70%</b>、${t('反應')} <b>+45%</b>、${t('控制')} <b>+35%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
-      case 'hawkeye':   return `${t('控制')} <b>+80%</b>、${t('力量')} <b>+25%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>20</b> ${t('秒')}`;
-      case 'dawn':      return `${t('回復')} <b>30</b> ${t('體力並解除力竭，速度／力量／反應')} <b>+30%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
-      case 'vampire':   return `${t('每次擊球吸取對手')} <b>7</b> ${t('體力回復自身（打出 PERFECT 吸取')} <b>12</b> ${t('體力）')}`;
-      case 'skywalker': return `${t('起跳耗體減半，滯空時力量')} <b>+55%</b>、${t('控制')} <b>+40%</b>、${t('反應')} <b>+30%</b>`;
-      case 'phoenix':   return `${t('體力降至 15 以下時浴火重生，瞬間回復')} <b>70</b> ${t('體力並於')} <b>6</b> ${t('秒內全屬性')} <b>+30%</b>${t('（每回合限 1 次）')}`;
-      case 'gambler':   return `${t('每球開球抽籤：')}<b>40%</b> ${t('全屬性')} <b>+25%</b>、<b>25%</b> ${t('抽中大獎全屬性')} <b>+55%</b>`;
-      case 'mirror':    return `${t('對手開啟主動技能時回復')} <b>15</b> ${t('體力並於期間全屬性')} <b>+35%</b>${t('；落後 2 分以上時全屬性')} <b>+12%</b>`;
-      case 'acrobat':   return `${t('反應')} <b>+22%</b>，${t('魚躍救球成功回復')} <b>22</b> ${t('體力並於')} <b>5</b> ${t('秒內速度')} <b>+35%</b>、${t('力量')} <b>+25%</b>`;
-      case 'baseline':  return `${t('離網 4.2 m 外力量')} <b>+28%</b>、${t('控制')} <b>+25%</b>、${t('耐力')} <b>+20%</b>`;
-      case 'clutch':    return `${t('雙方平手或分差 1 分以內時，全屬性')} <b>+24%</b>`;
-      case 'assassin':  return `${t('每回合自身前 3 拍擊球期間，力量')} <b>+28%</b>、${t('速度')} <b>+22%</b>、${t('控制')} <b>+25%</b>`;
-      case 'chrono':    return `${t('羽球飛行減速至')} <b>62%</b>${t('（子彈時間），自身反應')} <b>+25%</b>、${t('速度')} <b>+18%</b>，${t('持續')} <b>4</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
-      case 'gravity':   return `${t('壓制對手速度')} <b>-25%</b>、${t('耐力')} <b>-28%</b> ${t('且每秒流失')} <b>5</b> ${t('體力，持續')} <b>6</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
-      case 'blink':     return `${t('瞬間位移至來球落點附近，')}<b>3</b> ${t('秒內反應')} <b>+45%</b>、${t('控制')} <b>+35%</b>，${t('冷卻')} <b>16</b> ${t('秒')}`;
-      case 'overclock': return `${t('立即縮短其他技能冷卻')} <b>12</b> ${t('秒，且')} <b>5</b> ${t('秒內速度')} <b>+28%</b>、${t('反應')} <b>+28%</b>，${t('冷卻')} <b>30</b> ${t('秒')}`;
-      case 'mirage':    return `${t('隱匿己方擊球落點提示，干擾對手控制')} <b>-38%</b>、${t('反應')} <b>-22%</b>，${t('自身控制')} <b>+40%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
-      case 'thunder':   return `${t('下一記擊球力量')} <b>+65%</b>、${t('控制')} <b>+45%</b>${t('（擊球後結束），持續')} <b>5</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
-      case 'sacrifice': return `${t('全屬性')} <b>+38%</b>${t('（每獻祭 10 體力額外 +4%，最高 +58%），持續')} <b>6</b> ${t('秒、冷卻')} <b>30</b> ${t('秒')}`;
-      case 'vortex':    return `${t('立即吸取對手')} <b>28</b> ${t('體力回復自身，並於')} <b>5</b> ${t('秒內速度')} <b>+25%</b>，${t('冷卻')} <b>26</b> ${t('秒')}`;
-      case 'zen':       return `${t('耐力')} <b>+100%</b>${t('、每秒回復')} <b>6</b> ${t('體力，反應')} <b>+55%</b>、${t('控制')} <b>+65%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'pinpoint':  return `${t('控制')} <b>+32%</b>、${t('反應')} <b>+12%</b>`;
+      case 'berserk':   return `${t('比分落後時每差 1 分全屬性')} <b>+5%</b>${t('（最高 +25%）')}`;
+      case 'rhythm':    return `${t('同回合每連續擊球 1 拍全屬性')} <b>+3%</b>${t('（最高 +27%，得分重置）')}`;
+      case 'dash':      return `${t('速度')} <b>+38%</b>、${t('反應')} <b>+22%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>18</b> ${t('秒')}`;
+      case 'revive':    return `${t('立即回復')} <b>35</b> ${t('體力並解除力竭，耐力')} <b>+45%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'hammer':    return `${t('力量')} <b>+36%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'focus':     return `${t('反應')} <b>+35%</b>、${t('控制')} <b>+42%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>25</b> ${t('秒')}`;
+      case 'surge':     return `${t('全屬性')} <b>+36%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>34</b> ${t('秒')}`;
+      case 'aegis':     return `${t('耐力')} <b>+30%</b>、${t('反應')} <b>+16%</b>`;
+      case 'momentum':  return `${t('比分領先時每多 1 分全屬性')} <b>+4%</b>${t('（最高 +20%）')}`;
+      case 'mastery':   return `${t('打出 PERFECT 回復')} <b>6</b> ${t('體力，並於')} <b>4</b> ${t('秒內全屬性')} <b>+12%</b>${t('（不疊加，可刷新）')}`;
+      case 'swallow':   return `${t('體力低於 60 時速度')} <b>+22%</b>、${t('反應')} <b>+20%</b>、${t('耐力')} <b>+25%</b>`;
+      case 'netlord':   return `${t('離網 3.2 m 內反應')} <b>+22%</b>、${t('控制')} <b>+32%</b>、${t('速度')} <b>+10%</b>`;
+      case 'charge':    return `${t('全屬性')} <b>+16%</b>，${t('持續')} <b>4</b> ${t('秒、冷卻')} <b>14</b> ${t('秒')}`;
+      case 'blaze':     return `${t('速度')} <b>+28%</b>、${t('力量')} <b>+28%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'bastion':   return `${t('耐力')} <b>+50%</b>、${t('反應')} <b>+32%</b>、${t('控制')} <b>+25%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'hawkeye':   return `${t('控制')} <b>+55%</b>、${t('力量')} <b>+18%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>20</b> ${t('秒')}`;
+      case 'dawn':      return `${t('回復')} <b>25</b> ${t('體力並解除力竭，速度／力量／反應')} <b>+22%</b>，${t('持續')} <b>7</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'vampire':   return `${t('每次擊球吸取對手')} <b>4</b> ${t('體力回復自身（打出 PERFECT 吸取')} <b>7</b> ${t('體力）')}`;
+      case 'skywalker': return `${t('起跳耗體減半，滯空時力量')} <b>+38%</b>、${t('控制')} <b>+28%</b>、${t('反應')} <b>+20%</b>`;
+      case 'phoenix':   return `${t('體力降至 15 以下時浴火重生，瞬間回復')} <b>50</b> ${t('體力並於')} <b>5</b> ${t('秒內全屬性')} <b>+20%</b>${t('（每回合限 1 次）')}`;
+      case 'gambler':   return `${t('每球開球抽籤：')}<b>40%</b> ${t('全屬性')} <b>+16%</b>、<b>15%</b> ${t('抽中大獎全屬性')} <b>+34%</b>`;
+      case 'mirror':    return `${t('對手開啟主動技能時回復')} <b>10</b> ${t('體力並於期間全屬性')} <b>+24%</b>${t('；落後 2 分以上時全屬性')} <b>+10%</b>`;
+      case 'acrobat':   return `${t('反應')} <b>+20%</b>，${t('魚躍救球成功回復')} <b>18</b> ${t('體力並於')} <b>5</b> ${t('秒內速度')} <b>+28%</b>、${t('力量')} <b>+20%</b>`;
+      case 'baseline':  return `${t('離網 4.2 m 外力量')} <b>+24%</b>、${t('控制')} <b>+22%</b>、${t('耐力')} <b>+18%</b>`;
+      case 'clutch':    return `${t('雙方平手或分差 1 分以內時，全屬性')} <b>+16%</b>`;
+      case 'assassin':  return `${t('每回合自身前 3 拍擊球期間，力量')} <b>+20%</b>、${t('速度')} <b>+16%</b>、${t('控制')} <b>+18%</b>`;
+      case 'chrono':    return `${t('羽球飛行減速至')} <b>70%</b>${t('（子彈時間），自身反應')} <b>+18%</b>、${t('速度')} <b>+12%</b>，${t('持續')} <b>3.5</b> ${t('秒、冷卻')} <b>30</b> ${t('秒')}`;
+      case 'gravity':   return `${t('壓制對手速度')} <b>-18%</b>、${t('耐力')} <b>-20%</b> ${t('且每秒流失')} <b>3.5</b> ${t('體力，持續')} <b>5</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'blink':     return `${t('瞬間位移至來球落點附近，')}<b>3</b> ${t('秒內反應')} <b>+28%</b>、${t('控制')} <b>+22%</b>，${t('冷卻')} <b>20</b> ${t('秒')}`;
+      case 'overclock': return `${t('立即縮短其他技能冷卻')} <b>9</b> ${t('秒，且')} <b>5</b> ${t('秒內速度')} <b>+20%</b>、${t('反應')} <b>+20%</b>，${t('冷卻')} <b>30</b> ${t('秒')}`;
+      case 'mirage':    return `${t('隱匿己方擊球落點提示，干擾對手控制')} <b>-28%</b>、${t('反應')} <b>-16%</b>，${t('自身控制')} <b>+30%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'thunder':   return `${t('下一記擊球力量')} <b>+45%</b>、${t('控制')} <b>+30%</b>${t('（擊球後結束），持續')} <b>5</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'sacrifice': return `${t('全屬性')} <b>+26%</b>${t('（每獻祭 10 體力額外 +3%，最高 +40%），持續')} <b>5</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
+      case 'vortex':    return `${t('立即吸取對手')} <b>20</b> ${t('體力回復自身，並於')} <b>5</b> ${t('秒內速度')} <b>+18%</b>，${t('冷卻')} <b>26</b> ${t('秒')}`;
+      case 'zen':       return `${t('耐力')} <b>+65%</b>${t('、每秒回復')} <b>4</b> ${t('體力，反應')} <b>+38%</b>、${t('控制')} <b>+45%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
       default:          return '';
     }
   }
@@ -1938,6 +1946,72 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   modeDiff.addEventListener('click', (e) => {
     if (mdSuppressClick) { e.stopPropagation(); e.preventDefault(); }
   }, true);
+
+  // ---------- 模式選擇：競技場卡片右下的難度選擇（左右箭頭、點擊循環、滾輪與滑鼠／觸控拖曳） ----------
+  const arenaDiffEl = $('#mode-arena-diff');
+  const stepArenaDiff = (d, wrap = false) => {
+    const cur = settings.arenaDifficulty || 2;
+    const max = ARENA_DIFFICULTIES.length;
+    const lv = wrap ? ((cur - 1 + d + max) % max) + 1 : Math.max(1, Math.min(max, cur + d));
+    if (lv === cur) return;
+    settings.arenaDifficulty = lv;
+    uiSound('select', settings);
+    persist();
+    arenaDiffEl?.classList.remove('bump-l', 'bump-r');
+    if (arenaDiffEl) void arenaDiffEl.offsetWidth;
+    arenaDiffEl?.classList.add(d > 0 ? 'bump-r' : 'bump-l');
+  };
+  if (arenaDiffEl) {
+    arenaDiffEl.querySelectorAll('.md-arrow').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepArenaDiff(+b.dataset.dir);
+    }));
+    arenaDiffEl.querySelector('.md-mid')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepArenaDiff(1, true);
+    });
+    let aWheelAcc = 0, aWheelAt = 0;
+    arenaDiffEl.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const now = performance.now();
+      if (now - aWheelAt > 250) aWheelAcc = 0;
+      aWheelAt = now;
+      aWheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(aWheelAcc) >= 60) { stepArenaDiff(aWheelAcc > 0 ? 1 : -1); aWheelAcc = 0; }
+    }, { passive: false });
+    let adDrag = null, adSuppress = false;
+    arenaDiffEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.md-arrow')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      adDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, dragged: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!adDrag || e.pointerId !== adDrag.pointerId) return;
+      const dx = e.clientX - adDrag.startX, dy = e.clientY - adDrag.startY;
+      if (!adDrag.dragged) {
+        if (Math.abs(dx) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dy) > 14) { adDrag = null; return; }
+        adDrag.dragged = true;
+      }
+      const stepDx = e.clientX - adDrag.lastX;
+      if (Math.abs(stepDx) >= 38) {
+        stepArenaDiff(stepDx < 0 ? 1 : -1);
+        adDrag.lastX = e.clientX;
+      }
+    });
+    arenaDiffEl.addEventListener('touchmove', (e) => { if (adDrag?.dragged) e.preventDefault(); }, { passive: false });
+    const endArenaDrag = (e) => {
+      if (!adDrag || e.pointerId !== adDrag.pointerId) return;
+      const was = adDrag.dragged;
+      adDrag = null;
+      if (was) { adSuppress = true; setTimeout(() => { adSuppress = false; }, 160); }
+    };
+    window.addEventListener('pointerup', endArenaDrag);
+    window.addEventListener('pointercancel', endArenaDrag);
+    arenaDiffEl.addEventListener('click', (e) => {
+      if (adSuppress) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
   // 模式一排可以左右滑；滑鼠滾輪在空白處也能左右捲
   const modeRow = $('#mode-row');
   modeRow.addEventListener('wheel', (e) => {

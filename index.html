@@ -63,7 +63,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=44">
+<link rel="stylesheet" href="css/style.css?v=45">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -257,19 +257,22 @@
             <span class="mode-tag">ARENA</span>
             <span class="mode-art"><svg><use href="#i-trophy"/></svg></span>
             <span class="mode-title">競技場</span>
-            <span class="mode-sub">10 條命分岔路線 · 戰前隨機選卡</span>
+            <span class="mode-sub" id="mode-arena-sub">10 條命分岔路線 · 戰前隨機選卡</span>
           </button>
           <div class="mode-controls">
             <button type="button" class="mode-format" data-format-card="arena" data-format="singles" title="切換單雙打">
               <b class="mf-name">單打</b>
               <span class="mf-badge">1v1</span>
             </button>
-            <button type="button" class="mode-diff mode-arena-go" data-action="arena">
-              <div class="md-mid md-mid-static" id="mode-arena-status">
-                <span class="md-label">Roguelike 闖關</span>
-                <b class="ar-card-prog">♥ 10 · 10 層</b>
-              </div>
-            </button>
+            <div class="mode-diff" id="mode-arena-diff" title="滾輪、滑動或左右箭頭切換競技場難度">
+              <button type="button" class="md-arrow" data-dir="-1" aria-label="上一個難度"><svg><use href="#i-chev"/></svg></button>
+              <button type="button" class="md-mid">
+                <span class="md-label">難度</span>
+                <span class="md-name" id="mode-arena-diff-name">標準</span>
+                <span class="stars" id="mode-arena-diff-stars">★★★☆☆</span>
+              </button>
+              <button type="button" class="md-arrow" data-dir="1" aria-label="下一個難度"><svg><use href="#i-chev"/></svg></button>
+            </div>
           </div>
         </div>
       </div>
@@ -529,7 +532,7 @@
                 <button type="button" data-val="1">公平模式（全 50）</button>
               </div>
             </div>
-            <div class="ol-rule-note" id="ol-rule-note">僅房主可調整規則，雙方皆保留各自外觀與已裝備的技能卡</div>
+            <div class="ol-rule-note" id="ol-rule-note">僅房主可調整規則；公平模式為全能力 50 且停用技能卡（保留外觀）</div>
           </div>
           <div class="ol-error" id="ol-room-err" role="alert"></div>
         </div>
@@ -1646,7 +1649,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=46"></script>
+<script type="module" src="js/main.js?v=48"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {
