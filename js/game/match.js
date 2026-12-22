@@ -8,7 +8,7 @@ import { CameraRig } from '../scene/camera.js?v=4';
 import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
-  sanitizePlayerBuild, buildCpuAI, applyStatDelta,
+  sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
 } from '../config.js?v=34';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
@@ -56,6 +56,8 @@ const DIVE = {
   cost: 12,         // 體力消耗
 };
 
+const DEFAULT_CPU_OPTS = { shirt: '#ff4d5e', trim: '#ffd84a', shorts: '#2b2b38', hair: '#ff8a2a', hairStyle: 'spiky', shoes: '#ffd84a', racket: '#ffd84a' };
+const FAIR_STATS = { stamina: 50, react: 50, speed: 50, power: 50, aim: 50 };
 const teamOf = (who) => (who === 'me' || who === 'mate' ? 'me' : 'cpu');
 const otherTeam = (tm) => (tm === 'me' ? 'cpu' : 'me');
 const sideSign = (who) => (teamOf(who) === 'me' ? 1 : -1);
@@ -72,6 +74,13 @@ export class Match {
     this.active = false;
     this.paused = false;
     this.doubles = false;
+    this.online = null;
+    this.remotePose = null;
+    this.remoteLandGrace = 0;
+    this.netPoseTick = 0;
+    this.netPointSeq = 0;
+    this.netHitSeq = 0;
+    this.netLastRecvShot = 0;
     this.actors = ['me', 'cpu'];
     this.aiActors = ['cpu'];
 
@@ -124,26 +133,34 @@ export class Match {
   modsOf(who) { return this.mods[who] || this.mods.me; }
 
   // ---------- 流程 ----------
-  start(settings) {
+  start(settings, onlineCtx = null) {
     this.settings = settings;
-    this.doubles = settings.matchFormat === 'doubles';
+    this.online = onlineCtx || null;
+    this.doubles = !this.online && settings.matchFormat === 'doubles';
     this.actors = this.doubles ? ['me', 'mate', 'cpu', 'cpu2'] : ['me', 'cpu'];
-    this.aiActors = this.doubles ? ['mate', 'cpu', 'cpu2'] : ['cpu'];
+    this.aiActors = this.online ? [] : (this.doubles ? ['mate', 'cpu', 'cpu2'] : ['cpu']);
     document.body.classList.toggle('doubles', this.doubles);
+    document.body.classList.toggle('online-match', !!this.online);
     if (this.P.mate) this.P.mate.root.visible = this.doubles;
     if (this.P.cpu2) this.P.cpu2.root.visible = this.doubles;
 
     this.diff = getDifficulty(settings);
-    const pBuild = sanitizePlayerBuild(settings.playerStats, settings.playerUnlockedSlots ?? settings.playerSlots, settings.equippedSkills);
+    const pBuild = this.online
+      ? sanitizePlayerBuild(this.online.localProfile.stats, this.online.localProfile.unlockedSlots, this.online.localProfile.skills)
+      : sanitizePlayerBuild(settings.playerStats, settings.playerUnlockedSlots ?? settings.playerSlots, settings.equippedSkills);
     const mateBuild = sanitizePlayerBuild(
       settings.partnerStats,
       settings.partnerUnlockedSlots ?? settings.partnerSlots,
       settings.partnerEquippedSkills,
     );
+    const rBuild = this.online
+      ? sanitizePlayerBuild(this.online.remoteProfile.stats, this.online.remoteProfile.unlockedSlots, this.online.remoteProfile.skills)
+      : null;
+    const fair = !!this.online?.rules?.fairMode;
     this.baseStats = {
-      me: pBuild.stats,
+      me: fair ? { ...FAIR_STATS } : pBuild.stats,
       mate: mateBuild.stats,
-      cpu: { ...this.diff.ai.stats },
+      cpu: this.online ? (fair ? { ...FAIR_STATS } : rBuild.stats) : { ...this.diff.ai.stats },
       cpu2: { ...this.diff.ai.stats },
     };
     const initSlots = (list) => Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
@@ -163,24 +180,40 @@ export class Match {
     this.skillSlots = {
       me: initSlots(pBuild.skills),
       mate: this.doubles ? initSlots(mateBuild.skills) : [null, null, null],
-      cpu: initSlots(this.diff.skills || []),
+      cpu: initSlots(this.online ? rBuild.skills : (this.diff.skills || [])),
       cpu2: this.doubles ? initSlots(this.diff.skills || []) : [null, null, null],
     };
     this.rallyTime = 0;
     this.skillDelay = { mate: 0.8 + Math.random() * 0.7, cpu: 0.7 + Math.random() * 0.7, cpu2: 1.1 + Math.random() * 0.8 };
+    this.netPoseTick = 0;
+    this.netPointSeq = 0;
+    this.netHitSeq = 0;
+    this.netLastRecvShot = 0;
+    this.remoteLandGrace = 0;
+    this.remotePose = this.online
+      ? { x: 0, z: -3.5, vx: 0, vz: 0, jy: 0, stam: 100, ex: false, wind: false, windKind: 'over', diveK: 0, diveYaw: 0, has: false }
+      : null;
+
+    if (this.online) {
+      this.P.cpu.setAppearance(appearanceToPlayerOpts(this.online.remoteProfile.appearance));
+      $('#hud-me').textContent = this.online.localProfile.name;
+      $('#hud-cpu').textContent = this.online.remoteProfile.name;
+    }
 
     const mateAiDiff = { ai: buildCpuAI(this.baseStats.mate) };
-    this.ais = {
-      mate: this.P.mate ? new Cpu(this.P.mate, mateAiDiff, { side: 1, doubles: true }) : null,
-      cpu: new Cpu(this.P.cpu, this.diff, { side: -1, doubles: this.doubles }),
-      cpu2: this.P.cpu2 ? new Cpu(this.P.cpu2, this.diff, { side: -1, doubles: true }) : null,
-    };
+    this.ais = this.online
+      ? { mate: null, cpu: null, cpu2: null }
+      : {
+          mate: this.P.mate ? new Cpu(this.P.mate, mateAiDiff, { side: 1, doubles: true }) : null,
+          cpu: new Cpu(this.P.cpu, this.diff, { side: -1, doubles: this.doubles }),
+          cpu2: this.P.cpu2 ? new Cpu(this.P.cpu2, this.diff, { side: -1, doubles: true }) : null,
+        };
     for (const a of this.actors) this.recomputeActorMods(a);
 
     // 正式 BWF 雙打站位（世界 X 正負號：我方偶數右半場 +1、對手偶數右半場 -1）
     this.courtSide = { me: 1, mate: -1, cpu: -1, cpu2: 1 };
-    this.server = 'me';
-    this.receiver = 'cpu';
+    this.server = this.online ? (this.online.isHost ? 'me' : 'cpu') : 'me';
+    this.receiver = this.server === 'me' ? 'cpu' : 'me';
     this.blueClaimer = 'me';
     this.redClaimer = 'cpu';
     this.formationAttack = { me: false, cpu: false };
@@ -347,6 +380,8 @@ export class Match {
     if (who === 'me') {
       this.mods.me = applySkillMultipliers(getPlayerMods(eff, { allowOvercap: true }), boost);
       this.pMods = this.mods.me;
+    } else if (this.online && who === 'cpu') {
+      this.mods.cpu = applySkillMultipliers(getPlayerMods(eff, { allowOvercap: true }), boost);
     } else {
       const ai = buildCpuAI(eff, boost);
       this.mods[who] = ai.mods;
@@ -388,8 +423,8 @@ export class Match {
     return opps.reduce((best, a) => (this.stamina[a] > this.stamina[best] ? a : best), opps[0]);
   }
 
-  tryActivateSkill(who, idx) {
-    if (!this.active || this.paused) return false;
+  tryActivateSkill(who, idx, fromNet = false) {
+    if (!this.active || (this.paused && !fromNet)) return false;
     const st = this.skillSlots[who]?.[idx];
     if (!st || st.card.kind !== 'active' || st.active > 0 || st.after > 0 || st.cd > 0) return false;
     const c = st.card;
@@ -471,6 +506,9 @@ export class Match {
     sfx('point', this.settings, { power: 0.85 });
     this.updateSkillHud(who);
     this.updateHotbar(who);
+    if (this.online && who === 'me' && !fromNet) {
+      this.online.room.sendEvent({ t: 'skill', slot: idx });
+    }
     return true;
   }
 
@@ -1039,9 +1077,13 @@ export class Match {
   }
 
   stop() {
+    const wasOnline = !!this.online;
     this.active = false;
     this.paused = false;
     this.doubles = false;
+    this.online = null;
+    this.remotePose = null;
+    this.remoteLandGrace = 0;
     this.flight = false;
     this.swing = null;
     this.touchSwing = null;
@@ -1064,6 +1106,7 @@ export class Match {
     }
     this.P.me.root.rotation.y = 0;
     this.P.cpu.root.rotation.y = Math.PI;
+    if (wasOnline) this.P.cpu.setAppearance(DEFAULT_CPU_OPTS);
     if (this.P.mate) this.P.mate.root.visible = false;
     if (this.P.cpu2) this.P.cpu2.root.visible = false;
     const pop = $('#popups');
@@ -1073,7 +1116,7 @@ export class Match {
     this.rig.shake = 0;
     this.rig.lookLift = 0;
     this.liftVel = 0;
-    document.body.classList.remove('rallying', 'in-match', 'doubles');
+    document.body.classList.remove('rallying', 'in-match', 'doubles', 'online-match');
     $('#shuttle-ind').classList.remove('show');
     for (const sel of ['#hud-stamina-me', '#hud-stamina-mate', '#hud-stamina-cpu', '#hud-stamina-cpu2']) {
       this.updateStaminaBar(sel, 100, false);
@@ -1153,9 +1196,15 @@ export class Match {
       // 單打：發球方偶數分站右半場（玩家右邊 +x、電腦右邊 -x）
       const even = this.score[this.server] % 2 === 0;
       const s = even ? 1 : -1;
-      const cpuServeX = 0.45 + Math.random() * 0.3, cpuServeZ = 3.0 + Math.random() * 0.4;
+      const cpuServeX = this.online ? 0.6 : (0.45 + Math.random() * 0.3);
+      const cpuServeZ = this.online ? 3.2 : (3.0 + Math.random() * 0.4);
       this.P.me.root.position.set(s * (this.server === 'me' ? 0.6 : 0.75), 0, this.server === 'me' ? 3.2 : 3.5);
       this.P.cpu.root.position.set(-s * (this.server === 'cpu' ? cpuServeX : 0.75), 0, this.server === 'cpu' ? -cpuServeZ : -3.5);
+      if (this.remotePose) {
+        const cp = this.P.cpu.root.position;
+        Object.assign(this.remotePose, { x: cp.x, z: cp.z, vx: 0, vz: 0, jy: 0, diveK: 0, has: false });
+      }
+      this.remoteLandGrace = 0;
       this.serveSide = s;
       this.receiver = this.server === 'me' ? 'cpu' : 'me';
     } else {
@@ -1206,18 +1255,24 @@ export class Match {
   // ---------- 每幀 ----------
   update(dt) {
     if (!this.active) return;
+    const simPaused = this.paused && !this.online;
     if (!this.paused && !this.touchMode) this.updateAim();
 
-    if (!this.paused) {
+    if (!simPaused) {
       if (this.freeze > 0) {
         this.freeze -= dt;
       } else {
-        this.acc += dt * (this.settings.gameSpeed || 1);
+        const spd = this.online ? 1 : (this.settings.gameSpeed || 1);
+        this.acc += dt * spd;
         while (this.acc >= DT) { this.tick(DT); this.acc -= DT; }
+      }
+      if (this.online) {
+        this.tickRemoteCpu(dt);
+        this.sendLocalPose(dt);
       }
     }
 
-    const moving = this.flight && !this.paused;
+    const moving = this.flight && !simPaused;
     this.shuttle.setPose(this.pos, this.vel, this.flight ? dt : 0);
     this.fx.update(dt, this.camera, this.pos, moving && this.freeze <= 0);
 
@@ -1439,6 +1494,10 @@ export class Match {
     else if (this.state === 'serve') this.holdShuttle();
 
     if (this.state === 'rally') {
+      if (this.online && this.remoteLandGrace > 0) {
+        this.remoteLandGrace -= dt;
+        if (this.remoteLandGrace <= 0) this.resolvePoint();
+      }
       for (const a of this.actors) this.tryDive(a);
       this.checkHits(dt);
     }
@@ -1749,6 +1808,7 @@ export class Match {
       if (this.stamina.me < 8) return;
       if (!(this.touchMode ? this.touchSwing : this.diveIntent > 0)) return;
     } else {
+      if (this.online) return;
       if (!this.aiDiveOK[who] || !this.ais[who]?.chasing || this.stamina[who] < 8) return;
     }
     const sgn = sideSign(who);
@@ -1831,7 +1891,7 @@ export class Match {
         staminaFactor: 0.85 * m.shotPower, errorMul: m.errorMul, netMarginMul: m.netMarginMul,
       });
     }
-    this.launch(who, res, 'good');
+    this.launch(who, res, 'good', true);
     for (const st of this.skillSlots[who] || []) {
       if (st?.card?.id === 'acrobat') {
         this.addStamina(who, st.card.diveHeal);
@@ -2096,13 +2156,14 @@ export class Match {
     }
   }
 
-  launch(who, res, quality) {
+  launch(who, res, quality, isDive = false) {
     this.vel.set(res.vel.x, res.vel.y, res.vel.z);
     this.flight = true;
     this.flightTime = 0;
     this.lastHitter = who;
     this.isServe = false;
     this.netHit = false;
+    this.remoteLandGrace = 0;
     this.rally++;
 
     const myTeam = teamOf(who);
@@ -2136,6 +2197,28 @@ export class Match {
     }
     this.onSkillHit(who, quality);
 
+    if (this.online && who === 'me') {
+      this.online.room.sendEvent({
+        t: 'shot',
+        seq: ++this.netHitSeq,
+        isServe: !!this.serveLaunch,
+        serveFromX: this.serveFromX || 0,
+        pos: [+this.pos.x.toFixed(3), +this.pos.y.toFixed(3), +this.pos.z.toFixed(3)],
+        vel: [+this.vel.x.toFixed(3), +this.vel.y.toFixed(3), +this.vel.z.toFixed(3)],
+        type: res.type,
+        name: res.name,
+        quality: quality || '',
+        power: !!power,
+        thunderHit: !!thunderHit,
+        landing: res.landing ? [+res.landing.x.toFixed(3), +res.landing.z.toFixed(3)] : null,
+        time: +(res.time || 0).toFixed(3),
+        speed: +(res.speed || 20).toFixed(1),
+        rally: this.rally,
+        hitKind: this.serveLaunch ? 'under' : (this.pos.y - this.jump.me.y >= 1.45 ? 'over' : 'under'),
+        isDive: !!isDive,
+      });
+    }
+
     // 己方 AI 停止追球；準備接球方分配負責接球的人（球權分配）
     for (const a of this.teamMembers(myTeam)) {
       if (a === 'me') this.auto.onSelfHit();
@@ -2144,6 +2227,7 @@ export class Match {
 
     const lx = res.landing.x, lz = res.landing.z;
     if (oppTeam === 'cpu') {
+      if (this.online) return;
       if (!this.doubles) {
         this.redClaimer = 'cpu';
         this.ais.cpu.onOpponentHit(this.pos, this.vel, res.type, { landing: res.landing, box: this.judgeBox('cpu'), serve: !!this.serveLaunch, chase: true, quality });
@@ -2239,7 +2323,14 @@ export class Match {
       const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
       const nearLine = Math.min(Math.abs(Math.abs(this.pos.x) - hw), Math.abs(Math.abs(this.pos.z) - COURT.halfLength));
       if (this.state === 'rally' && !this.netHit && nearLine < 0.25) sfx('ooh', this.settings, { power: 1 });
-      if (this.state === 'rally') this.resolvePoint();
+      if (this.state === 'rally') {
+        if (this.online && this.pos.z <= 0 && !(this.netHit && this.lastHitter === 'me')) {
+          // 球落在對方半場：留短暫緩衝等對方回擊封包或得分同步，避免延遲造成誤判落地
+          this.remoteLandGrace = 0.26;
+        } else {
+          this.resolvePoint();
+        }
+      }
     } else if (this.flightTime > 10) {
       this.flight = false;
       this.resolvePoint();
@@ -2290,6 +2381,7 @@ export class Match {
 
     this.state = 'pointEnd';
     this.endTimer = 2.0;
+    this.remoteLandGrace = 0;
     this.swing = null;
     this.fx.setLanding(null);
     this.landingTime = 0;
@@ -2300,6 +2392,197 @@ export class Match {
     }
     sfx(winner === 'me' ? 'point' : 'lose', this.settings, { power: Math.min(1, 0.35 + this.rally / 14) });
     this.message(t(reason), '', winner === 'me' ? 'good' : 'bad');
+
+    if (this.online) {
+      const matchOver = this.isOnlineMatchOver();
+      this.online.room.sendEvent({
+        t: 'point',
+        seq: ++this.netPointSeq,
+        winnerIsSender: winner === 'me',
+        reason,
+        scoreSender: this.score.me,
+        scoreOther: this.score.cpu,
+        serverIsSender: this.server === 'me',
+        matchOver,
+      });
+      if (matchOver) this.finishOnlineMatch(reason);
+    }
+  }
+
+  // ---------- 線上 1v1 同步與勝負結算 ----------
+  isOnlineMatchOver() {
+    const lim = this.online?.rules?.scoreLimit || 0;
+    if (lim <= 0) return false;
+    const cap = lim === 21 ? 30 : 15;
+    const hi = Math.max(this.score.me, this.score.cpu);
+    const lo = Math.min(this.score.me, this.score.cpu);
+    return (hi >= lim && hi - lo >= 2) || hi >= cap;
+  }
+
+  finishOnlineMatch(reason = '') {
+    if (!this.online) return;
+    this.state = 'matchOver';
+    this.active = false;
+    this.input.enabled = false;
+    this.input.setRelative(false);
+    const cb = this.online.onMatchOver;
+    const summary = {
+      myScore: this.score.me,
+      oppScore: this.score.cpu,
+      won: this.score.me > this.score.cpu,
+      reason: this.score.me > this.score.cpu ? `${t('恭喜獲勝！')}（${t(reason)}）` : `${t('對手獲勝')}（${t(reason)}）`,
+    };
+    setTimeout(() => cb?.(summary), 900);
+  }
+
+  sendLocalPose(dt) {
+    this.netPoseTick += dt;
+    if (this.netPoseTick < 1 / 30) return;
+    this.netPoseTick = 0;
+    const r = this.P.me.root.position;
+    const dv = this.dive.me;
+    let diveK = 0, diveYaw = 0;
+    if (dv) {
+      const m = this.modsOf('me');
+      const down = DIVE.down * m.diveRecover;
+      const total = DIVE.total * m.diveRecover;
+      diveK = dv.t < 0.12 ? dv.t / 0.12 : dv.t < down ? 1 : Math.max(0, 1 - (dv.t - down) / (total - down));
+      diveYaw = dv.yaw;
+    }
+    this.online.room.sendPose({
+      x: +r.x.toFixed(3),
+      z: +r.z.toFixed(3),
+      vx: +this.mv.x.toFixed(2),
+      vz: +this.mv.z.toFixed(2),
+      jy: +this.jump.me.y.toFixed(3),
+      stam: Math.round(this.stamina.me),
+      ex: this.exhausted.me ? 1 : 0,
+      wind: this.charging ? 1 : 0,
+      wk: this.swingKind() === 'over' ? 1 : 0,
+      dk: +diveK.toFixed(2),
+      dy: +diveYaw.toFixed(2),
+    });
+  }
+
+  onNetPose(p) {
+    if (!this.online || !this.remotePose || !p) return;
+    // 鏡像轉換：對方本地座標 (+x, +z) → 我方視角對手座標 (-x, -z)
+    this.remotePose.x = -(Number(p.x) || 0);
+    this.remotePose.z = -(Number(p.z) || 0);
+    this.remotePose.vx = -(Number(p.vx) || 0);
+    this.remotePose.vz = -(Number(p.vz) || 0);
+    this.remotePose.jy = Math.max(0, Number(p.jy) || 0);
+    this.remotePose.stam = THREE.MathUtils.clamp(Number(p.stam) ?? 100, 0, 100);
+    this.remotePose.ex = !!p.ex;
+    this.remotePose.wind = !!p.wind;
+    this.remotePose.windKind = p.wk ? 'over' : 'under';
+    this.remotePose.diveK = Number(p.dk) || 0;
+    this.remotePose.diveYaw = Number(p.dy) || 0;
+    this.remotePose.has = true;
+  }
+
+  tickRemoteCpu(dt) {
+    const rp = this.remotePose;
+    if (!rp || !rp.has) return;
+    const cpuPos = this.P.cpu.root.position;
+    const tx = rp.x + rp.vx * 0.022;
+    const tz = rp.z + rp.vz * 0.022;
+    const k = 1 - Math.exp(-18 * dt);
+    cpuPos.x += (tx - cpuPos.x) * k;
+    cpuPos.z += (tz - cpuPos.z) * k;
+    this.jump.cpu.y += (rp.jy - this.jump.cpu.y) * (1 - Math.exp(-24 * dt));
+    this.stamina.cpu = rp.stam;
+    this.exhausted.cpu = rp.ex;
+    this.speeds.cpu = Math.hypot(rp.vx, rp.vz);
+    this.P.cpu.setWindup(rp.wind, rp.windKind);
+    this.P.cpu.setDive(rp.diveK, rp.diveYaw);
+  }
+
+  onNetEvent(msg) {
+    if (!this.online || !msg || !msg.t) return;
+    if (msg.t === 'shot') {
+      if (msg.seq && msg.seq <= this.netLastRecvShot) return;
+      if (msg.seq) this.netLastRecvShot = msg.seq;
+      this.remoteLandGrace = 0;
+      // 鏡像球位置與速度 + 半程 RTT 快轉補償，抵消網路飛行延遲
+      this.pos.set(-(msg.pos[0] || 0), msg.pos[1] || 1, -(msg.pos[2] || 0));
+      this.vel.set(-(msg.vel[0] || 0), msg.vel[1] || 0, -(msg.vel[2] || 0));
+      const lag = Math.min(0.11, Math.max(0, (this.online.room.rtt || 0) / 2000));
+      const steps = Math.floor(lag / DT);
+      const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.62 : 1;
+      for (let i = 0; i < steps; i++) {
+        step(this.pos, this.vel, DT * chronoSlow);
+        if (this.pos.y < CORK_R + 0.05) { this.pos.y = CORK_R + 0.05; break; }
+      }
+      this.flight = true;
+      this.flightTime = lag;
+      this.lastHitter = 'cpu';
+      this.isServe = !!msg.isServe;
+      this.serveFromX = -(msg.serveFromX || 0);
+      this.netHit = false;
+      this.rally = msg.rally || (this.rally + 1);
+      this.state = 'rally';
+      this.message(null);
+
+      this.P.cpu.strike(msg.hitKind || 'over');
+      this.freeze = msg.thunderHit ? 0.09 : msg.power ? 0.07 : msg.quality === 'perfect' ? 0.04 : 0.015;
+      this.rig.shake = msg.thunderHit ? 0.28 : msg.power ? 0.18 : 0;
+      this.fx.setTrailColor(msg.thunderHit ? '#ffe03b' : msg.power ? '#ff6a4d' : msg.quality === 'perfect' ? '#ffd84a' : '#ffffff');
+      sfx('hit', this.settings, { type: msg.type, quality: msg.quality || 'good', x: this.pos.x, z: this.pos.z, speed: msg.speed || 20 });
+
+      const land = msg.landing ? { x: -msg.landing[0], y: 0, z: -msg.landing[1] } : null;
+      const mirageHide = this.hasTeamSkillOn('cpu', 'mirage');
+      const showLanding = !!land && this.settings.landingMarker && !mirageHide;
+      this.fx.setLanding(showLanding ? land : null);
+      this.landingTime = showLanding ? (msg.time || 0) : 0;
+      this.landingPoint = land;
+      if (msg.isDive) this.popup(t('魚躍救球！'), this.pos.clone().setY(this.pos.y + 0.9), 'q-cpu');
+      else if (msg.name) this.popup(t(msg.name), this.pos, 'q-cpu');
+      this.onSkillHit('cpu', msg.quality || undefined);
+
+      if (this.touchMode) {
+        const fx = staminaEffect(this.stamina.me);
+        this.autoJump = 'pending';
+        this.auto.onIncoming(this.pos, this.vel, {
+          walk: WALK * this.pMods.moveSpeed * fx.move,
+          sprint: SPRINT * this.pMods.moveSpeed * fx.move,
+          delay: this.pMods.autoDelay,
+          reach: REACH * this.pMods.reachMul,
+          chase: true,
+        });
+      }
+      return;
+    }
+
+    if (msg.t === 'skill') {
+      this.tryActivateSkill('cpu', msg.slot, true);
+      return;
+    }
+
+    if (msg.t === 'point') {
+      if (msg.seq && msg.seq <= this.netPointSeq) return;
+      this.netPointSeq = msg.seq || (this.netPointSeq + 1);
+      this.remoteLandGrace = 0;
+      this.flight = false;
+      this.score.me = msg.scoreOther;
+      this.score.cpu = msg.scoreSender;
+      const winner = msg.winnerIsSender ? 'cpu' : 'me';
+      this.server = msg.serverIsSender ? 'cpu' : 'me';
+      const localReason = msg.reason === '得分！' ? '界內' : msg.reason === '界內' ? '得分！' : msg.reason;
+      this.state = 'pointEnd';
+      this.endTimer = 2.0;
+      this.swing = null;
+      this.fx.setLanding(null);
+      this.landingTime = 0;
+      this.updateScoreHud(winner);
+      for (const a of this.actors) {
+        this.recomputeActorMods(a);
+        this.updateSkillHud(a);
+      }
+      sfx(winner === 'me' ? 'point' : 'lose', this.settings, { power: Math.min(1, 0.35 + this.rally / 14) });
+      this.message(t(localReason), '', winner === 'me' ? 'good' : 'bad');
+      if (msg.matchOver || this.isOnlineMatchOver()) this.finishOnlineMatch(localReason);
+    }
   }
 
   // ---------- HUD ----------

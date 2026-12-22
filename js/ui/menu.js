@@ -11,7 +11,7 @@ import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
-export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
+export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onOpenOnline, onModalClose }) {
   const $ = (s) => document.querySelector(s);
   const settings = loadSettings();
   let screen = 'menu';
@@ -1753,14 +1753,18 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     clearTimeout(appPrewarmTimer); appPrewarmTimer = null;
     closeSkillZoom(true);
     if (!openModal) return;
-    if (openModal.id === 'modal-character') {
+    const closedId = openModal.id;
+    if (closedId === 'modal-character') {
       appPreview?.stop();
       if (charView !== 'char') setCharView('char');
     }
     openModal.classList.remove('open');
     openModal = null;
     document.body.classList.remove('modal-open');
-    if (!silent) uiSound('close', settings);
+    if (!silent) {
+      uiSound('close', settings);
+      onModalClose?.(closedId);
+    }
   }
 
   let paused = false;
@@ -1788,6 +1792,11 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const key = btn.dataset.formatCard;
+      if (key === 'online') {
+        showModeToast('雙打連線開發中，目前支援 1v1 單打');
+        uiSound('select', settings);
+        return;
+      }
       modeFormats[key] = modeFormats[key] === 'doubles' ? 'singles' : 'doubles';
       if (key === 'free') {
         settings.matchFormat = modeFormats.free;
@@ -1837,6 +1846,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
     },
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
+    online() { onOpenOnline?.(); },
     close() { closeModal(); },
     togglePause() { if (screen === 'hud') { uiSound(paused ? 'close' : 'open', settings); setPause(!paused); } },
   };
@@ -1934,8 +1944,8 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.target === nameInput || e.target === sens || e.target?.matches?.('input[data-pstat]')) {
-      if (e.key === 'Escape' || e.key === 'Enter') e.target.blur();
+    if (e.target === nameInput || e.target === sens || e.target?.id === 'ol-code-input' || e.target?.matches?.('input[data-pstat]')) {
+      if (e.key === 'Escape') e.target.blur();
       return;
     }
     if (e.key === 'Escape') {
@@ -1974,5 +1984,12 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance }) {
   });
 
   refreshLabels();
-  return { settings, pause: () => setPause(true) };
+  return {
+    settings,
+    pause: () => setPause(true),
+    setPause,
+    openModal: (id) => { if (id === 'character') actions.character(); else openM(id); },
+    closeModal,
+    showScreen,
+  };
 }

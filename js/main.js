@@ -6,11 +6,12 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=35';
+import { initUI } from './ui/menu.js?v=36';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=39';
+import { Match } from './game/match.js?v=40';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
+import { initOnline } from './net/online.js?v=1';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -113,15 +114,43 @@ async function goFullscreen() {
   } catch { /* iPhone Safari 等不支援 */ }
 }
 
+let online = null;
 const ui = initUI({
   onStart: (settings) => { goFullscreen(); camVel.x = camVel.z = 0; rig.setMode('game'); match.start(settings); touch.enabled = true; },
-  onBack: () => { touch.enabled = false; match.stop(); camVel.x = camVel.z = 0; rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
+  onBack: () => { touch.enabled = false; online?.onLeaveMatchToModes(); match.stop(); camVel.x = camVel.z = 0; rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
   onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
   onAppearance: (app, role) => {
     const target = role === 'partner' ? mate : me;
     target.setAppearance(appearanceToPlayerOpts(app));
   },
+  onOpenOnline: () => online?.openLobby(),
+  onModalClose: (closedId) => online?.onModalClosed(closedId),
+});
+
+online = initOnline({
+  getSettings: () => ui.settings,
+  openModalById: (id) => ui.openModal(id),
+  closeModals: (silent) => ui.closeModal(silent),
+  showScreen: (name) => ui.showScreen(name),
+  onStartMatch: (onlineCtx) => {
+    goFullscreen();
+    camVel.x = camVel.z = 0;
+    ui.setPause(false);
+    rig.setMode('game');
+    match.start(ui.settings, onlineCtx);
+    touch.enabled = true;
+  },
+  onStopMatch: () => {
+    touch.enabled = false;
+    match.stop();
+    ui.setPause(false);
+    camVel.x = camVel.z = 0;
+    rig.setMode('menu');
+    demo = new DemoRally(me, cpu, shuttle);
+  },
+  onMatchEvent: (msg) => match.onNetEvent(msg),
+  onMatchPose: (pose) => match.onNetPose(pose),
 });
 
 // 游標鎖定被解除（例如按 Esc）時自動暫停
