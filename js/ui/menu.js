@@ -11,7 +11,7 @@ import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
-export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onOpenOnline, onModalClose }) {
+export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onOpenOnline, onOpenArena, onModalClose }) {
   const $ = (s) => document.querySelector(s);
   const settings = loadSettings();
   let screen = 'menu';
@@ -1000,7 +1000,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   seg('#set-speed', () => String(settings.gameSpeed ?? 1.15), (v) => { settings.gameSpeed = +v; });
   seg('#set-marker', () => (settings.landingMarker ? 'on' : 'off'), (v) => { settings.landingMarker = v === 'on'; });
   // 語言
-  const modeFormats = { free: settings.matchFormat === 'doubles' ? 'doubles' : 'singles', league: 'singles' };
+  const modeFormats = { free: settings.matchFormat === 'doubles' ? 'doubles' : 'singles', arena: 'singles' };
   function syncModeFormats() {
     document.querySelectorAll('.mode-format[data-format-card]').forEach((btn) => {
       const key = btn.dataset.formatCard;
@@ -1010,7 +1010,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       const nameEl = btn.querySelector('.mf-name');
       const badgeEl = btn.querySelector('.mf-badge');
       if (nameEl) nameEl.textContent = fmt === 'doubles' ? t('雙打') : t('單打');
-      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? (key === 'free' ? '2v2' : t('未實裝')) : '1v1';
+      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? ((key === 'free' || key === 'arena') ? '2v2' : t('未實裝')) : '1v1';
     });
   }
   const setLang = (l) => {
@@ -1817,7 +1817,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       closeModal(true); uiSound('start', settings); showScreen('hud'); setPause(false); onStart(settings);
     },
     // 先結束比賽再解除暫停：不然解除暫停會重新鎖定游標，回到主選單時游標就不見了
-    back() { closeModal(true); uiSound('close', settings); onBack(); setPause(false); showScreen('modes'); },
+    back() {
+      closeModal(true);
+      uiSound('close', settings);
+      const handled = onBack();
+      setPause(false);
+      if (!handled) showScreen('modes');
+    },
     resume() { uiSound('select', settings); setPause(false); },
     difficulty() {
       openM('difficulty');
@@ -1847,6 +1853,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
     online() { onOpenOnline?.(); },
+    arena() { onOpenArena?.(); },
     close() { closeModal(); },
     togglePause() { if (screen === 'hud') { uiSound(paused ? 'close' : 'open', settings); setPause(!paused); } },
   };
@@ -1991,5 +1998,6 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     openModal: (id) => { if (id === 'character') actions.character(); else openM(id); },
     closeModal,
     showScreen,
+    getModeFormat: (key) => modeFormats[key] || 'singles',
   };
 }

@@ -63,7 +63,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=42">
+<link rel="stylesheet" href="css/style.css?v=44">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -153,6 +153,8 @@
     <symbol id="i-online" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 1 0-6.4l2.4-2.4a4.5 4.5 0 0 1 6.4 6.4L17.2 13"/><path d="M14 10a4.5 4.5 0 0 1 0 6.4l-2.4 2.4a4.5 4.5 0 0 1-6.4-6.4L6.8 11"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M14.5 5H19v4.5M5 14.5L9.5 19"/><path d="M19 19L5 5M9.5 5H5v4.5M19 14.5L14.5 19"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5L5.2 7.5l4.8 4.2L12 5.2l2 6.5 4.8-4.2 1.7 10z" fill="currentColor" fill-opacity="0.26"/><path d="M4 19.5h16"/></symbol>
   </defs>
 </svg>
 <canvas id="scene"></canvas>
@@ -250,24 +252,24 @@
             </button>
           </div>
         </div>
-        <div class="mode-card mode-league">
-          <div class="mode-main">
-            <span class="mode-tag">LEAGUE</span>
+        <div class="mode-card mode-arena">
+          <button type="button" class="mode-main" data-action="arena">
+            <span class="mode-tag">ARENA</span>
             <span class="mode-art"><svg><use href="#i-trophy"/></svg></span>
-            <span class="mode-title">聯賽</span>
-            <span class="mode-sub">即將開放 · 敬請期待</span>
-          </div>
+            <span class="mode-title">競技場</span>
+            <span class="mode-sub">10 條命分岔路線 · 戰前隨機選卡</span>
+          </button>
           <div class="mode-controls">
-            <button type="button" class="mode-format" data-format-card="league" data-format="singles" title="切換單雙打">
+            <button type="button" class="mode-format" data-format-card="arena" data-format="singles" title="切換單雙打">
               <b class="mf-name">單打</b>
               <span class="mf-badge">1v1</span>
             </button>
-            <div class="mode-diff mode-diff-locked">
-              <div class="md-mid md-mid-static">
-                <span class="md-label">賽制</span>
-                <span class="md-soon">即將開放</span>
+            <button type="button" class="mode-diff mode-arena-go" data-action="arena">
+              <div class="md-mid md-mid-static" id="mode-arena-status">
+                <span class="md-label">Roguelike 闖關</span>
+                <b class="ar-card-prog">♥ 10 · 10 層</b>
               </div>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -335,6 +337,12 @@
       <span class="hob-sep" aria-hidden="true">·</span>
       <span class="hob-ping" id="hob-ping">-- ms</span>
     </div>
+    <div class="hud-arena-bar" id="hud-arena-bar" aria-live="polite">
+      <span class="hab-badge">ARENA</span>
+      <span class="hab-floor" id="hab-floor">第 1/10 層 · 普通</span>
+      <span class="hob-sep" aria-hidden="true">·</span>
+      <span class="hab-lives" id="hab-lives">♥ 10/10 vs ♥ 3</span>
+    </div>
     <div class="hud-hotbar" id="hud-hotbar" aria-label="主動技能列"></div>
     <div class="hud-hotbar hud-hotbar-mate" id="hud-hotbar-mate" aria-label="隊友技能列"></div>
     <div class="hud-hotbar hud-hotbar-cpu" id="hud-hotbar-cpu" aria-label="電腦技能列"></div>
@@ -397,6 +405,57 @@
       </div>
     </div>
   </section>
+
+  <!-- ========== 競技場（10 層分岔路線闖關 + 戰前 3 選 1 技能卡） ========== -->
+  <div class="modal" id="modal-arena" role="dialog" aria-labelledby="arena-title">
+    <div class="modal-box modal-arena-box" id="arena-modal-box" data-view="map">
+      <header class="ar-header">
+        <div class="ar-head-l">
+          <h2 id="arena-title">競技場</h2>
+          <span class="ar-format-tag" id="ar-format-tag">單打 1v1</span>
+        </div>
+        <div class="ar-head-stats">
+          <span class="ar-pill ar-pill-lives"><i>♥</i><b id="ar-lives-val">10 / 10</b></span>
+          <span class="ar-pill ar-pill-floor"><em>層數</em><b id="ar-floor-val">0 / 10</b></span>
+        </div>
+        <button type="button" class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
+      </header>
+      <div class="ar-body">
+        <!-- 路線圖視圖 -->
+        <div class="ar-view ar-view-map">
+          <div class="ar-map-top">
+            <div class="ar-build-strip" id="ar-build-strip"></div>
+            <div class="ar-legend">
+              <span class="ar-leg n-normal">普通</span>
+              <span class="ar-leg n-elite">菁英</span>
+              <span class="ar-leg n-miniboss">首領</span>
+              <span class="ar-leg n-boss">頭目</span>
+              <span class="ar-leg n-rest">休息</span>
+            </div>
+          </div>
+          <div class="ar-map-scroll" id="ar-map-scroll">
+            <div class="ar-map-stage" id="ar-map-stage"></div>
+          </div>
+          <footer class="ar-footer">
+            <span class="ar-foot-hint">全基礎能力 50 · 點擊亮起節點往前挑戰，不可回頭</span>
+            <button type="button" class="btn btn-small ar-abandon-btn" id="ar-abandon-btn">放棄挑戰</button>
+          </footer>
+        </div>
+        <!-- 戰前選卡視圖 -->
+        <div class="ar-view ar-view-draft">
+          <div class="ar-draft-wrap" id="ar-draft-wrap"></div>
+        </div>
+        <!-- 休息節點視圖 -->
+        <div class="ar-view ar-view-rest">
+          <div class="ar-rest-wrap" id="ar-rest-wrap"></div>
+        </div>
+        <!-- 結算視圖 -->
+        <div class="ar-view ar-view-summary">
+          <div class="ar-summary-wrap" id="ar-summary-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ========== 線上對戰大廳（P2P WebRTC 1v1，預留 2v2 擴充） ========== -->
   <div class="modal" id="modal-online" role="dialog" aria-labelledby="online-title">
@@ -1587,7 +1646,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=45"></script>
+<script type="module" src="js/main.js?v=46"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；在別的網頁裡嵌入時不註冊）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

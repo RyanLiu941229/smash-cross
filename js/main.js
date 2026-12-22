@@ -6,12 +6,13 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=36';
+import { initUI } from './ui/menu.js?v=37';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=43';
+import { Match } from './game/match.js?v=44';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
 import { initOnline } from './net/online.js?v=4';
+import { initArena } from './game/arena.js?v=1';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -115,9 +116,21 @@ async function goFullscreen() {
 }
 
 let online = null;
+let arenaRun = null;
 const ui = initUI({
   onStart: (settings) => { goFullscreen(); camVel.x = camVel.z = 0; rig.setMode('game'); match.start(settings); touch.enabled = true; },
-  onBack: () => { touch.enabled = false; online?.onLeaveMatchToModes(); match.stop(); camVel.x = camVel.z = 0; rig.setMode('menu'); demo = new DemoRally(me, cpu, shuttle); },
+  onBack: () => {
+    touch.enabled = false;
+    if (arenaRun?.isInBattle()) {
+      return arenaRun.onAbortBattleToMap();
+    }
+    online?.onLeaveMatchToModes();
+    match.stop();
+    camVel.x = camVel.z = 0;
+    rig.setMode('menu');
+    demo = new DemoRally(me, cpu, shuttle);
+    return false;
+  },
   onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
   onAppearance: (app, role) => {
@@ -125,7 +138,32 @@ const ui = initUI({
     target.setAppearance(appearanceToPlayerOpts(app));
   },
   onOpenOnline: () => online?.openLobby(),
+  onOpenArena: () => arenaRun?.openArena(),
   onModalClose: (closedId) => online?.onModalClosed(closedId),
+});
+
+arenaRun = initArena({
+  getSettings: () => ui.settings,
+  getFormat: () => ui.getModeFormat('arena'),
+  openModalById: (id) => ui.openModal(id),
+  closeModals: (silent) => ui.closeModal(silent),
+  showScreen: (name) => ui.showScreen(name),
+  onStartMatch: (arenaCtx) => {
+    goFullscreen();
+    camVel.x = camVel.z = 0;
+    ui.setPause(false);
+    rig.setMode('game');
+    match.start(ui.settings, null, arenaCtx);
+    touch.enabled = true;
+  },
+  onStopMatch: () => {
+    touch.enabled = false;
+    match.stop();
+    ui.setPause(false);
+    camVel.x = camVel.z = 0;
+    rig.setMode('menu');
+    demo = new DemoRally(me, cpu, shuttle);
+  },
 });
 
 online = initOnline({

@@ -4,7 +4,7 @@ const EN = {
   // 主選單
   '開始比賽': 'Start match', '開始遊戲': 'Play', '自由對打 · 選擇難度': 'Free play · Pick difficulty', '角色': 'Character',
   '選擇模式': 'Choose Mode', '返回主選單': 'Main menu', '返回選擇模式': 'Back to modes',
-  '自由對打': 'Free Play', '每球得分 · 沒有局數限制': 'Rally scoring · No game limit', '聯賽': 'League',
+  '自由對打': 'Free Play', '每球得分 · 沒有局數限制': 'Rally scoring · No game limit', '競技場': 'Arena', '10 條命分岔路線 · 戰前隨機選卡': '10-life branching run · Pre-match card draft',
   '單打': 'Singles', '雙打': 'Doubles', '未實裝': 'Soon', '即將開放 · 敬請期待': 'Coming soon',
   '切換單雙打': 'Switch Singles / Doubles', '雙打模式尚未實裝，敬請期待': 'Doubles mode is not yet available',
   '賽制': 'Mode', '即將開放': 'Coming Soon',

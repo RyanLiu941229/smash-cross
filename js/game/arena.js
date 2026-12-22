@@ -1,0 +1,970 @@
+// 競技場（Roguelike 分岔路線闖關模式）：
+// - 玩家整趟攜帶 10 條命（雙打整隊共用），輸 1 分掉 1 條、贏 1 分對手掉 1 條
+// - 固定 10 層分岔路線圖（開局一次生成、不可回頭），含 5 種節點：普通／菁英／首領／頭目／休息
+// - 玩家（與雙打隊友）基礎能力固定全 50、3 格卡槽全開、空卡開局；開打前 3 選 1（不重複已有卡）
+// - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
+import {
+  SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI,
+} from '../config.js?v=34';
+import { uiSound } from '../ui/sound.js?v=4';
+import { t } from '../ui/i18n.js?v=35';
+
+export const ARENA_MAX_LIVES = 10;
+export const ARENA_LAYERS = 10;
+export const ARENA_REST_HEAL = 3;
+const STORAGE_KEY = 'smash-cross-arena-run-v1';
+
+const $ = (s) => document.querySelector(s);
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export const NODE_META = {
+  normal:   { label: '普通', en: 'BATTLE',   icon: 'swords',  cls: 'n-normal',   desc: '一般場館對手' },
+  elite:    { label: '菁英', en: 'ELITE',    icon: 'surge',   cls: 'n-elite',    desc: '高強度菁英對手，攜帶雙技能卡' },
+  miniboss: { label: '首領', en: 'LEADER',   icon: 'berserk', cls: 'n-miniboss', desc: '中段守關首領（第 5 層）' },
+  boss:     { label: '頭目', en: 'BOSS',     icon: 'crown',   cls: 'n-boss',     desc: '最終頭目挑戰（第 10 層）' },
+  rest:     { label: '休息', en: 'REST',     icon: 'revive',  cls: 'n-rest',     desc: '回復 3 條命，或進行一次戰術選卡' },
+};
+
+// 對手外觀池（讓每個階級的對手在 3D 場上有辨識度）
+const OPPONENT_THEMES = {
+  normal: [
+    { name: '館內新星', opts: { sex: 'M', hairStyle: 'short', bottom: 'Shorts', shirt: '#ff5d6c', trim: '#ffffff', shorts: '#242b3d', hair: '#2a221d', shoes: '#f4f6fb', shoeAccent: '#ff5d6c', racket: '#ff9066' } },
+    { name: '網前快手', opts: { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#fb7185', trim: '#fef08a', shorts: '#1e293b', hair: '#3b241c', shoes: '#ffffff', shoeAccent: '#fb7185', racket: '#facc15' } },
+    { name: '後場砲手', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#f97316', trim: '#fff7ed', shorts: '#1f2937', hair: '#1c1917', shoes: '#fde047', shoeAccent: '#f97316', racket: '#fb923c' } },
+    { name: '疾步好手', opts: { sex: 'F', hairStyle: 'bob', bottom: 'Shorts', shirt: '#ec4899', trim: '#ffffff', shorts: '#27272a', hair: '#4a2c20', shoes: '#f8fafc', shoeAccent: '#ec4899', racket: '#f472b6' } },
+    { name: '穩健守衛', opts: { sex: 'M', hairStyle: 'sidepart', bottom: 'Shorts', shirt: '#ef4444', trim: '#fde68a', shorts: '#1e1b4b', hair: '#292524', shoes: '#f1f5f9', shoeAccent: '#ef4444', racket: '#f87171' } },
+  ],
+  elite: [
+    { name: '菁英 · 雷鳴獵手', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#d97706', trim: '#fef08a', shorts: '#18181b', hair: '#fbbf24', shoes: '#fef08a', shoeAccent: '#d97706', racket: '#ffd84a' } },
+    { name: '菁英 · 緋紅魅影', opts: { sex: 'F', hairStyle: 'bun', bottom: 'Skirt', shirt: '#be123c', trim: '#fda4af', shorts: '#18181b', hair: '#7f1d1d', shoes: '#ffe4e6', shoeAccent: '#be123c', racket: '#fb7185' } },
+    { name: '菁英 · 銀翼突襲', opts: { sex: 'M', hairStyle: 'sidepart', bottom: 'Shorts', shirt: '#7c3aed', trim: '#e9d5ff', shorts: '#1e1b4b', hair: '#e2e8f0', shoes: '#f5f3ff', shoeAccent: '#7c3aed', racket: '#c084fc' } },
+  ],
+  miniboss: [
+    { name: '首領 · 赤焰戰神', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#dc2626', trim: '#ffd84a', shorts: '#111827', hair: '#ff7a2e', shoes: '#ffd84a', shoeAccent: '#dc2626', racket: '#ff6b3d' } },
+    { name: '首領 · 紫電女武神', opts: { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#9333ea', trim: '#fde047', shorts: '#18181b', hair: '#e879f9', shoes: '#fef08a', shoeAccent: '#9333ea', racket: '#f0abfc' } },
+  ],
+  boss: [
+    { name: '頭目 · 羽球帝王', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#18181b', trim: '#ffd84a', shorts: '#09090b', hair: '#ffd84a', shoes: '#ffd84a', shoeAccent: '#ef4444', racket: '#ffe066' } },
+    { name: '頭目 · 蒼穹女帝', opts: { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#1e1b4b', trim: '#ffcf40', shorts: '#0f172a', hair: '#ffe082', shoes: '#ffcf40', shoeAccent: '#ec4899', racket: '#ffd84a' } },
+  ],
+};
+
+// 簡明純增益說明（競技場選卡不收祈點，只展示核心效果）
+function arenaCardEffect(card) {
+  switch (card.id) {
+    case 'shackles': return `累計擊球 ${card.hitsNeeded} 拍解除封印，全能力 +${card.bonus}`;
+    case 'shine':    return '主動：全屬性 +30%（持續 10s · 冷卻 30s）';
+    case 'gale':     return '被動：速度 +22%、反應 +8%';
+    case 'cannon':   return '被動：力量 +24%';
+    case 'pinpoint': return '被動：控制 +35%、反應 +12%';
+    case 'berserk':  return '被動：落後時每差 1 分全屬性 +6%（最高 +36%）';
+    case 'rhythm':   return '被動：同回合每連擊 1 拍全屬性 +4%（最高 +40%）';
+    case 'dash':     return '主動：速度 +55%、反應 +30%（持續 5s · 冷卻 18s）';
+    case 'revive':   return '主動：回體 +45 並解除力竭，耐力 +60%（持續 6s）';
+    case 'hammer':   return '主動：力量 +50%（持續 7s · 冷卻 24s）';
+    case 'focus':    return '主動：反應 +50%、控制 +60%（持續 8s · 冷卻 25s）';
+    case 'surge':    return '主動：全屬性 +50%（持續 6s · 冷卻 32s）';
+    case 'aegis':    return '被動：耐力 +32%、反應 +18%';
+    case 'momentum': return '被動：領先時每多 1 分全屬性 +5%（最高 +25%）';
+    case 'mastery':  return '被動：PERFECT 回體 +8 並全屬性 +15%（4s）';
+    case 'swallow':  return '被動：體力低於 60 時速度／反應 +25%、耐力 +30%';
+    case 'netlord':  return '被動：網前反應 +25%、控制 +40%、速度 +12%';
+    case 'charge':   return '主動：全屬性 +20%（持續 4s · 冷卻 12s）';
+    case 'blaze':    return '主動：速度 +40%、力量 +40%（持續 7s · 冷卻 22s）';
+    case 'bastion':  return '主動：耐力 +70%、反應 +45%、控制 +35%（8s）';
+    case 'hawkeye':  return '主動：控制 +80%、力量 +25%（持續 6s · 冷卻 20s）';
+    case 'dawn':     return '主動：回體 +30 並解除力竭，速／力／反 +30%（8s）';
+    case 'vampire':  return '被動：每次擊球吸取對手 7–12 體力';
+    case 'skywalker':return '被動：跳躍耗體減半，滯空力量 +55%、控制 +40%';
+    case 'phoenix':  return '被動：殘體時重生回體 +70、全屬性 +30%（6s）';
+    case 'gambler':  return '被動：每球抽籤，最高全屬性 +55%';
+    case 'mirror':   return '被動：對手開主動技時回體 +15、全屬性 +35%';
+    case 'acrobat':  return '被動：反應 +22%，魚躍救球回體 +22、速 +35%';
+    case 'baseline': return '被動：後場力量 +28%、控制 +25%、耐力 +20%';
+    case 'clutch':   return '被動：平手或差 1 分時全屬性 +24%';
+    case 'assassin': return '被動：每回合前 3 拍力 +28%、速 +22%、控 +25%';
+    case 'chrono':   return '主動：羽球減速至 62% 子彈時間（持續 4s）';
+    case 'gravity':  return '主動：壓制對手速度 -25% 與體力（持續 6s）';
+    case 'blink':    return '主動：瞬移至落點附近，反應 +45%、控制 +35%';
+    case 'overclock':return '主動：其他技能冷卻 -12s，速度／反應 +28%';
+    case 'mirage':   return '主動：隱匿落點並干擾對手，自身控制 +40%';
+    case 'thunder':  return '主動：下拍力量 +65%、控制 +45%';
+    case 'sacrifice':return '主動：獻祭體力換取全屬性 +38%~+58%（6s）';
+    case 'vortex':   return '主動：吸取對手 28 體力，速度 +25%（5s）';
+    case 'zen':      return '主動：耐力 +100% 並持續回體，控制 +65%（7s）';
+    default:         return '';
+  }
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+export function drawDraftChoices(ownedSkills = [], count = 3) {
+  const owned = new Set((ownedSkills || []).filter(Boolean));
+  const pool = SKILL_CARDS.filter((c) => !owned.has(c.id)).map((c) => c.id);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+function drawEnemySkills(count) {
+  if (count <= 0) return [];
+  // 對手避免帶對 AI 無意義的 mirage，其他卡皆可隨機
+  const pool = SKILL_CARDS.filter((c) => c.id !== 'mirage').map((c) => c.id);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+function nodeLives(type, layer) {
+  if (type === 'boss') return 7;
+  if (type === 'miniboss') return 5;
+  if (type === 'elite') return 5;
+  if (type === 'normal') return layer <= 3 ? 3 : 4;
+  return 0;
+}
+
+function buildNodeEnemy(type, layer) {
+  if (type === 'rest') return null;
+  const themes = OPPONENT_THEMES[type] || OPPONENT_THEMES.normal;
+  const primary = pickRandom(themes);
+  const secondaryPool = themes.filter((x) => x !== primary);
+  const secondary = secondaryPool.length ? pickRandom(secondaryPool) : primary;
+
+  // 隨層數與階級平滑遞增的 0–100 能力值（玩家固定 50 + 技能卡構築）
+  let baseStat;
+  let skCount;
+  if (type === 'boss') {
+    baseStat = 78;
+    skCount = 3;
+  } else if (type === 'miniboss') {
+    baseStat = 64;
+    skCount = 2;
+  } else if (type === 'elite') {
+    baseStat = layer < 4 ? 54 : 68;
+    skCount = 2;
+  } else {
+    // normal: 第 1 層溫和暖身 (32)，隨層數上升到後段 (60)
+    baseStat = Math.round(32 + layer * 3.4);
+    skCount = layer === 0 ? 0 : layer <= 3 ? 1 : 2;
+  }
+
+  const jitter = () => Math.round((Math.random() - 0.5) * 8);
+  const clampStat = (v) => Math.max(22, Math.min(92, v));
+  const stats = {
+    stamina: clampStat(baseStat + jitter()),
+    react:   clampStat(baseStat + jitter()),
+    speed:   clampStat(baseStat + jitter()),
+    power:   clampStat(baseStat + jitter()),
+    aim:     clampStat(baseStat + jitter()),
+  };
+  const skills = drawEnemySkills(skCount);
+  const partnerSkills = drawEnemySkills(Math.max(0, skCount - 1));
+
+  return {
+    name: primary.name,
+    partnerName: secondary.name === primary.name ? `${secondary.name} 搭檔` : secondary.name,
+    lives: nodeLives(type, layer),
+    stats,
+    skills,
+    partnerSkills,
+    appearance: primary.opts,
+    partnerAppearance: secondary.opts,
+  };
+}
+
+// 生成整張固定 10 層分岔 DAG（開局生成、全趟不變、無交叉邊、所有節點可達頭目）
+export function generateArenaRun(format = 'singles') {
+  const layerLayouts = [
+    // layer 0 (第 1 層)：2 個普通起點
+    [0.28, 0.72],
+    // layer 1 (第 2 層)：3 條分岔
+    [0.18, 0.50, 0.82],
+    // layer 2 (第 3 層)：3 條分岔
+    [0.18, 0.50, 0.82],
+    // layer 3 (第 4 層)：3 條分岔（首領前）
+    [0.18, 0.50, 0.82],
+    // layer 4 (第 5 層)：中段首領（匯聚點）
+    [0.50],
+    // layer 5 (第 6 層)：3 條分岔
+    [0.18, 0.50, 0.82],
+    // layer 6 (第 7 層)：3 條分岔
+    [0.18, 0.50, 0.82],
+    // layer 7 (第 8 層)：3 條分岔
+    [0.18, 0.50, 0.82],
+    // layer 8 (第 9 層)：3 條分岔（頭目前）
+    [0.18, 0.50, 0.82],
+    // layer 9 (第 10 層)：最終頭目（頂點）
+    [0.50],
+  ];
+
+  const layers = [];
+  const nodes = {};
+
+  for (let row = 0; row < ARENA_LAYERS; row++) {
+    const xs = layerLayouts[row];
+    const rowTypes = new Array(xs.length).fill('normal');
+
+    if (row === 4) {
+      rowTypes[0] = 'miniboss';
+    } else if (row === 9) {
+      rowTypes[0] = 'boss';
+    } else if (row === 0) {
+      rowTypes.fill('normal');
+    } else if (row === 1) {
+      rowTypes.fill('normal');
+      if (Math.random() < 0.45) rowTypes[Math.floor(Math.random() * 3)] = 'rest';
+    } else if (row === 2) {
+      const eCol = Math.floor(Math.random() * 3);
+      rowTypes[eCol] = 'elite';
+      const others = [0, 1, 2].filter((c) => c !== eCol);
+      if (Math.random() < 0.6) rowTypes[pickRandom(others)] = 'rest';
+    } else if (row === 3) {
+      // 首領前保證至少 1 個休息點、1 個菁英
+      const perm = [0, 1, 2].sort(() => Math.random() - 0.5);
+      rowTypes[perm[0]] = 'rest';
+      rowTypes[perm[1]] = 'elite';
+      rowTypes[perm[2]] = Math.random() < 0.45 ? 'rest' : 'normal';
+    } else if (row === 5) {
+      const perm = [0, 1, 2].sort(() => Math.random() - 0.5);
+      rowTypes[perm[0]] = 'normal';
+      rowTypes[perm[1]] = 'normal';
+      rowTypes[perm[2]] = Math.random() < 0.5 ? 'elite' : 'rest';
+    } else if (row === 6 || row === 7) {
+      const perm = [0, 1, 2].sort(() => Math.random() - 0.5);
+      rowTypes[perm[0]] = 'elite';
+      rowTypes[perm[1]] = 'rest';
+      rowTypes[perm[2]] = Math.random() < 0.5 ? 'elite' : 'normal';
+    } else if (row === 8) {
+      // 頭目前保證 2 休息 + 1 菁英（或 1 休息 + 2 菁英）讓玩家能選擇最後補血或拚卡
+      const perm = [0, 1, 2].sort(() => Math.random() - 0.5);
+      rowTypes[perm[0]] = 'rest';
+      rowTypes[perm[1]] = 'elite';
+      rowTypes[perm[2]] = Math.random() < 0.65 ? 'rest' : 'normal';
+    }
+
+    const rowIds = [];
+    for (let col = 0; col < xs.length; col++) {
+      const id = `r${row}c${col}`;
+      const type = rowTypes[col];
+      const node = {
+        id,
+        row,
+        col,
+        x: xs[col],
+        type,
+        next: [],
+        enemy: buildNodeEnemy(type, row),
+        draftOffers: null,
+        draftDone: false,
+      };
+      nodes[id] = node;
+      rowIds.push(id);
+    }
+    layers.push(rowIds);
+  }
+
+  // 建立無交叉、連通的分岔邊
+  for (let row = 0; row < ARENA_LAYERS - 1; row++) {
+    const cur = layers[row];
+    const nxt = layers[row + 1];
+    if (nxt.length === 1) {
+      for (const id of cur) nodes[id].next.push(nxt[0]);
+      continue;
+    }
+    if (cur.length === 1) {
+      nodes[cur[0]].next.push(...nxt);
+      continue;
+    }
+    if (cur.length === 2 && nxt.length === 3) {
+      nodes[cur[0]].next.push(nxt[0], nxt[1]);
+      nodes[cur[1]].next.push(nxt[1], nxt[2]);
+      continue;
+    }
+    // 3 → 3：維持平面不交叉，每點連向同欄＋至多一個相鄰欄，保證所有目標皆有入邊
+    const inDeg = [0, 0, 0];
+    const addEdge = (ci, ni) => {
+      const nid = nxt[ni];
+      if (!nodes[cur[ci]].next.includes(nid)) {
+        nodes[cur[ci]].next.push(nid);
+        inDeg[ni]++;
+      }
+    };
+    addEdge(0, 0);
+    addEdge(1, 1);
+    addEdge(2, 2);
+    // 隨機加入不交叉斜邊（(0→1) 與 (1→0) 二選一；(1→2) 與 (2→1) 二選一）
+    if (Math.random() < 0.55) addEdge(0, 1);
+    else if (Math.random() < 0.7) addEdge(1, 0);
+    if (Math.random() < 0.55) addEdge(2, 1);
+    else if (Math.random() < 0.7) addEdge(1, 2);
+    for (let ni = 0; ni < 3; ni++) {
+      if (inDeg[ni] === 0) addEdge(ni, ni);
+    }
+  }
+
+  return {
+    id: `run-${Date.now().toString(36)}`,
+    format: format === 'doubles' ? 'doubles' : 'singles',
+    maxLives: ARENA_MAX_LIVES,
+    lives: ARENA_MAX_LIVES,
+    playerSkills: [null, null, null],
+    partnerSkills: [null, null, null],
+    layers,
+    nodes,
+    currentNodeId: null,
+    clearedIds: [],
+    pathIds: [],
+    status: 'active',    // 'active' | 'won' | 'lost'
+    wins: 0,
+    totalPointsWon: 0,
+    totalPointsLost: 0,
+  };
+}
+
+export function getAvailableNodeIds(run) {
+  if (!run || run.status !== 'active') return [];
+  if (!run.currentNodeId) return [...(run.layers[0] || [])];
+  const cur = run.nodes[run.currentNodeId];
+  return cur ? [...cur.next] : [];
+}
+
+export function loadArenaRun() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const run = JSON.parse(raw);
+    if (!run || run.status !== 'active' || !Array.isArray(run.layers) || !run.nodes) return null;
+    if (typeof run.lives !== 'number' || run.lives <= 0) return null;
+    return run;
+  } catch {
+    return null;
+  }
+}
+
+export function saveArenaRun(run) {
+  try {
+    if (!run || run.status !== 'active') localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(run));
+  } catch { /* ignore */ }
+}
+
+export function clearArenaRun() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+}
+
+export function buildArenaMatchContext(run, node, onBattleEnd) {
+  const doubles = run.format === 'doubles';
+  const e = node.enemy;
+  const cpuDiff = {
+    name: e.name,
+    ai: buildCpuAI(e.stats),
+    skills: e.skills || [],
+  };
+  const cpu2Diff = doubles ? {
+    name: e.partnerName,
+    ai: buildCpuAI(e.stats),
+    skills: e.partnerSkills || [],
+  } : null;
+
+  return {
+    runId: run.id,
+    nodeId: node.id,
+    layer: node.row + 1,
+    totalLayers: ARENA_LAYERS,
+    nodeType: node.type,
+    nodeLabel: NODE_META[node.type]?.label || '戰鬥',
+    doubles,
+    maxLives: run.maxLives,
+    playerLives: run.lives,
+    oppLives: e.lives,
+    oppName: doubles ? `${e.name} 雙人組` : e.name,
+    oppLabel1: e.name,
+    oppLabel2: e.partnerName,
+    playerSkills: [...run.playerSkills],
+    partnerSkills: [...run.partnerSkills],
+    cpuDiff,
+    cpu2Diff,
+    cpuAppearance: e.appearance,
+    cpu2Appearance: e.partnerAppearance,
+    onBattleEnd,
+  };
+}
+
+// ---------- UI 控制器 ----------
+export function initArena({
+  getSettings,
+  getFormat,
+  openModalById,
+  closeModals,
+  showScreen,
+  onStartMatch,
+  onStopMatch,
+}) {
+  const modalBox = $('#arena-modal-box');
+  const mapStage = $('#ar-map-stage');
+  const mapScroll = $('#ar-map-scroll');
+  const livesEl = $('#ar-lives-val');
+  const floorEl = $('#ar-floor-val');
+  const formatEl = $('#ar-format-tag');
+  const buildStrip = $('#ar-build-strip');
+  const draftWrap = $('#ar-draft-wrap');
+  const restWrap = $('#ar-rest-wrap');
+  const summaryWrap = $('#ar-summary-wrap');
+  const abandonBtn = $('#ar-abandon-btn');
+  const cardBadge = $('#mode-arena-status');
+
+  let run = loadArenaRun();
+  let inBattle = false;
+  let activeNodeId = null;
+  let draftState = null;       // { nodeId, mode: 'battle' | 'rest', step: 'player' | 'partner', offers, selectedCardId }
+  let abandonArmed = false;
+
+  const setView = (v) => {
+    if (modalBox) modalBox.dataset.view = v;
+    if (abandonBtn) abandonBtn.style.display = (v === 'map' && run?.status === 'active') ? '' : 'none';
+    abandonArmed = false;
+    if (abandonBtn) abandonBtn.textContent = t('放棄挑戰');
+  };
+
+  const syncModeCard = () => {
+    if (!cardBadge) return;
+    if (run && run.status === 'active') {
+      const fmt = run.format === 'doubles' ? t('雙打') : t('單打');
+      const cleared = run.clearedIds.length;
+      cardBadge.innerHTML = `<span class="md-label">${t('繼續挑戰')} · ${esc(fmt)}</span><b class="ar-card-prog">♥ ${run.lives}/${run.maxLives} · ${cleared}/${ARENA_LAYERS}</b>`;
+    } else {
+      cardBadge.innerHTML = `<span class="md-label">${t('Roguelike 闖關')}</span><b class="ar-card-prog">♥ ${ARENA_MAX_LIVES} · ${ARENA_LAYERS} ${t('層')}</b>`;
+    }
+  };
+
+  const renderSlotStrip = (skills, ownerLabel = '', { highlightReplace = false, selectedCard = null } = {}) => {
+    const slotsHtml = Array.from({ length: SKILL_SLOT_MAX }, (_, idx) => {
+      const id = skills[idx];
+      const card = id ? getSkillCard(id) : null;
+      if (!card) {
+        return `<div class="ar-slot empty" data-slot="${idx}"><span>+</span><small>${t('空槽')} ${idx + 1}</small></div>`;
+      }
+      const cls = `ar-slot filled ar-themed theme-${card.theme || card.id}${highlightReplace ? ' replaceable' : ''}`;
+      return `
+        <button type="button" class="${cls}" data-replace-slot="${idx}" ${highlightReplace ? '' : 'disabled'}>
+          <span class="ar-slot-ic"><svg><use href="#i-${card.icon}"/></svg></span>
+          <span class="ar-slot-name">${esc(t(card.name))}</span>
+          ${highlightReplace && selectedCard ? `<em class="ar-slot-rep">${t('點擊替換')}</em>` : `<em class="ar-slot-kind">${card.kind === 'active' ? `${t('鍵')} ${idx + 1}` : t('被動')}</em>`}
+        </button>`;
+    }).join('');
+    return `
+      <div class="ar-slot-group">
+        ${ownerLabel ? `<span class="ar-slot-owner">${esc(ownerLabel)}</span>` : ''}
+        <div class="ar-slots">${slotsHtml}</div>
+      </div>`;
+  };
+
+  const renderHeaderStats = () => {
+    if (!run) return;
+    if (livesEl) {
+      livesEl.textContent = `${run.lives} / ${run.maxLives}`;
+      livesEl.parentElement?.classList.toggle('low', run.lives <= 3);
+    }
+    if (floorEl) {
+      const cur = run.currentNodeId ? (run.nodes[run.currentNodeId]?.row + 1) : 0;
+      floorEl.textContent = `${cur} / ${ARENA_LAYERS}`;
+    }
+    if (formatEl) {
+      formatEl.textContent = run.format === 'doubles' ? t('雙打 2v2') : t('單打 1v1');
+    }
+    if (buildStrip) {
+      const s = getSettings();
+      const pname = (!s.playerName || s.playerName === '玩家') ? t('玩家') : s.playerName;
+      const mname = (!s.partnerName || s.partnerName === '隊友') ? t('隊友') : s.partnerName;
+      if (run.format === 'doubles') {
+        buildStrip.innerHTML =
+          renderSlotStrip(run.playerSkills, pname) +
+          renderSlotStrip(run.partnerSkills, mname);
+      } else {
+        buildStrip.innerHTML = renderSlotStrip(run.playerSkills, t('已攜帶技能卡'));
+      }
+    }
+  };
+
+  // 繪製 10 層由下往上爬的分岔路線圖（含 SVG 路徑線）
+  const renderMap = () => {
+    if (!run || !mapStage) return;
+    setView('map');
+    renderHeaderStats();
+
+    const avail = new Set(getAvailableNodeIds(run));
+    const cleared = new Set(run.clearedIds || []);
+    const pathSet = new Set(run.pathIds || []);
+
+    const ROW_H = 82;
+    const PAD_TOP = 46;
+    const PAD_BOT = 48;
+    const W = 540;
+    const H = PAD_TOP + (ARENA_LAYERS - 1) * ROW_H + PAD_BOT;
+
+    const posOf = (node) => ({
+      x: Math.round(node.x * W),
+      y: Math.round(PAD_TOP + (ARENA_LAYERS - 1 - node.row) * ROW_H),
+    });
+
+    // 畫 SVG 連線
+    const edgeParts = [];
+    for (let row = 0; row < ARENA_LAYERS - 1; row++) {
+      for (const id of run.layers[row]) {
+        const from = run.nodes[id];
+        const p1 = posOf(from);
+        for (const tid of from.next) {
+          const to = run.nodes[tid];
+          const p2 = posOf(to);
+          const taken = pathSet.has(id) && pathSet.has(tid) && (run.pathIds.indexOf(tid) === run.pathIds.indexOf(id) + 1);
+          const reachable = (run.currentNodeId === id && avail.has(tid));
+          const cls = taken ? 'edge-taken' : reachable ? 'edge-avail' : 'edge-dim';
+          const cy = (p1.y + p2.y) / 2;
+          edgeParts.push(`<path class="ar-edge ${cls}" d="M${p1.x},${p1.y} C${p1.x},${cy} ${p2.x},${cy} ${p2.x},${p2.y}"/>`);
+        }
+      }
+    }
+
+    // 畫每層刻度標籤
+    const floorMarks = [];
+    for (let row = 0; row < ARENA_LAYERS; row++) {
+      const y = Math.round(PAD_TOP + (ARENA_LAYERS - 1 - row) * ROW_H);
+      const isHighlight = (row === 4 || row === 9);
+      floorMarks.push(`<span class="ar-floor-mark${isHighlight ? ' major' : ''}" style="top:${y}px">F${row + 1}</span>`);
+    }
+
+    // 畫節點
+    const nodeHtml = [];
+    for (let row = 0; row < ARENA_LAYERS; row++) {
+      for (const id of run.layers[row]) {
+        const node = run.nodes[id];
+        const meta = NODE_META[node.type];
+        const p = posOf(node);
+        const isCleared = cleared.has(id);
+        const isCurrent = run.currentNodeId === id;
+        const isAvail = avail.has(id);
+        const stateCls = isCurrent ? 'is-current' : isCleared ? 'is-cleared' : isAvail ? 'is-avail' : 'is-locked';
+        const sub = node.type === 'rest'
+          ? `+${ARENA_REST_HEAL} ♥`
+          : `♥ ${node.enemy.lives}`;
+        nodeHtml.push(`
+          <button type="button" class="ar-node ${meta.cls} ${stateCls}" data-node-id="${id}"
+            style="left:${(node.x * 100).toFixed(1)}%;top:${p.y}px"
+            ${isAvail ? '' : 'disabled'}
+            title="${esc(`${t(meta.label)}${node.enemy ? ` · ${node.enemy.name} (♥${node.enemy.lives})` : ` · 回復 ${ARENA_REST_HEAL} 命`}`)}">
+            <span class="ar-node-ic"><svg><use href="#i-${meta.icon}"/></svg></span>
+            <span class="ar-node-lbl">${esc(t(meta.label))}</span>
+            <span class="ar-node-sub">${isCleared ? '✓' : sub}</span>
+          </button>`);
+      }
+    }
+
+    mapStage.style.height = `${H}px`;
+    mapStage.innerHTML = `
+      <svg class="ar-edges-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        ${edgeParts.join('')}
+      </svg>
+      ${floorMarks.join('')}
+      ${nodeHtml.join('')}
+    `;
+
+    // 自動捲動到可點擊的下一層位置
+    requestAnimationFrame(() => {
+      if (!mapScroll) return;
+      const targetRow = run.currentNodeId ? Math.min(ARENA_LAYERS - 1, run.nodes[run.currentNodeId].row + 1) : 0;
+      const targetY = PAD_TOP + (ARENA_LAYERS - 1 - targetRow) * ROW_H;
+      mapScroll.scrollTop = Math.max(0, targetY - mapScroll.clientHeight * 0.62);
+    });
+  };
+
+  // ---------- 戰前選卡（3 選 1，滿 3 張可替換或不換；雙打依序替玩家與隊友選） ----------
+  const openDraft = (nodeId, mode = 'battle') => {
+    const node = run?.nodes?.[nodeId];
+    if (!node) return;
+    activeNodeId = nodeId;
+    if (!node.draftOffers) {
+      node.draftOffers = {
+        player: drawDraftChoices(run.playerSkills, 3),
+        partner: run.format === 'doubles' ? drawDraftChoices(run.partnerSkills, 3) : [],
+      };
+      saveArenaRun(run);
+    }
+    draftState = {
+      nodeId,
+      mode,
+      step: 'player',
+      selectedCardId: null,
+    };
+    renderDraft();
+  };
+
+  const renderDraft = () => {
+    if (!run || !draftState || !draftWrap) return;
+    setView('draft');
+    renderHeaderStats();
+    const node = run.nodes[draftState.nodeId];
+    const isPartner = draftState.step === 'partner';
+    const owned = isPartner ? run.partnerSkills : run.playerSkills;
+    const isFull = owned.filter(Boolean).length >= SKILL_SLOT_MAX;
+    const offers = (isPartner ? node.draftOffers?.partner : node.draftOffers?.player) || [];
+    const s = getSettings();
+    const pname = (!s.playerName || s.playerName === '玩家') ? t('玩家') : s.playerName;
+    const mname = (!s.partnerName || s.partnerName === '隊友') ? t('隊友') : s.partnerName;
+    const ownerName = isPartner ? mname : pname;
+
+    let oppBanner = '';
+    if (draftState.mode === 'battle' && node.enemy) {
+      const meta = NODE_META[node.type];
+      const enemySkHtml = (node.enemy.skills || []).map((id) => {
+        const c = getSkillCard(id);
+        return c ? `<span class="ar-opp-sk ar-themed theme-${c.theme || c.id}">${esc(t(c.name))}</span>` : '';
+      }).join('') || `<span class="ar-opp-sk none">${t('無技能卡')}</span>`;
+      oppBanner = `
+        <div class="ar-opp-banner ${meta.cls}">
+          <div class="ar-opp-left">
+            <span class="ar-opp-tag">${t('第')} ${node.row + 1} ${t('層')} · ${esc(t(meta.label))}</span>
+            <b>${esc(run.format === 'doubles' ? `${node.enemy.name} 雙人組` : node.enemy.name)}</b>
+          </div>
+          <div class="ar-opp-right">
+            <span class="ar-opp-hp">♥ ${node.enemy.lives}</span>
+            <div class="ar-opp-sks">${enemySkHtml}</div>
+          </div>
+        </div>`;
+    } else {
+      oppBanner = `
+        <div class="ar-opp-banner n-rest">
+          <div class="ar-opp-left">
+            <span class="ar-opp-tag">${t('第')} ${node.row + 1} ${t('層')} · ${t('休息營地')}</span>
+            <b>${t('戰術整備 · 選擇一張技能卡')}</b>
+          </div>
+        </div>`;
+    }
+
+    const stepBadge = run.format === 'doubles'
+      ? `<span class="ar-step-pill">${isPartner ? `2 / 2 · ${esc(mname)}` : `1 / 2 · ${esc(pname)}`}</span>`
+      : '';
+
+    const promptText = !isFull
+      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('從 3 張技能卡中選擇 1 張（未滿 3 格必選）')}`
+      : draftState.selectedCardId
+        ? `${t('請點擊下方')} <b>${esc(ownerName)}</b> ${t('的其中一個卡槽以替換為')} <b>${esc(t(getSkillCard(draftState.selectedCardId)?.name || ''))}</b>`
+        : `${esc(ownerName)} ${t('卡槽已滿：點選新卡再指定替換欄位，或直接點「不換」')}`;
+
+    const cardsHtml = offers.map((id) => {
+      const card = getSkillCard(id);
+      if (!card) return '';
+      const picked = draftState.selectedCardId === id;
+      const isAct = card.kind === 'active';
+      return `
+        <button type="button" class="ar-pick-card ar-themed theme-${card.theme || card.id}${picked ? ' selected' : ''}" data-pick-card="${id}">
+          <span class="ar-pc-kind ${isAct ? 'act' : 'pas'}">${isAct ? t('主動') : t('被動')}</span>
+          <span class="ar-pc-ic"><svg><use href="#i-${card.icon}"/></svg></span>
+          <div class="ar-pc-copy">
+            <b class="ar-pc-name">${esc(t(card.name))}</b>
+            <span class="ar-pc-en">${esc(card.en)}</span>
+            <p class="ar-pc-desc">${esc(arenaCardEffect(card))}</p>
+          </div>
+          <span class="ar-pc-cta">${!isFull ? t('選擇此卡') : picked ? t('已選取 · 點下方欄位替換') : t('點此準備替換')}</span>
+        </button>`;
+    }).join('');
+
+    draftWrap.innerHTML = `
+      ${oppBanner}
+      <div class="ar-draft-head">
+        <div class="ar-draft-title">${stepBadge}<span>${promptText}</span></div>
+      </div>
+      <div class="ar-pick-grid">${cardsHtml}</div>
+      <div class="ar-draft-foot">
+        <div class="ar-draft-slots">
+          ${renderSlotStrip(owned, `${ownerName} ${t('現有技能槽')}`, { highlightReplace: isFull && !!draftState.selectedCardId, selectedCard: draftState.selectedCardId })}
+        </div>
+        <div class="ar-draft-actions">
+          ${isFull ? `<button type="button" class="btn btn-small ar-skip-btn" id="ar-draft-skip">${t('不換，繼續')}</button>` : ''}
+        </div>
+      </div>
+    `;
+  };
+
+  const finishDraftStep = () => {
+    if (!run || !draftState) return;
+    if (run.format === 'doubles' && draftState.step === 'player') {
+      draftState.step = 'partner';
+      draftState.selectedCardId = null;
+      saveArenaRun(run);
+      renderDraft();
+      return;
+    }
+    const node = run.nodes[draftState.nodeId];
+    node.draftDone = true;
+    const mode = draftState.mode;
+    draftState = null;
+
+    if (mode === 'rest') {
+      completeRestNode(node.id);
+    } else {
+      saveArenaRun(run);
+      launchNodeBattle(node.id);
+    }
+  };
+
+  // ---------- 休息節點（回 3 條命 或 戰術選卡） ----------
+  const openRest = (nodeId) => {
+    const node = run?.nodes?.[nodeId];
+    if (!node) return;
+    activeNodeId = nodeId;
+    setView('rest');
+    renderHeaderStats();
+    const afterLives = Math.min(run.maxLives, run.lives + ARENA_REST_HEAL);
+    const gain = afterLives - run.lives;
+    if (restWrap) {
+      restWrap.innerHTML = `
+        <div class="ar-rest-card">
+          <span class="ar-rest-ic"><svg><use href="#i-revive"/></svg></span>
+          <h3>${t('第')} ${node.row + 1} ${t('層')} · ${t('休息營地')}</h3>
+          <p>${t('喘口氣整備狀態，為接下來的硬仗做準備。')}</p>
+          <div class="ar-rest-choices">
+            <button type="button" class="ar-rest-opt heal" id="ar-rest-heal" ${gain <= 0 ? 'disabled' : ''}>
+              <b>♥ ${t('回復生命')} +${ARENA_REST_HEAL}</b>
+              <small>${gain > 0 ? `♥ ${run.lives} → ${afterLives}（${t('上限')} ${run.maxLives}）` : `${t('生命已滿')}（♥ ${run.lives}/${run.maxLives}）`}</small>
+            </button>
+            <button type="button" class="ar-rest-opt draft" id="ar-rest-draft">
+              <b>✦ ${t('戰術選卡')}</b>
+              <small>${t('從 3 張隨機技能卡挑選或替換 1 張')}</small>
+            </button>
+          </div>
+        </div>`;
+    }
+  };
+
+  const completeRestNode = (nodeId) => {
+    if (!run) return;
+    if (!run.clearedIds.includes(nodeId)) run.clearedIds.push(nodeId);
+    if (!run.pathIds.includes(nodeId)) run.pathIds.push(nodeId);
+    run.currentNodeId = nodeId;
+    saveArenaRun(run);
+    syncModeCard();
+    renderMap();
+  };
+
+  // ---------- 進入 3D 競技場戰鬥 ----------
+  const launchNodeBattle = (nodeId) => {
+    const node = run?.nodes?.[nodeId];
+    if (!node || !node.enemy) return;
+    activeNodeId = nodeId;
+    inBattle = true;
+    closeModals(true);
+    showScreen('hud');
+    const ctx = buildArenaMatchContext(run, node, (res) => handleBattleEnd(nodeId, res));
+    onStartMatch(ctx);
+  };
+
+  const handleBattleEnd = (nodeId, { won, remainingLives, myPoints, oppPoints }) => {
+    inBattle = false;
+    onStopMatch();
+    if (!run) {
+      showScreen('modes');
+      return;
+    }
+    const node = run.nodes[nodeId];
+    run.lives = Math.max(0, Math.min(run.maxLives, remainingLives));
+    run.totalPointsWon += myPoints || 0;
+    run.totalPointsLost += oppPoints || 0;
+
+    if (won) {
+      run.wins += 1;
+      if (!run.clearedIds.includes(nodeId)) run.clearedIds.push(nodeId);
+      if (!run.pathIds.includes(nodeId)) run.pathIds.push(nodeId);
+      run.currentNodeId = nodeId;
+      if (node?.type === 'boss' || node?.row === ARENA_LAYERS - 1) {
+        run.status = 'won';
+        clearArenaRun();
+        syncModeCard();
+        showScreen('modes');
+        openModalById('arena');
+        renderSummary(true, node);
+        return;
+      }
+      saveArenaRun(run);
+      syncModeCard();
+      showScreen('modes');
+      openModalById('arena');
+      renderMap();
+    } else {
+      run.status = 'lost';
+      clearArenaRun();
+      syncModeCard();
+      showScreen('modes');
+      openModalById('arena');
+      renderSummary(false, node);
+    }
+  };
+
+  const renderSummary = (won, lastNode) => {
+    if (!summaryWrap || !run) return;
+    setView('summary');
+    renderHeaderStats();
+    const s = getSettings();
+    const pname = (!s.playerName || s.playerName === '玩家') ? t('玩家') : s.playerName;
+    const mname = (!s.partnerName || s.partnerName === '隊友') ? t('隊友') : s.partnerName;
+    const buildHtml = run.format === 'doubles'
+      ? renderSlotStrip(run.playerSkills, pname) + renderSlotStrip(run.partnerSkills, mname)
+      : renderSlotStrip(run.playerSkills, t('最終構築'));
+    summaryWrap.innerHTML = `
+      <div class="ar-sum-card ${won ? 'win' : 'lose'}">
+        <span class="ar-sum-badge">${won ? 'ARENA CHAMPION' : 'RUN ENDED'}</span>
+        <h3>${won ? t('競技場通關！') : t('挑戰失敗')}</h3>
+        <p>${won
+          ? t('你擊敗了最終頭目，帶著勝利登頂競技場！')
+          : `${t('止步於第')} ${(lastNode?.row ?? 0) + 1} ${t('層')} · ${esc(lastNode?.enemy?.name || '')}`}</p>
+        <div class="ar-sum-stats">
+          <div><b>${run.clearedIds.length} / ${ARENA_LAYERS}</b><span>${t('通過層數')}</span></div>
+          <div><b>${run.wins}</b><span>${t('擊敗對手')}</span></div>
+          <div><b>♥ ${run.lives}</b><span>${t('剩餘命數')}</span></div>
+          <div><b>${run.totalPointsWon} : ${run.totalPointsLost}</b><span>${t('總得失分')}</span></div>
+        </div>
+        <div class="ar-sum-build">${buildHtml}</div>
+        <div class="ar-sum-actions">
+          <button type="button" class="btn btn-primary" id="ar-new-run-btn">${t('再挑戰一趟')}</button>
+          <button type="button" class="btn" id="ar-close-sum-btn">${t('返回模式選擇')}</button>
+        </div>
+      </div>`;
+    run = null;
+    syncModeCard();
+  };
+
+  // ---------- 事件監聽 ----------
+  mapStage?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.ar-node[data-node-id]');
+    if (!btn || btn.disabled || !run) return;
+    const id = btn.dataset.nodeId;
+    const node = run.nodes[id];
+    if (!node) return;
+    uiSound('select', getSettings());
+    if (node.type === 'rest') {
+      openRest(id);
+    } else if (node.draftDone) {
+      // 中途退出重打：已選過本關卡技能直接進場，命數仍為開打前
+      launchNodeBattle(id);
+    } else {
+      openDraft(id, 'battle');
+    }
+  });
+
+  draftWrap?.addEventListener('click', (e) => {
+    if (!run || !draftState) return;
+    const isPartner = draftState.step === 'partner';
+    const owned = isPartner ? run.partnerSkills : run.playerSkills;
+    const emptyIdx = owned.findIndex((x) => !x);
+
+    const pickBtn = e.target.closest('[data-pick-card]');
+    if (pickBtn) {
+      const cardId = pickBtn.dataset.pickCard;
+      uiSound('select', getSettings());
+      if (emptyIdx !== -1) {
+        owned[emptyIdx] = cardId;
+        finishDraftStep();
+      } else {
+        draftState.selectedCardId = draftState.selectedCardId === cardId ? null : cardId;
+        renderDraft();
+      }
+      return;
+    }
+
+    const repBtn = e.target.closest('[data-replace-slot]');
+    if (repBtn && !repBtn.disabled && draftState.selectedCardId) {
+      const idx = +repBtn.dataset.replaceSlot;
+      if (idx >= 0 && idx < SKILL_SLOT_MAX) {
+        uiSound('select', getSettings());
+        owned[idx] = draftState.selectedCardId;
+        finishDraftStep();
+      }
+      return;
+    }
+
+    if (e.target.closest('#ar-draft-skip')) {
+      uiSound('select', getSettings());
+      finishDraftStep();
+    }
+  });
+
+  restWrap?.addEventListener('click', (e) => {
+    if (!run || !activeNodeId) return;
+    if (e.target.closest('#ar-rest-heal')) {
+      if (run.lives >= run.maxLives) return;
+      uiSound('select', getSettings());
+      run.lives = Math.min(run.maxLives, run.lives + ARENA_REST_HEAL);
+      completeRestNode(activeNodeId);
+      return;
+    }
+    if (e.target.closest('#ar-rest-draft')) {
+      uiSound('select', getSettings());
+      openDraft(activeNodeId, 'rest');
+    }
+  });
+
+  summaryWrap?.addEventListener('click', (e) => {
+    if (e.target.closest('#ar-new-run-btn')) {
+      uiSound('start', getSettings());
+      run = generateArenaRun(getFormat());
+      saveArenaRun(run);
+      syncModeCard();
+      renderMap();
+    } else if (e.target.closest('#ar-close-sum-btn')) {
+      uiSound('close', getSettings());
+      closeModals(true);
+    }
+  });
+
+  abandonBtn?.addEventListener('click', () => {
+    if (!run) return;
+    if (!abandonArmed) {
+      abandonArmed = true;
+      abandonBtn.textContent = t('再點一次確認放棄');
+      uiSound('select', getSettings());
+      return;
+    }
+    uiSound('close', getSettings());
+    clearArenaRun();
+    run = null;
+    abandonArmed = false;
+    syncModeCard();
+    closeModals(true);
+  });
+
+  syncModeCard();
+
+  return {
+    openArena() {
+      if (!run || run.status !== 'active') {
+        run = generateArenaRun(getFormat());
+        saveArenaRun(run);
+        syncModeCard();
+      }
+      openModalById('arena');
+      renderMap();
+    },
+    // 中途按暫停→返回：不扣命，回到路線圖（保留開打前命數，可立即重打本場）
+    onAbortBattleToMap() {
+      if (!inBattle) return false;
+      inBattle = false;
+      onStopMatch();
+      showScreen('modes');
+      if (run && run.status === 'active') {
+        openModalById('arena');
+        renderMap();
+      }
+      return true;
+    },
+    isInBattle() { return inBattle; },
+    syncModeCard,
+  };
+}

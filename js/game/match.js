@@ -57,6 +57,7 @@ const DIVE = {
 };
 
 const DEFAULT_CPU_OPTS = { shirt: '#ff4d5e', trim: '#ffd84a', shorts: '#2b2b38', hair: '#ff8a2a', hairStyle: 'spiky', shoes: '#ffd84a', racket: '#ffd84a' };
+const DEFAULT_CPU2_OPTS = { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#e5484d', trim: '#ffffff', shorts: '#1b2a55', hair: '#3a2a22', shoes: '#f4f6fb', shoeAccent: '#e5484d', racket: '#ff4d6d' };
 const FAIR_STATS = { stamina: 50, react: 50, speed: 50, power: 50, aim: 50 };
 const teamOf = (who) => (who === 'me' || who === 'mate' ? 'me' : 'cpu');
 const otherTeam = (tm) => (tm === 'me' ? 'cpu' : 'me');
@@ -75,6 +76,9 @@ export class Match {
     this.paused = false;
     this.doubles = false;
     this.online = null;
+    this.arena = null;
+    this.arenaLives = null;
+    this._arenaEndTimer = 0;
     this.remotePose = null;
     this.remoteLandGrace = 0;
     this.netPoseTick = 0;
@@ -134,35 +138,45 @@ export class Match {
   modsOf(who) { return this.mods[who] || this.mods.me; }
 
   // ---------- 流程 ----------
-  start(settings, onlineCtx = null) {
+  start(settings, onlineCtx = null, arenaCtx = null) {
+    clearTimeout(this._arenaEndTimer);
+    this._arenaEndTimer = 0;
     this.settings = settings;
     this.online = onlineCtx || null;
-    this.doubles = !this.online && settings.matchFormat === 'doubles';
+    this.arena = arenaCtx || null;
+    this.arenaLives = this.arena ? { me: this.arena.playerLives, cpu: this.arena.oppLives } : null;
+    this.doubles = this.arena ? !!this.arena.doubles : (!this.online && settings.matchFormat === 'doubles');
     this.actors = this.doubles ? ['me', 'mate', 'cpu', 'cpu2'] : ['me', 'cpu'];
     this.aiActors = this.online ? [] : (this.doubles ? ['mate', 'cpu', 'cpu2'] : ['cpu']);
     document.body.classList.toggle('doubles', this.doubles);
     document.body.classList.toggle('online-match', !!this.online);
+    document.body.classList.toggle('arena-match', !!this.arena);
     if (this.P.mate) this.P.mate.root.visible = this.doubles;
     if (this.P.cpu2) this.P.cpu2.root.visible = this.doubles;
 
-    this.diff = getDifficulty(settings);
-    const pBuild = this.online
-      ? sanitizePlayerBuild(this.online.localProfile.stats, this.online.localProfile.unlockedSlots, this.online.localProfile.skills)
-      : sanitizePlayerBuild(settings.playerStats, settings.playerUnlockedSlots ?? settings.playerSlots, settings.equippedSkills);
-    const mateBuild = sanitizePlayerBuild(
-      settings.partnerStats,
-      settings.partnerUnlockedSlots ?? settings.partnerSlots,
-      settings.partnerEquippedSkills,
-    );
+    this.diff = this.arena ? this.arena.cpuDiff : getDifficulty(settings);
+    const pBuild = this.arena
+      ? { stats: { ...FAIR_STATS }, skills: [...this.arena.playerSkills] }
+      : this.online
+        ? sanitizePlayerBuild(this.online.localProfile.stats, this.online.localProfile.unlockedSlots, this.online.localProfile.skills)
+        : sanitizePlayerBuild(settings.playerStats, settings.playerUnlockedSlots ?? settings.playerSlots, settings.equippedSkills);
+    const mateBuild = this.arena
+      ? { stats: { ...FAIR_STATS }, skills: [...this.arena.partnerSkills] }
+      : sanitizePlayerBuild(
+          settings.partnerStats,
+          settings.partnerUnlockedSlots ?? settings.partnerSlots,
+          settings.partnerEquippedSkills,
+        );
     const rBuild = this.online
       ? sanitizePlayerBuild(this.online.remoteProfile.stats, this.online.remoteProfile.unlockedSlots, this.online.remoteProfile.skills)
       : null;
-    const fair = !!this.online?.rules?.fairMode;
+    const fair = !!this.online?.rules?.fairMode || !!this.arena;
+    const cpu2Diff = this.arena?.cpu2Diff || this.diff;
     this.baseStats = {
       me: fair ? { ...FAIR_STATS } : pBuild.stats,
-      mate: mateBuild.stats,
+      mate: fair ? { ...FAIR_STATS } : mateBuild.stats,
       cpu: this.online ? (fair ? { ...FAIR_STATS } : rBuild.stats) : { ...this.diff.ai.stats },
-      cpu2: { ...this.diff.ai.stats },
+      cpu2: { ...cpu2Diff.ai.stats },
     };
     const initSlots = (list) => Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
       const card = getSkillCard(list[i]);
@@ -182,7 +196,7 @@ export class Match {
       me: initSlots(pBuild.skills),
       mate: this.doubles ? initSlots(mateBuild.skills) : [null, null, null],
       cpu: initSlots(this.online ? rBuild.skills : (this.diff.skills || [])),
-      cpu2: this.doubles ? initSlots(this.diff.skills || []) : [null, null, null],
+      cpu2: this.doubles ? initSlots(cpu2Diff.skills || []) : [null, null, null],
     };
     this.rallyTime = 0;
     this.skillDelay = { mate: 0.8 + Math.random() * 0.7, cpu: 0.7 + Math.random() * 0.7, cpu2: 1.1 + Math.random() * 0.8 };
@@ -200,6 +214,23 @@ export class Match {
       this.P.cpu.setAppearance(appearanceToPlayerOpts(this.online.remoteProfile.appearance));
       $('#hud-me').textContent = this.online.localProfile.name;
       $('#hud-cpu').textContent = this.online.remoteProfile.name;
+    } else if (this.arena) {
+      if (this.arena.cpuAppearance) this.P.cpu.setAppearance(this.arena.cpuAppearance);
+      if (this.doubles && this.P.cpu2 && this.arena.cpu2Appearance) this.P.cpu2.setAppearance(this.arena.cpu2Appearance);
+      const pname = (!settings.playerName || settings.playerName === '玩家') ? t('玩家') : settings.playerName;
+      const mname = (!settings.partnerName || settings.partnerName === '隊友') ? t('隊友') : settings.partnerName;
+      $('#hud-me').textContent = this.doubles ? `${pname} · ${mname}` : pname;
+      $('#hud-cpu').textContent = this.arena.oppName;
+      const stCpu = $('#hud-st-lbl-cpu'); if (stCpu) stCpu.textContent = this.arena.oppLabel1 || t('對手 1');
+      const stCpu2 = $('#hud-st-lbl-cpu2'); if (stCpu2) stCpu2.textContent = this.arena.oppLabel2 || t('對手 2');
+      const tagCpu = $('#hud-tag-cpu'); if (tagCpu) tagCpu.textContent = this.arena.oppLabel1 || t('對手 1');
+      const tagCpu2 = $('#hud-tag-cpu2'); if (tagCpu2) tagCpu2.textContent = this.arena.oppLabel2 || t('對手 2');
+      const habFloor = $('#hab-floor');
+      if (habFloor) habFloor.textContent = `${t('第')} ${this.arena.layer}/${this.arena.totalLayers} ${t('層')} · ${t(this.arena.nodeLabel)}`;
+      this.updateArenaBar();
+    } else {
+      this.P.cpu.setAppearance(DEFAULT_CPU_OPTS);
+      if (this.P.cpu2) this.P.cpu2.setAppearance(DEFAULT_CPU2_OPTS);
     }
 
     const mateAiDiff = { ai: buildCpuAI(this.baseStats.mate) };
@@ -208,7 +239,7 @@ export class Match {
       : {
           mate: this.P.mate ? new Cpu(this.P.mate, mateAiDiff, { side: 1, doubles: true }) : null,
           cpu: new Cpu(this.P.cpu, this.diff, { side: -1, doubles: this.doubles }),
-          cpu2: this.P.cpu2 ? new Cpu(this.P.cpu2, this.diff, { side: -1, doubles: true }) : null,
+          cpu2: this.P.cpu2 ? new Cpu(this.P.cpu2, cpu2Diff, { side: -1, doubles: true }) : null,
         };
     for (const a of this.actors) this.recomputeActorMods(a);
 
@@ -1082,8 +1113,13 @@ export class Match {
     const wasOnline = !!this.online;
     this.active = false;
     this.paused = false;
+    const wasArena = !!this.arena;
+    clearTimeout(this._arenaEndTimer);
+    this._arenaEndTimer = 0;
     this.doubles = false;
     this.online = null;
+    this.arena = null;
+    this.arenaLives = null;
     this.remotePose = null;
     this.remoteLandGrace = 0;
     this.flight = false;
@@ -1108,7 +1144,8 @@ export class Match {
     }
     this.P.me.root.rotation.y = 0;
     this.P.cpu.root.rotation.y = Math.PI;
-    if (wasOnline) this.P.cpu.setAppearance(DEFAULT_CPU_OPTS);
+    if (wasOnline || wasArena) this.P.cpu.setAppearance(DEFAULT_CPU_OPTS);
+    if (wasArena && this.P.cpu2) this.P.cpu2.setAppearance(DEFAULT_CPU2_OPTS);
     if (this.P.mate) this.P.mate.root.visible = false;
     if (this.P.cpu2) this.P.cpu2.root.visible = false;
     const pop = $('#popups');
@@ -1118,7 +1155,7 @@ export class Match {
     this.rig.shake = 0;
     this.rig.lookLift = 0;
     this.liftVel = 0;
-    document.body.classList.remove('rallying', 'in-match', 'doubles', 'online-match');
+    document.body.classList.remove('rallying', 'in-match', 'doubles', 'online-match', 'arena-match');
     $('#shuttle-ind').classList.remove('show');
     for (const sel of ['#hud-stamina-me', '#hud-stamina-mate', '#hud-stamina-cpu', '#hud-stamina-cpu2']) {
       this.updateStaminaBar(sel, 100, false);
@@ -2373,6 +2410,10 @@ export class Match {
     }
 
     this.score[winner]++;
+    if (this.arena && this.arenaLives) {
+      const loser = otherTeam(winner);
+      this.arenaLives[loser] = Math.max(0, this.arenaLives[loser] - 1);
+    }
     if (!this.doubles) {
       this.server = winner;
     } else {
@@ -2396,13 +2437,33 @@ export class Match {
     this.swing = null;
     this.fx.setLanding(null);
     this.landingTime = 0;
-    this.updateScoreHud(winner);
+    this.updateScoreHud(this.arena ? otherTeam(winner) : winner);
+    if (this.arena) this.updateArenaBar();
     for (const a of this.actors) {
       this.recomputeActorMods(a);
       this.updateSkillHud(a);
     }
     sfx(winner === 'me' ? 'point' : 'lose', this.settings, { power: Math.min(1, 0.35 + this.rally / 14) });
     this.message(t(reason), '', winner === 'me' ? 'good' : 'bad');
+
+    if (this.arena && this.arenaLives && (this.arenaLives.cpu <= 0 || this.arenaLives.me <= 0)) {
+      const won = this.arenaLives.cpu <= 0;
+      const cb = this.arena.onBattleEnd;
+      const summary = {
+        won,
+        remainingLives: this.arenaLives.me,
+        myPoints: this.score.me,
+        oppPoints: this.score.cpu,
+      };
+      this.state = 'matchOver';
+      this.active = false;
+      this.input.enabled = false;
+      this.input.setRelative(false);
+      this.message(won ? t('過關！') : t('命數歸零'), t(reason), won ? 'good' : 'bad');
+      clearTimeout(this._arenaEndTimer);
+      this._arenaEndTimer = setTimeout(() => cb?.(summary), 1050);
+      return;
+    }
 
     if (this.online) {
       const matchOver = this.isOnlineMatchOver();
@@ -2619,10 +2680,23 @@ export class Match {
   }
 
   // ---------- HUD ----------
+  updateArenaBar() {
+    if (!this.arena || !this.arenaLives) return;
+    const el = $('#hab-lives');
+    if (el) el.textContent = `♥ ${this.arenaLives.me}/${this.arena.maxLives}  vs  ♥ ${this.arenaLives.cpu}`;
+    const bar = $('#hud-arena-bar');
+    if (bar) bar.classList.toggle('low', this.arenaLives.me <= 3);
+  }
+
   updateScoreHud(flash) {
     const me = $('#hud-score-me'), cpu = $('#hud-score-cpu');
-    me.textContent = this.score.me;
-    cpu.textContent = this.score.cpu;
+    if (this.arena && this.arenaLives) {
+      me.textContent = `♥${this.arenaLives.me}`;
+      cpu.textContent = `♥${this.arenaLives.cpu}`;
+    } else {
+      me.textContent = this.score.me;
+      cpu.textContent = this.score.cpu;
+    }
     const el = flash === 'me' ? me : flash === 'cpu' ? cpu : null;
     if (el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   }
