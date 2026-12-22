@@ -100,7 +100,7 @@ export function solveShot(from, target, speed, { prefer = 'low', deepen = false 
         s = solveBranch(from, t, speed, prefer);
       }
     }
-    if (!clearsNet(s.r, from.z)) {
+    if (!clearsNet(s.r, from.z) && !deepen) {
       const alt = solveBranch(from, target, speed, prefer === 'high' ? 'low' : 'high');
       if (clearsNet(alt.r, from.z)) s = alt;
     }

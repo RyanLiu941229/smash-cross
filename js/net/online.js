@@ -1,7 +1,7 @@
 // 線上對戰大廳與會話控制器（串接 OnlineRoom、角色檔案同步、房主規則、結算與再戰）
 import {
   OnlineRoom, normalizeRoomCode, roomInviteUrl, readRoomFromUrl,
-} from './rtc.js?v=2';
+} from './rtc.js?v=4';
 import {
   PLAYER_STAT_KEYS, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
 } from '../config.js?v=34';
@@ -87,11 +87,11 @@ export function initOnline({
 
   const updatePingUI = (ms) => {
     if (!hobPing || !hobBar) return;
-    hobPing.textContent = ms > 0 ? `${ms} ms` : '-- ms';
+    const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
+    hobPing.textContent = ms > 0 ? `${modeTag} ${ms} ms` : `${modeTag} -- ms`;
     hobBar.classList.toggle('ping-mid', ms >= 80 && ms < 160);
     hobBar.classList.toggle('ping-high', ms >= 160);
     if (room.connected && connText) {
-      const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
       connText.textContent = ms > 0 ? `已連線 (${modeTag}) · ${ms} ms` : `已連線 (${modeTag})`;
     }
   };
@@ -274,6 +274,7 @@ export function initOnline({
 
   const room = new OnlineRoom({
     onState: () => renderRoom(),
+    onTransport: () => { renderRoom(); updatePingUI(Math.round(room.rtt)); },
     onPing: (ms) => updatePingUI(ms),
     onError: (msg) => {
       setErr(view === 'entry' ? entryErr : roomErr, msg);

@@ -1,24 +1,24 @@
 // 離線快取（PWA）
 // 1. 安裝時一次預快取所有遊戲檔案（HTML / CSS / JS / Three.js / 音效 / 圖示，共 ~2.2 MB），連網開過一次即可完整離線遊玩
 // 2. 有網路時一律先抓最新檔案並更新快取；斷網時自動讀取快取（含 ignoreSearch 容錯）
-const CACHE = 'smash-cross-v46';
+const CACHE = 'smash-cross-v48';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest?v=2',
   './css/style.css?v=42',
   './vendor/three.module.min.js',
-  './js/main.js?v=42',
+  './js/main.js?v=44',
   './js/config.js?v=34',
-  './js/net/rtc.js?v=2',
-  './js/net/online.js?v=2',
-  './js/game/cpu.js?v=36',
+  './js/net/rtc.js?v=4',
+  './js/net/online.js?v=4',
+  './js/game/cpu.js?v=38',
   './js/game/fx.js?v=6',
   './js/game/input.js?v=4',
-  './js/game/match.js?v=40',
-  './js/game/mobile.js?v=31',
-  './js/game/physics.js?v=5',
-  './js/game/shots.js?v=25',
+  './js/game/match.js?v=42',
+  './js/game/mobile.js?v=32',
+  './js/game/physics.js?v=6',
+  './js/game/shots.js?v=27',
   './js/scene/arena.js?v=9',
   './js/scene/camera.js?v=4',
   './js/scene/court.js?v=9',

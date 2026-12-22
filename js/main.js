@@ -8,10 +8,10 @@ import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
 import { initUI } from './ui/menu.js?v=36';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=40';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=31';
+import { Match } from './game/match.js?v=42';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=34';
-import { initOnline } from './net/online.js?v=2';
+import { initOnline } from './net/online.js?v=4';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');

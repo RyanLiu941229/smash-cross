@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=5';
-import { chooseShot, executeShot, QUALITY } from './shots.js?v=25';
-import { Cpu } from './cpu.js?v=36';
+import { step, isIn, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=6';
+import { chooseShot, executeShot, QUALITY } from './shots.js?v=27';
+import { Cpu } from './cpu.js?v=38';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
@@ -12,7 +12,7 @@ import {
 } from '../config.js?v=34';
 import { sfx } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
-import { AutoMover, touchShot } from './mobile.js?v=31';
+import { AutoMover, touchShot } from './mobile.js?v=32';
 
 const DT = 1 / 120;
 const REACH = 1.0;                 // 揮拍可及的水平半徑（公尺）
@@ -81,6 +81,7 @@ export class Match {
     this.netPointSeq = 0;
     this.netHitSeq = 0;
     this.netLastRecvShot = 0;
+    this.netLastSentShot = null;
     this.actors = ['me', 'cpu'];
     this.aiActors = ['cpu'];
 
@@ -189,6 +190,7 @@ export class Match {
     this.netPointSeq = 0;
     this.netHitSeq = 0;
     this.netLastRecvShot = 0;
+    this.netLastSentShot = null;
     this.remoteLandGrace = 0;
     this.remotePose = this.online
       ? { x: 0, z: -3.5, vx: 0, vz: 0, jy: 0, stam: 100, ex: false, wind: false, windKind: 'over', diveK: 0, diveYaw: 0, has: false }
@@ -1205,6 +1207,7 @@ export class Match {
         Object.assign(this.remotePose, { x: cp.x, z: cp.z, vx: 0, vz: 0, jy: 0, diveK: 0, has: false });
       }
       this.remoteLandGrace = 0;
+      this.netLastSentShot = null;
       this.serveSide = s;
       this.receiver = this.server === 'me' ? 'cpu' : 'me';
     } else {
@@ -1247,7 +1250,8 @@ export class Match {
   holdShuttle() {
     const p = this.P[this.server].root.position;
     const f = sideSign(this.server);
-    this.pos.set(p.x + 0.32 * f, 0.95, p.z - 0.45 * f);
+    // BWF 合法發球擊球點上限 1.15m，取 1.10m 讓短發球能平順貼網而不必過高挑起
+    this.pos.set(p.x + 0.32 * f, 1.1, p.z - 0.45 * f);
     this.vel.set(0, -1, 0);
     this.shuttle.setPose(this.pos, this.tmp.set(0, -1, 0));
   }
@@ -2176,6 +2180,33 @@ export class Match {
 
     const thunderHit = this.hasSkillOn(who, 'thunder');
     const power = res.power || thunderHit;
+
+    // 線上對戰第一時間送出擊球封包（排在音效與特效前，減少本機微延遲）
+    if (this.online && who === 'me') {
+      const shotPacket = {
+        t: 'shot',
+        seq: ++this.netHitSeq,
+        pointSeq: this.netPointSeq,
+        isServe: !!this.serveLaunch,
+        serveFromX: this.serveFromX || 0,
+        pos: [+this.pos.x.toFixed(3), +this.pos.y.toFixed(3), +this.pos.z.toFixed(3)],
+        vel: [+this.vel.x.toFixed(3), +this.vel.y.toFixed(3), +this.vel.z.toFixed(3)],
+        type: res.type,
+        name: res.name,
+        quality: quality || '',
+        power: !!power,
+        thunderHit: !!thunderHit,
+        landing: res.landing ? [+res.landing.x.toFixed(3), +res.landing.z.toFixed(3)] : null,
+        time: +(res.time || 0).toFixed(3),
+        speed: +(res.speed || 20).toFixed(1),
+        rally: this.rally,
+        hitKind: this.serveLaunch ? 'under' : (this.pos.y - this.jump.me.y >= 1.45 ? 'over' : 'under'),
+        isDive: !!isDive,
+      };
+      this.netLastSentShot = shotPacket;
+      this.online.room.sendEvent(shotPacket);
+    }
+
     this.freeze = thunderHit ? 0.095 : power ? 0.08 : quality === 'perfect' ? 0.05 : 0.02;
     this.rig.shake = thunderHit ? 0.3 : power ? 0.22 : quality === 'perfect' ? 0.06 : 0;
     this.fx.setTrailColor(thunderHit ? '#ffe03b' : power ? '#ff6a4d' : quality === 'perfect' ? '#ffd84a' : '#ffffff');
@@ -2196,28 +2227,6 @@ export class Match {
       this.popup(t(res.name), this.pos, 'q-cpu');
     }
     this.onSkillHit(who, quality);
-
-    if (this.online && who === 'me') {
-      this.online.room.sendEvent({
-        t: 'shot',
-        seq: ++this.netHitSeq,
-        isServe: !!this.serveLaunch,
-        serveFromX: this.serveFromX || 0,
-        pos: [+this.pos.x.toFixed(3), +this.pos.y.toFixed(3), +this.pos.z.toFixed(3)],
-        vel: [+this.vel.x.toFixed(3), +this.vel.y.toFixed(3), +this.vel.z.toFixed(3)],
-        type: res.type,
-        name: res.name,
-        quality: quality || '',
-        power: !!power,
-        thunderHit: !!thunderHit,
-        landing: res.landing ? [+res.landing.x.toFixed(3), +res.landing.z.toFixed(3)] : null,
-        time: +(res.time || 0).toFixed(3),
-        speed: +(res.speed || 20).toFixed(1),
-        rally: this.rally,
-        hitKind: this.serveLaunch ? 'under' : (this.pos.y - this.jump.me.y >= 1.45 ? 'over' : 'under'),
-        isDive: !!isDive,
-      });
-    }
 
     // 己方 AI 停止追球；準備接球方分配負責接球的人（球權分配）
     for (const a of this.teamMembers(myTeam)) {
@@ -2319,17 +2328,18 @@ export class Match {
       this.pos.y = CORK_R;
       this.flight = false;
       this.vel.set(this.vel.x, -0.01, this.vel.z);
-      sfx('land', this.settings, { x: this.pos.x, z: this.pos.z });
-      const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
-      const nearLine = Math.min(Math.abs(Math.abs(this.pos.x) - hw), Math.abs(Math.abs(this.pos.z) - COURT.halfLength));
-      if (this.state === 'rally' && !this.netHit && nearLine < 0.25) sfx('ooh', this.settings, { power: 1 });
-      if (this.state === 'rally') {
-        if (this.online && this.pos.z <= 0 && !(this.netHit && this.lastHitter === 'me')) {
-          // 球落在對方半場：留短暫緩衝等對方回擊封包或得分同步，避免延遲造成誤判落地
-          this.remoteLandGrace = 0.26;
-        } else {
-          this.resolvePoint();
-        }
+      const waitRemote = this.state === 'rally' && this.online && this.pos.z <= 0 && !(this.netHit && this.lastHitter === 'me');
+      if (waitRemote) {
+        // 防守端權威：球落在對方半場時，由對方即時回報漏球得分或送來極限救球封包；
+        // 僅留寬裕的斷包保險時間，徹底避免高延遲時把對手的極限挑球誤判成我方得分
+        const rttSec = (this.online.room.rtt || 140) / 1000;
+        this.remoteLandGrace = Math.max(1.2, Math.min(2.6, rttSec * 2.5 + 0.85));
+      } else {
+        sfx('land', this.settings, { x: this.pos.x, z: this.pos.z });
+        const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
+        const nearLine = Math.min(Math.abs(Math.abs(this.pos.x) - hw), Math.abs(Math.abs(this.pos.z) - COURT.halfLength));
+        if (this.state === 'rally' && !this.netHit && nearLine < 0.25) sfx('ooh', this.settings, { power: 1 });
+        if (this.state === 'rally') this.resolvePoint();
       }
     } else if (this.flightTime > 10) {
       this.flight = false;
@@ -2380,7 +2390,8 @@ export class Match {
     }
 
     this.state = 'pointEnd';
-    this.endTimer = 2.0;
+    // 線上模式讓接發球端略早 0.2s 歸位，避免發球方秒發時接球方還在死球畫面
+    this.endTimer = this.online ? (this.server === 'me' ? 2.15 : 1.92) : 2.0;
     this.remoteLandGrace = 0;
     this.swing = null;
     this.fx.setLanding(null);
@@ -2398,6 +2409,7 @@ export class Match {
       this.online.room.sendEvent({
         t: 'point',
         seq: ++this.netPointSeq,
+        rally: this.rally,
         winnerIsSender: winner === 'me',
         reason,
         scoreSender: this.score.me,
@@ -2485,9 +2497,11 @@ export class Match {
     const rp = this.remotePose;
     if (!rp || !rp.has) return;
     const cpuPos = this.P.cpu.root.position;
-    const tx = rp.x + rp.vx * 0.022;
-    const tz = rp.z + rp.vz * 0.022;
-    const k = 1 - Math.exp(-18 * dt);
+    const lim = this.limits();
+    const lead = Math.min(0.085, Math.max(0.022, ((this.online?.room?.rtt || 0) / 2000) * 0.45));
+    const tx = THREE.MathUtils.clamp(rp.x + rp.vx * lead, -lim.x, lim.x);
+    const tz = THREE.MathUtils.clamp(rp.z + rp.vz * lead, -lim.zMax, -lim.zMin);
+    const k = 1 - Math.exp(-20 * dt);
     cpuPos.x += (tx - cpuPos.x) * k;
     cpuPos.z += (tz - cpuPos.z) * k;
     this.jump.cpu.y += (rp.jy - this.jump.cpu.y) * (1 - Math.exp(-24 * dt));
@@ -2501,13 +2515,18 @@ export class Match {
   onNetEvent(msg) {
     if (!this.online || !msg || !msg.t) return;
     if (msg.t === 'shot') {
+      if (msg.pointSeq !== undefined && msg.pointSeq < this.netPointSeq) return;
       if (msg.seq && msg.seq <= this.netLastRecvShot) return;
       if (msg.seq) this.netLastRecvShot = msg.seq;
+      // 若對手極快發球而我方剛處於死球倒數最後 0.1s，先強制歸位重設站位與每分技能
+      if (msg.isServe && this.state === 'pointEnd') this.setupServe();
       this.remoteLandGrace = 0;
-      // 鏡像球位置與速度 + 半程 RTT 快轉補償，抵消網路飛行延遲
+      this.netLastSentShot = null;
+      // 鏡像球位置與速度 + 適度 RTT 快轉補償（不壓縮過多反應時間，同時減少視覺延遲）
       this.pos.set(-(msg.pos[0] || 0), msg.pos[1] || 1, -(msg.pos[2] || 0));
       this.vel.set(-(msg.vel[0] || 0), msg.vel[1] || 0, -(msg.vel[2] || 0));
-      const lag = Math.min(0.11, Math.max(0, (this.online.room.rtt || 0) / 2000));
+      const rttSec = Math.max(0, (this.online.room.rtt || 0) / 1000);
+      const lag = Math.min(0.14, rttSec * 0.35);
       const steps = Math.floor(lag / DT);
       const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.62 : 1;
       for (let i = 0; i < steps; i++) {
@@ -2525,7 +2544,9 @@ export class Match {
       this.message(null);
 
       this.P.cpu.strike(msg.hitKind || 'over');
-      this.freeze = msg.thunderHit ? 0.09 : msg.power ? 0.07 : msg.quality === 'perfect' ? 0.04 : 0.015;
+      // 扣除網路傳輸本身已消耗的幀停頓，避免接球端多卡一次 freeze
+      const baseFreeze = msg.thunderHit ? 0.09 : msg.power ? 0.07 : msg.quality === 'perfect' ? 0.04 : 0.015;
+      this.freeze = Math.max(0, baseFreeze - rttSec * 0.4);
       this.rig.shake = msg.thunderHit ? 0.28 : msg.power ? 0.18 : 0;
       this.fx.setTrailColor(msg.thunderHit ? '#ffe03b' : msg.power ? '#ff6a4d' : msg.quality === 'perfect' ? '#ffd84a' : '#ffffff');
       sfx('hit', this.settings, { type: msg.type, quality: msg.quality || 'good', x: this.pos.x, z: this.pos.z, speed: msg.speed || 20 });
@@ -2560,17 +2581,27 @@ export class Match {
     }
 
     if (msg.t === 'point') {
-      if (msg.seq && msg.seq <= this.netPointSeq) return;
+      if (msg.rally !== undefined && this.state === 'rally' && this.flight && this.lastHitter === 'me' && this.rally > msg.rally) {
+        // 我方已經極限救起並擊出下一拍：忽略對方過時的落地得分判例，並補送最新擊球封包同步
+        if (this.netLastSentShot) this.online.room.sendEvent(this.netLastSentShot);
+        return;
+      }
+      // 若雙方極少數邊界情況同時發出同編號 point：以房主判決為準，確保雙方記分板永不分歧
+      const hostOverride = !this.online.isHost && msg.seq && msg.seq === this.netPointSeq;
+      if (msg.seq && msg.seq <= this.netPointSeq && !hostOverride) return;
+      const wasWaitingLand = this.remoteLandGrace > 0;
       this.netPointSeq = msg.seq || (this.netPointSeq + 1);
       this.remoteLandGrace = 0;
+      this.netLastSentShot = null;
       this.flight = false;
+      if (wasWaitingLand && !hostOverride) sfx('land', this.settings, { x: this.pos.x, z: this.pos.z });
       this.score.me = msg.scoreOther;
       this.score.cpu = msg.scoreSender;
       const winner = msg.winnerIsSender ? 'cpu' : 'me';
       this.server = msg.serverIsSender ? 'cpu' : 'me';
       const localReason = msg.reason === '得分！' ? '界內' : msg.reason === '界內' ? '得分！' : msg.reason;
       this.state = 'pointEnd';
-      this.endTimer = 2.0;
+      this.endTimer = this.server === 'me' ? 2.15 : 1.92;
       this.swing = null;
       this.fx.setLanding(null);
       this.landingTime = 0;
@@ -2579,7 +2610,9 @@ export class Match {
         this.recomputeActorMods(a);
         this.updateSkillHud(a);
       }
-      sfx(winner === 'me' ? 'point' : 'lose', this.settings, { power: Math.min(1, 0.35 + this.rally / 14) });
+      if (!hostOverride) {
+        sfx(winner === 'me' ? 'point' : 'lose', this.settings, { power: Math.min(1, 0.35 + this.rally / 14) });
+      }
       this.message(t(localReason), '', winner === 'me' ? 'good' : 'bad');
       if (msg.matchOver || this.isOnlineMatchOver()) this.finishOnlineMatch(localReason);
     }

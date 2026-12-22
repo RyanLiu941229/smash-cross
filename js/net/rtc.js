@@ -1,23 +1,20 @@
-// 純前端 P2P WebRTC 連線房間引擎（雙公開 WSS MQTT 信令 + 自動中繼備援，100% 跨網可用）
+// 純前端 P2P WebRTC 連線房間引擎（雙公開 WSS MQTT 信令 + 背景自動升級 P2P + 中繼備援）
 // 1. 信令層並行連線 EMQX + HiveMQ 公開 TLS WebSocket MQTT（實測支援 5KB+ 完整 SDP）＋ BroadcastChannel 同機瞬連
-// 2. 優先建立低延遲 WebRTC P2P 雙通道（evt 可靠事件 + pos 無序 30Hz 串流）
-// 3. 若遇嚴格 4G/5G 行動網路或防火牆阻擋 UDP，4.5 秒後自動無縫切換為 WSS 中繼通道，保證連得上！
+// 2. 優先建立低延遲 WebRTC P2P 雙通道（evt 可靠事件 + pos 無序 30Hz 串流），預熱 ICE 候選池並移除失效 TURN
+// 3. 若遇嚴格 4G/5G 行動網路或防火牆暫時未打通 UDP，8 秒後暫時啟用最低延遲 WSS 中繼，同時保留背景 P2P 握手，一旦打通立即自動無縫升級回 P2P！
 // 4. 協議預留 seat（p1/p2/...）與 mode（singles/doubles），日後可直接擴充 2v2 連線。
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MQTT_BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker-cn.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
 ];
 const ICE_SERVERS = [
+  { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-  {
-    urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
-    username: 'openrelayproject',
-    credential: 'openrelayproject',
-  },
+  { urls: 'stun:stun2.l.google.com:19302' },
 ];
 
 const enc = new TextEncoder();
@@ -83,6 +80,9 @@ class MiniMqtt {
     this.queue = [];
     this.keepAlive = 0;
     this.reconnTimer = 0;
+    this.latencyMs = 9999;
+    this._probeId = `bp_${Math.random().toString(36).slice(2, 7)}`;
+    this._probeSentAt = 0;
     this._connect();
   }
 
@@ -117,9 +117,11 @@ class MiniMqtt {
             // CONNACK → 訂閱房間頻道
             ws.send(mqttPkt(0x82, [0, 1, ...mqttStr(this.topic), 0]));
           } else if (type === 9) {
-            // SUBACK → 頻道就緒
+            // SUBACK → 頻道就緒，立刻量測此節點 RTT 供中繼優先選最快的伺服器
             this.ready = true;
             this.onStatus?.(true);
+            this._probeSentAt = performance.now();
+            this.publish(JSON.stringify({ _bp: this._probeId }));
             while (this.queue.length) {
               const txt = this.queue.shift();
               this.publish(txt);
@@ -136,7 +138,15 @@ class MiniMqtt {
             const qos = (hdr >> 1) & 3;
             const pStart = off + 2 + tLen + (qos ? 2 : 0);
             if (pStart <= end) {
-              this.onText(dec.decode(buf.subarray(pStart, end)));
+              const txt = dec.decode(buf.subarray(pStart, end));
+              if (txt.startsWith('{"_bp":')) {
+                if (this._probeSentAt && txt.includes(this._probeId)) {
+                  this.latencyMs = Math.max(1, performance.now() - this._probeSentAt);
+                  this._probeSentAt = 0;
+                }
+              } else {
+                this.onText(txt);
+              }
             }
           }
           off = end;
@@ -154,9 +164,10 @@ class MiniMqtt {
     } catch { /* ignore */ }
   }
 
-  publish(text) {
+  publish(text, { dropIfBacklogged = false } = {}) {
     if (this.closed) return false;
     if (this.ready && this.ws?.readyState === WebSocket.OPEN) {
+      if (dropIfBacklogged && this.ws.bufferedAmount > 4096) return false;
       try {
         const payload = enc.encode(text);
         this.ws.send(mqttPkt(0x30, [...mqttStr(this.topic), ...payload]));
@@ -165,7 +176,7 @@ class MiniMqtt {
         return false;
       }
     }
-    if (this.queue.length < 24) this.queue.push(text);
+    if (!dropIfBacklogged && this.queue.length < 128) this.queue.push(text);
     return false;
   }
 
@@ -246,9 +257,12 @@ class SignalBus {
     try { this.bc?.postMessage(msg); sent = true; } catch { /* ignore */ }
 
     if (fastOnly) {
-      // 中繼串流位置只送到第一個已就緒的 broker，避免重複流量
-      const live = this.brokers.find((b) => b.ready);
-      if (live) sent = live.publish(json) || sent;
+      // 中繼串流位置只送到延遲最低的已就緒 broker，且避免積壓造成延遲堆積
+      let best = null;
+      for (const b of this.brokers) {
+        if (b.ready && (!best || b.latencyMs < best.latencyMs)) best = b;
+      }
+      if (best) sent = best.publish(json, { dropIfBacklogged: true }) || sent;
     } else {
       for (const b of this.brokers) {
         if (b.publish(json)) sent = true;
@@ -286,13 +300,17 @@ export class OnlineRoom {
     this._pingTimer = 0;
     this._joinTimer = 0;
     this._offerRetryTimer = 0;
+    this._answerRetryTimer = 0;
     this._relayFallbackTimer = 0;
     this._timeoutTimer = 0;
     this._lastRecvAt = 0;
     this._pendingIce = [];
+    this._localIce = [];
+    this._addedIce = new Set();
     this._remoteDescSet = false;
     this._peerJoined = false;
     this._lastOfferSdp = null;
+    this._lastAnswerSdp = null;
     this._lastRelayPoseAt = 0;
   }
 
@@ -359,31 +377,42 @@ export class OnlineRoom {
       this.sig?.send('join', { seat: this.seat });
     };
     sendJoin();
-    this._joinTimer = setInterval(sendJoin, 1600);
+    this._joinTimer = setInterval(sendJoin, 1400);
     this._timeoutTimer = setTimeout(() => {
       if (this.state === 'connecting' && !this._peerJoined && !this._remoteDescSet) {
         this.cb.onError?.('找不到房間或房主尚未開房，請確認 6 碼房號是否一致');
         this.close(false);
       }
-    }, 20000);
+    }, 25000);
     return true;
   }
 
   _ensurePC() {
     if (this.pc) return this.pc;
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 });
     this.pc = pc;
     this._remoteDescSet = false;
     this._pendingIce = [];
+    this._localIce = [];
+    this._addedIce = new Set();
 
     pc.onicecandidate = (e) => {
-      if (e.candidate && this.transport !== 'relay') {
-        this.sig?.send('ice', { candidate: e.candidate.toJSON() });
+      if (e.candidate && this.transport !== 'p2p') {
+        const cand = e.candidate.toJSON();
+        this._localIce.push(cand);
+        this.sig?.send('ice', { candidate: cand });
       }
     };
     pc.onconnectionstatechange = () => {
-      if (this.transport === 'relay') return;
       const st = pc.connectionState;
+      if (this.transport === 'relay') {
+        // 中繼模式期間仍保留背景 P2P 嘗試；若徹底失敗就靜默關閉 pc，不影響已連線的中繼對戰
+        if (st === 'failed') {
+          try { pc.close(); } catch { /* ignore */ }
+          if (this.pc === pc) this.pc = this.evtCh = this.posCh = null;
+        }
+        return;
+      }
       if (st === 'failed') {
         if (this.state === 'connecting') {
           this._activateRelay();
@@ -395,7 +424,7 @@ export class OnlineRoom {
           if (this.pc === pc && this.transport === 'p2p' && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
             this._handleDisconnect('對手連線中斷');
           }
-        }, 4500);
+        }, 5500);
       }
     };
     pc.ondatachannel = (e) => {
@@ -406,9 +435,24 @@ export class OnlineRoom {
   }
 
   _finishConnected(mode) {
-    if (this.state === 'connected') return;
+    // 若已處於中繼模式且背景 P2P 通道成功打通 → 無縫升級回低延遲 P2P！
+    if (this.state === 'connected') {
+      if (mode === 'p2p' && this.transport === 'relay') {
+        clearInterval(this._offerRetryTimer);
+        clearInterval(this._answerRetryTimer);
+        this.transport = 'p2p';
+        this.rtt = 0;
+        this._lastRecvAt = performance.now();
+        this._setState('connected', '已連線 (P2P)');
+        this.cb.onTransport?.('p2p');
+        this.sendEvent({ t: 'ping', ts: performance.now() });
+        setTimeout(() => { if (this.transport === 'p2p') this.sig?.close(); }, 1200);
+      }
+      return;
+    }
     clearInterval(this._joinTimer);
     clearInterval(this._offerRetryTimer);
+    clearInterval(this._answerRetryTimer);
     clearTimeout(this._relayFallbackTimer);
     clearTimeout(this._timeoutTimer);
     this.transport = mode;
@@ -416,11 +460,7 @@ export class OnlineRoom {
     this._setState('connected', mode === 'p2p' ? '已連線 (P2P)' : '已連線 (中繼)');
     if (mode === 'p2p') {
       // P2P 通道暢通後關閉信令釋放資源
-      setTimeout(() => { if (this.transport === 'p2p') this.sig?.close(); }, 900);
-    } else {
-      // 中繼模式關閉未成功的 PeerConnection
-      try { this.pc?.close(); } catch { /* ignore */ }
-      this.pc = this.evtCh = this.posCh = null;
+      setTimeout(() => { if (this.transport === 'p2p') this.sig?.close(); }, 1200);
     }
     this._startPing();
     this.cb.onConnect?.({ role: this.role, seat: this.seat, roomCode: this.roomCode, transport: mode });
@@ -438,6 +478,7 @@ export class OnlineRoom {
     ch.onopen = () => this._finishConnected('p2p');
     ch.onmessage = (e) => {
       this._lastRecvAt = performance.now();
+      if (this.transport !== 'p2p') this._finishConnected('p2p');
       try { this._handleIncomingEvt(JSON.parse(e.data)); } catch { /* ignore */ }
     };
     ch.onclose = () => {
@@ -471,16 +512,19 @@ export class OnlineRoom {
   }
 
   async _onSignal(msg) {
-    // 若已進入中繼模式，直接收發遊戲封包
+    // 若已進入中繼模式，收發遊戲封包的同時仍允許背景 ICE/SDP 繼續完成以自動升級 P2P
     if (this.transport === 'relay') {
       if (msg.sig === 'r_evt' && msg.p) {
         this._lastRecvAt = performance.now();
         this._handleIncomingEvt(msg.p);
-      } else if (msg.sig === 'r_pos' && msg.p) {
+        return;
+      }
+      if (msg.sig === 'r_pos' && msg.p) {
         this._lastRecvAt = performance.now();
         this.cb.onPose?.(msg.p);
+        return;
       }
-      return;
+      if (msg.sig === 'use_relay') return;
     }
 
     if (msg.sig === 'use_relay') {
@@ -500,50 +544,78 @@ export class OnlineRoom {
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
             this._lastOfferSdp = pc.localDescription.toJSON();
-            this.sig?.send('offer', { sdp: this._lastOfferSdp });
-            // 若對方剛好慢半拍訂閱，2.2 秒後重送一次 Offer
+            this.sig?.send('offer', { sdp: this._lastOfferSdp, ices: this._localIce });
+            // 定期重送 Offer（附帶已蒐集的完整 ICE 候選），避免跨網公有信令漏封包或亂序
             clearInterval(this._offerRetryTimer);
             this._offerRetryTimer = setInterval(() => {
-              if (!this._remoteDescSet && this._lastOfferSdp && this.state === 'connecting') {
-                this.sig?.send('offer', { sdp: this._lastOfferSdp });
+              if (!this._remoteDescSet && this._lastOfferSdp && this.transport !== 'p2p' && this.state !== 'idle' && this.state !== 'closed') {
+                this.sig?.send('offer', { sdp: this._lastOfferSdp, ices: this._localIce });
               } else {
                 clearInterval(this._offerRetryTimer);
               }
-            }, 2200);
-            // 若嚴格防火牆擋住 P2P，5 秒後自動無縫切換 WSS 中繼
+            }, 1800);
+            // 若嚴格防火牆暫時擋住 P2P，8 秒後先啟用 WSS 中繼並於背景持續嘗試自動升級 P2P
             clearTimeout(this._relayFallbackTimer);
             this._relayFallbackTimer = setTimeout(() => {
               if (this.state === 'connecting') this._activateRelay();
-            }, 5000);
+            }, 8000);
           } else if (!this._remoteDescSet && this._lastOfferSdp) {
-            this.sig?.send('offer', { sdp: this._lastOfferSdp });
+            this.sig?.send('offer', { sdp: this._lastOfferSdp, ices: this._localIce });
           }
-        } else if (msg.sig === 'answer' && this.pc && !this._remoteDescSet) {
-          clearInterval(this._offerRetryTimer);
-          this._setState('connecting', '正在打通點對點通道…');
-          await this.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          this._remoteDescSet = true;
-          await this._flushIce();
+        } else if (msg.sig === 'answer' && this.pc) {
+          if (!this._remoteDescSet) {
+            clearInterval(this._offerRetryTimer);
+            if (this.state === 'connecting') this._setState('connecting', '正在打通點對點通道…');
+            await this.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            this._remoteDescSet = true;
+            await this._flushIce();
+          }
+          if (Array.isArray(msg.ices)) {
+            for (const c of msg.ices) await this._addIce(c);
+          }
         } else if (msg.sig === 'ice' && msg.candidate) {
           await this._addIce(msg.candidate);
         }
       } else if (this.role === 'guest') {
-        if (msg.sig === 'offer' && !this._remoteDescSet) {
-          clearInterval(this._joinTimer);
-          this._peerJoined = true;
-          this._setState('connecting', '已找到房主，建立 P2P 連線中…');
-          const pc = this._ensurePC();
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          this._remoteDescSet = true;
-          await this._flushIce();
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          this.sig?.send('answer', { sdp: pc.localDescription.toJSON() });
-          this._setState('connecting', '正在打通點對點通道…');
-          clearTimeout(this._relayFallbackTimer);
-          this._relayFallbackTimer = setTimeout(() => {
-            if (this.state === 'connecting') this._activateRelay();
-          }, 5500);
+        if (msg.sig === 'offer') {
+          if (!this._remoteDescSet) {
+            clearInterval(this._joinTimer);
+            this._peerJoined = true;
+            if (this.state === 'connecting') this._setState('connecting', '已找到房主，建立 P2P 連線中…');
+            const pc = this._ensurePC();
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            this._remoteDescSet = true;
+            await this._flushIce();
+            if (Array.isArray(msg.ices)) {
+              for (const c of msg.ices) await this._addIce(c);
+            }
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            this._lastAnswerSdp = pc.localDescription.toJSON();
+            this.sig?.send('answer', { sdp: this._lastAnswerSdp, ices: this._localIce });
+            if (this.state === 'connecting') this._setState('connecting', '正在打通點對點通道…');
+            // 定期重送 Answer＋ICE，直到 P2P 打通為止，避免房主漏收唯一一次 Answer
+            clearInterval(this._answerRetryTimer);
+            this._answerRetryTimer = setInterval(() => {
+              if (this._lastAnswerSdp && this.transport !== 'p2p' && this.state !== 'idle' && this.state !== 'closed') {
+                this.sig?.send('answer', { sdp: this._lastAnswerSdp, ices: this._localIce });
+              } else {
+                clearInterval(this._answerRetryTimer);
+              }
+            }, 1800);
+            clearTimeout(this._relayFallbackTimer);
+            this._relayFallbackTimer = setTimeout(() => {
+              if (this.state === 'connecting') this._activateRelay();
+            }, 8500);
+          } else {
+            // 房主重送 Offer 表示可能還沒收到 Answer：補加 ICE 並立刻重送 Answer
+            if (Array.isArray(msg.ices)) {
+              for (const c of msg.ices) await this._addIce(c);
+            }
+            if (this._lastAnswerSdp && this.transport !== 'p2p') {
+              this.sig?.send('answer', { sdp: this._lastAnswerSdp, ices: this._localIce });
+            }
+          }
         } else if (msg.sig === 'ice' && msg.candidate) {
           await this._addIce(msg.candidate);
         }
@@ -556,7 +628,11 @@ export class OnlineRoom {
   }
 
   async _addIce(cand) {
+    if (!cand || !cand.candidate) return;
+    const key = `${cand.sdpMid || ''}|${cand.candidate}`;
+    if (this._addedIce.has(key)) return;
     if (this.pc && this._remoteDescSet) {
+      this._addedIce.add(key);
       try { await this.pc.addIceCandidate(new RTCIceCandidate(cand)); } catch { /* ignore */ }
     } else {
       this._pendingIce.push(cand);
@@ -566,20 +642,21 @@ export class OnlineRoom {
   async _flushIce() {
     while (this._pendingIce.length) {
       const c = this._pendingIce.shift();
-      try { await this.pc.addIceCandidate(new RTCIceCandidate(c)); } catch { /* ignore */ }
+      await this._addIce(c);
     }
   }
 
   _startPing() {
     clearInterval(this._pingTimer);
+    this.sendEvent({ t: 'ping', ts: performance.now() });
     this._pingTimer = setInterval(() => {
       if (!this.connected) return;
-      if (this._lastRecvAt && performance.now() - this._lastRecvAt > 10000) {
+      if (this._lastRecvAt && performance.now() - this._lastRecvAt > 12000) {
         this._handleDisconnect('連線逾時');
         return;
       }
       this.sendEvent({ t: 'ping', ts: performance.now() });
-    }, 1500);
+    }, 1200);
   }
 
   _handleDisconnect(reason) {
@@ -605,7 +682,7 @@ export class OnlineRoom {
   sendPose(payload) {
     if (this.transport === 'relay') {
       const now = performance.now();
-      if (now - this._lastRelayPoseAt < 55) return false;
+      if (now - this._lastRelayPoseAt < 40) return false;
       this._lastRelayPoseAt = now;
       return !!this.sig?.send('r_pos', { p: payload }, { fastOnly: true });
     }
@@ -627,18 +704,22 @@ export class OnlineRoom {
     clearInterval(this._pingTimer);
     clearInterval(this._joinTimer);
     clearInterval(this._offerRetryTimer);
+    clearInterval(this._answerRetryTimer);
     clearTimeout(this._relayFallbackTimer);
     clearTimeout(this._timeoutTimer);
-    this._pingTimer = this._joinTimer = this._offerRetryTimer = this._relayFallbackTimer = this._timeoutTimer = 0;
+    this._pingTimer = this._joinTimer = this._offerRetryTimer = this._answerRetryTimer = this._relayFallbackTimer = this._timeoutTimer = 0;
     try { this.sig?.close(); } catch { /* ignore */ }
     try { this.evtCh?.close(); } catch { /* ignore */ }
     try { this.posCh?.close(); } catch { /* ignore */ }
     try { this.pc?.close(); } catch { /* ignore */ }
     this.sig = this.evtCh = this.posCh = this.pc = null;
     this._pendingIce = [];
+    this._localIce = [];
+    this._addedIce = new Set();
     this._remoteDescSet = false;
     this._peerJoined = false;
     this._lastOfferSdp = null;
+    this._lastAnswerSdp = null;
     this.transport = 'none';
     this.rtt = 0;
     this._setState('idle', '');

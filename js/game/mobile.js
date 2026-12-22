@@ -1,4 +1,4 @@
-import { predict } from './physics.js?v=5';
+import { predict } from './physics.js?v=6';
 
 // ===================== 手機玩法 =====================
 // 1. TouchControls：辨識手指滑動（上滑／下滑、斜的角度、滑的長度與速度）
@@ -199,18 +199,16 @@ export function touchShot(swipe, rel, hitterZ, y = 2.5, jumping = false) {
   const { dir, sx, m } = swipe;
   const front = Math.abs(hitterZ) < 2.8;
   let type, depth;
+  const netKill = front && rel >= 1.62;
   if (dir === 'up') {
     // 自動起跳在空中：快速往上撥 = 跳殺（長短決定深淺）；慢推一樣是長球
     if (jumping && rel >= 1.75 && swipe.fast) { type = 'jumpSmash'; depth = 2.3 + m * 3.2; }
-    else if (rel >= 1.75) {
-      // 頭頂的球：站在底線（被動）就打高遠；網前只比網高一點的球壓不下去，改推後場；其他殺球
-      if (hitterZ < 2.4 && y < 2.05) { type = 'lift'; depth = 4.7 + m * 1.75; }
-      // 慢慢往上推 = 高遠球；快速一撥 = 殺球（短撥點殺、長撥重殺）
-      else if (!swipe.fast) { type = 'clear'; depth = 5.1 + m * 1.35; }
-      // 短滑 = 點殺（慢一點、落點近、角度利）；長滑 = 重殺（預留飛行延伸餘裕避免出底線）
-      else if (m < 0.45) { type = 'halfSmash'; depth = 1.9 + m * 2.1; }
+    else if (rel >= 1.75 || (netKill && swipe.fast)) {
+      // 慢慢往上推 = 長球；快速一撥 = 殺球／網前撲殺（短撥或略高於網帶時打點殺，長撥重殺）
+      if (!swipe.fast) { type = 'clear'; depth = 5.1 + m * 1.35; }
+      else if (m < 0.45 || rel < 1.75) { type = 'halfSmash'; depth = 1.9 + m * 2.1; }
       else { type = 'smash'; depth = 2.5 + m * 3.1; }
-    } else if (rel >= 0.95 && !(front && rel < 1.45)) {
+    } else if (rel >= 0.95 && !(front && rel < 1.38)) {
       type = 'drive'; depth = 3.1 + m * 2.9;
     } else {
       type = 'lift'; depth = 4.7 + m * 1.75;           // 被動：挑高

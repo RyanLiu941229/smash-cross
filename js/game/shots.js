@@ -1,4 +1,4 @@
-import { solveShot, predict, NET_CLEAR } from './physics.js?v=5';
+import { solveShot, predict, NET_CLEAR } from './physics.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 
 // 球路表：球速（m/s，c = 蓄力 0..1）、優先弧線
@@ -34,8 +34,45 @@ const DROP_STYLE = {
   perfect: { margin: 0.06, errCap: 1.0, errW: 0.3 },
   good:    { margin: 0.22, errCap: 0.6, errW: 0.8 },
 };
-// 短發球：像真的單打一樣貼網過去（過網後已經在往下掉），落點一定過前發球線
-const SERVE_SHORT_STYLE = { margin: 0.03, errCap: 0.3, errW: 4, minZ: COURT.shortService + 0.06, spMin: 4 };
+// 短發球專用求解：從 1.1m 發球高度打出緊貼球網、過網即開始下墜的低平弧線，
+// 避免因搜尋仰角上限或步長過粗退化成高拋球而輕易被對手撲殺
+function solveShortServe(from, t) {
+  const minZ = COURT.shortService + 0.06;
+  const dx = t.x - from.x, dz = t.z - from.z, h = Math.hypot(dx, dz) || 1;
+  const ux = dx / h, uz = dz / h;
+  let best = null;
+  const tryShot = (deg, sp) => {
+    const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const vel = { x: ux * sp * ca, y: sp * sa, z: uz * sp * ca };
+    let top = from.y, aborted = false;
+    const r = predict(from, vel, {
+      dt: 1 / 90,
+      maxT: 1.5,
+      onStep: (p) => {
+        if (p.y > top) top = p.y;
+        if (p.y > 2.25) { aborted = true; return true; }
+        return false;
+      },
+    });
+    if (aborted || !r.netCross || r.netCross.y < NET_CLEAR + 0.025) return;
+    const land = r.pos;
+    if (Math.sign(land.z) !== Math.sign(t.z)) return;
+    if (Math.abs(land.z) < minZ) return;
+    const err = Math.hypot(land.x - t.x, land.z - t.z);
+    if (err > 0.45) return;
+    // 優先壓低最高點與過網高度，並偏好俐落較短的飛行時間，不飄高給對手撲球
+    const score = (top - NET_CLEAR) * 4.5 + (r.netCross.y - NET_CLEAR) * 2.5 + r.t * 0.55 + Math.max(0, err - 0.15) * 2.0;
+    if (!best || score < best.score) {
+      best = { vel, landing: { x: land.x, y: 0, z: land.z }, time: r.t, ok: true, speed: sp, score, deg };
+    }
+  };
+  for (let deg = 4; deg <= 44; deg += 1.5) for (let sp = 6.5; sp <= 21.5; sp += 0.7) tryShot(deg, sp);
+  if (best) {
+    const d0 = best.deg, s0 = best.speed;
+    for (let deg = d0 - 1.5; deg <= d0 + 1.5; deg += 0.25) for (let sp = s0 - 0.7; sp <= s0 + 0.7; sp += 0.15) tryShot(deg, sp);
+  }
+  return best;
+}
 function lowDrop(from, t, quality, style, marginMul = 1) {
   const base = style ?? DROP_STYLE[quality];
   if (!base) return null;
@@ -112,18 +149,19 @@ export function chooseShot({ relHeight, button, charge, aim, jumping, hitterZ, d
   const az = Math.abs(aim.z);              // 以「對手場地深度」思考，最後再乘上 dir
   let type, depth = az, x = aim.x;
 
-  if (relHeight >= 1.75) {
+  const netKill = Math.abs(hitterZ) < 2.4 && relHeight >= 1.62;
+  if (relHeight >= 1.75 || (netKill && button === 'L' && az < 4.2)) {
     if (button === 'L') {
       if (jumping) type = 'jumpSmash';
       else if (az >= 4.2) type = 'clear';
-      else type = charge >= 0.45 ? 'smash' : 'halfSmash';
+      else type = (charge >= 0.45 && relHeight >= 1.75) ? 'smash' : 'halfSmash';
     } else {
       type = 'drop';
       depth = clamp(az, 0.9, 3.2);
     }
   } else if (relHeight >= 0.95) {
-    // 網前、球在胸口以下：左鍵直接挑後場（接吊球、放網最常用）
-    if (button === 'L' && Math.abs(hitterZ) < 2.8 && relHeight < 1.45) { type = 'lift'; depth = Math.max(az, 4.6); }
+    // 網前、球低於網帶較多時：左鍵直接挑後場（接吊球、放網最常用）；接近網帶則平抽
+    if (button === 'L' && Math.abs(hitterZ) < 2.8 && relHeight < 1.38) { type = 'lift'; depth = Math.max(az, 4.6); }
     else if (button === 'L') type = 'drive';
     else { type = 'block'; depth = clamp(az, 0.8, 2.4); }
   } else if (button === 'L') {
@@ -157,7 +195,7 @@ export function executeShot({ type, from, target, charge = 0.5, quality = 'good'
     if (low) return { ...low, type, name: shot.name, power: false };
   }
   if (type === 'serveShort') {
-    const low = lowDrop(from, t, quality, SERVE_SHORT_STYLE);
+    const low = solveShortServe(from, t);
     if (low) return { ...low, type, name: shot.name, power: false };
   }
   if (SOFT.has(type)) {
@@ -173,6 +211,12 @@ export function executeShot({ type, from, target, charge = 0.5, quality = 'good'
   for (let i = 0; i < 4 && !sol.ok && !shot.deepen; i++) {
     speed *= 1.15;
     sol = solveShot(from, t, speed, { prefer: shot.prefer });
+  }
+  // 快球（殺球、點殺、平抽）在網前高度剛好略高於網帶時，太快會壓不過網：
+  // 適度收一點球速並保持低弧線過網（絕不退化成高拋挑球）
+  for (let i = 0; i < 8 && shot.deepen && !sol.ok && speed > 12; i++) {
+    speed *= 0.86;
+    sol = solveShot(from, t, speed, { prefer: shot.prefer, deepen: shot.deepen });
   }
   // 快球（殺球、平抽）從低點打，太快會壓不下來而飛出底線：
   // 比瞄準點深很多又出了底線，就自動收一點力（瞄準界外的球照樣會出界）
