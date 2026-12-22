@@ -1,7 +1,7 @@
 // 線上對戰大廳與會話控制器（串接 OnlineRoom、角色檔案同步、房主規則、結算與再戰）
 import {
   OnlineRoom, normalizeRoomCode, roomInviteUrl, readRoomFromUrl,
-} from './rtc.js?v=1';
+} from './rtc.js?v=2';
 import {
   PLAYER_STAT_KEYS, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
 } from '../config.js?v=34';
@@ -91,7 +91,8 @@ export function initOnline({
     hobBar.classList.toggle('ping-mid', ms >= 80 && ms < 160);
     hobBar.classList.toggle('ping-high', ms >= 160);
     if (room.connected && connText) {
-      connText.textContent = ms > 0 ? `已連線 · ${ms} ms` : '已連線';
+      const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
+      connText.textContent = ms > 0 ? `已連線 (${modeTag}) · ${ms} ms` : `已連線 (${modeTag})`;
     }
   };
 
@@ -180,11 +181,10 @@ export function initOnline({
     if (connPill && connText) {
       connPill.classList.toggle('ok', room.connected);
       if (room.connected) {
-        connText.textContent = room.rtt > 0 ? `已連線 · ${Math.round(room.rtt)} ms` : '已連線';
-      } else if (room.state === 'connecting') {
-        connText.textContent = '正在建立 P2P 連線…';
+        const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
+        connText.textContent = room.rtt > 0 ? `已連線 (${modeTag}) · ${Math.round(room.rtt)} ms` : `已連線 (${modeTag})`;
       } else {
-        connText.textContent = '等待對手加入…';
+        connText.textContent = room.stageText || (room.state === 'connecting' ? '正在建立連線…' : '等待對手加入…');
       }
     }
 
