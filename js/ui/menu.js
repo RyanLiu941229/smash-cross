@@ -1008,7 +1008,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   seg('#set-speed', () => String(settings.gameSpeed ?? 1.15), (v) => { settings.gameSpeed = +v; });
   seg('#set-marker', () => (settings.landingMarker ? 'on' : 'off'), (v) => { settings.landingMarker = v === 'on'; });
   // 語言
-  const modeFormats = { free: settings.matchFormat === 'doubles' ? 'doubles' : 'singles', arena: 'singles' };
+  const modeFormats = { free: settings.matchFormat === 'doubles' ? 'doubles' : 'singles', online: 'singles', arena: 'singles' };
   function syncModeFormats() {
     document.querySelectorAll('.mode-format[data-format-card]').forEach((btn) => {
       const key = btn.dataset.formatCard;
@@ -1018,7 +1018,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       const nameEl = btn.querySelector('.mf-name');
       const badgeEl = btn.querySelector('.mf-badge');
       if (nameEl) nameEl.textContent = fmt === 'doubles' ? t('雙打') : t('單打');
-      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? ((key === 'free' || key === 'arena') ? '2v2' : t('未實裝')) : '1v1';
+      if (badgeEl) badgeEl.textContent = fmt === 'doubles' ? '2v2' : '1v1';
     });
   }
   const setLang = (l) => {
@@ -1800,11 +1800,6 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const key = btn.dataset.formatCard;
-      if (key === 'online') {
-        showModeToast('雙打連線開發中，目前支援 1v1 單打');
-        uiSound('select', settings);
-        return;
-      }
       modeFormats[key] = modeFormats[key] === 'doubles' ? 'singles' : 'doubles';
       if (key === 'free') {
         settings.matchFormat = modeFormats.free;
@@ -1860,7 +1855,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     },
     manual() { openManualTab(); openM('manual'); },
     settings() { openM('settings'); },
-    online() { onOpenOnline?.(); },
+    online() { onOpenOnline?.(modeFormats.online); },
     arena() { onOpenArena?.(); },
     close() { closeModal(); },
     togglePause() { if (screen === 'hud') { uiSound(paused ? 'close' : 'open', settings); setPause(!paused); } },

@@ -63,7 +63,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=45">
+<link rel="stylesheet" href="css/style.css?v=46">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -237,10 +237,10 @@
             <span class="mode-tag">ONLINE P2P</span>
             <span class="mode-art"><svg><use href="#i-online"/></svg></span>
             <span class="mode-title">線上對戰</span>
-            <span class="mode-sub">建房拿房號或連結 · 1v1 即時連線</span>
+            <span class="mode-sub">建房拿房號或連結 · 1v1 / 2v2 連線</span>
           </button>
           <div class="mode-controls">
-            <button type="button" class="mode-format" data-format-card="online" data-format="singles" title="目前支援 1v1 單打，未來支援雙打">
+            <button type="button" class="mode-format" data-format-card="online" data-format="singles" title="切換單雙打">
               <b class="mf-name">單打</b>
               <span class="mf-badge">1v1</span>
             </button>
@@ -460,12 +460,12 @@
     </div>
   </div>
 
-  <!-- ========== 線上對戰大廳（P2P WebRTC 1v1，預留 2v2 擴充） ========== -->
+  <!-- ========== 線上對戰大廳（P2P WebRTC 1v1 單打 & 2v2 雙打） ========== -->
   <div class="modal" id="modal-online" role="dialog" aria-labelledby="online-title">
-    <div class="modal-box modal-online-box" id="online-modal-box" data-view="entry">
+    <div class="modal-box modal-online-box" id="online-modal-box" data-view="entry" data-mode="singles">
       <header>
         <h2 id="online-title">線上對戰</h2>
-        <span class="ol-head-tag">P2P 1v1</span>
+        <span class="ol-head-tag" id="ol-head-tag">P2P 1v1</span>
         <button class="close" data-action="close" aria-label="關閉"><svg><use href="#i-close"/></svg></button>
       </header>
       <div class="ol-body">
@@ -476,13 +476,17 @@
             <div class="ol-entry-card ol-create-card">
               <span class="ol-card-kicker">HOST</span>
               <h3>建立房間</h3>
-              <p>自動產生 6 碼房號與邀請連結，貼給朋友點開就能直接開打。</p>
+              <p>選擇單打或雙打，產生 6 碼房號與邀請連結給朋友直接開打。</p>
+              <div class="seg ol-create-mode" id="ol-create-mode" role="radiogroup" aria-label="連線賽制模式">
+                <button type="button" data-mode="singles" class="active">1v1 單打</button>
+                <button type="button" data-mode="doubles">2v2 雙打</button>
+              </div>
               <button type="button" class="btn btn-primary ol-big-btn" id="ol-create-btn">建立房間</button>
             </div>
             <div class="ol-entry-card ol-join-card">
               <span class="ol-card-kicker">JOIN</span>
               <h3>加入房間</h3>
-              <p>輸入朋友分享的房號，立即點對點連線進房。</p>
+              <p>輸入朋友分享的房號（單打／雙打自動辨識），立即連線進房。</p>
               <div class="ol-join-row">
                 <input id="ol-code-input" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="輸入房號 (例: K7M9P2)">
                 <button type="button" class="btn btn-primary ol-join-btn" id="ol-join-btn">加入</button>
@@ -490,10 +494,10 @@
             </div>
           </div>
           <div class="ol-error" id="ol-entry-err" role="alert"></div>
-          <p class="ol-tip">小提示：連線採用瀏覽器 WebRTC 點對點直連，免費免登入；極少數嚴格公司／校園防火牆可能阻擋 P2P 連線。</p>
+          <p class="ol-tip">小提示：採用房主星狀 WebRTC 點對點直連（支援 1v1／2v2 與空位電腦補位）；若遇嚴格防火牆會自動啟用低延遲中繼。</p>
         </div>
 
-        <!-- 房間內：房號、雙方角色卡片、賽制與公平模式 -->
+        <!-- 房間內：房號、單打／雙打座位卡片、賽制與公平模式 -->
         <div class="ol-view ol-view-room">
           <div class="ol-room-bar">
             <div class="ol-code-wrap">
@@ -506,15 +510,29 @@
             </div>
             <div class="ol-conn-pill" id="ol-conn-pill">
               <i class="ol-dot"></i>
-              <span id="ol-conn-text">等待對手加入…</span>
+              <span id="ol-conn-text">等待玩家加入…</span>
             </div>
           </div>
 
-          <div class="ol-vs-grid">
+          <div class="ol-vs-grid" id="ol-vs-grid">
             <div class="ol-seat ol-seat-host" id="ol-seat-host"></div>
             <div class="ol-vs-mid">VS</div>
             <div class="ol-seat ol-seat-guest" id="ol-seat-guest"></div>
           </div>
+          <div class="ol-doubles-grid" id="ol-doubles-grid">
+            <div class="ol-team-col ol-team-blue">
+              <div class="ol-team-head">藍隊 BLUE</div>
+              <div class="ol-seat" id="ol-seat-p1" data-seat="p1"></div>
+              <div class="ol-seat" id="ol-seat-p2" data-seat="p2"></div>
+            </div>
+            <div class="ol-vs-mid">VS</div>
+            <div class="ol-team-col ol-team-red">
+              <div class="ol-team-head">紅隊 RED</div>
+              <div class="ol-seat" id="ol-seat-p3" data-seat="p3"></div>
+              <div class="ol-seat" id="ol-seat-p4" data-seat="p4"></div>
+            </div>
+          </div>
+          <div class="ol-doubles-tip" id="ol-doubles-tip">點擊空位可自由換隊／換座；房主可為空位點「補電腦」立即開打（2–4 人皆可開局）</div>
 
           <div class="ol-rules" id="ol-rules">
             <div class="ol-rule-row">
@@ -1649,7 +1667,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=50"></script>
+<script type="module" src="js/main.js?v=51"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；updateViaCache: 'none' 確保更新立即生效）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

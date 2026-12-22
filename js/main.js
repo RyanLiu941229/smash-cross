@@ -6,12 +6,12 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=39';
+import { initUI } from './ui/menu.js?v=40';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=48';
+import { Match } from './game/match.js?v=49';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=36';
-import { initOnline } from './net/online.js?v=7';
+import { initOnline } from './net/online.js?v=8';
 import { initArena } from './game/arena.js?v=3';
 
 const setBoot = (pct) => {
@@ -137,7 +137,7 @@ const ui = initUI({
     const target = role === 'partner' ? mate : me;
     target.setAppearance(appearanceToPlayerOpts(app));
   },
-  onOpenOnline: () => online?.openLobby(),
+  onOpenOnline: (fmt) => online?.openLobby(fmt),
   onOpenArena: () => arenaRun?.openArena(),
   onModalClose: (closedId) => online?.onModalClosed(closedId),
 });
@@ -189,7 +189,7 @@ online = initOnline({
     demo = new DemoRally(me, cpu, shuttle);
   },
   onMatchEvent: (msg) => match.onNetEvent(msg),
-  onMatchPose: (pose) => match.onNetPose(pose),
+  onMatchPose: (pose, seat) => match.onNetPose(pose, seat),
 });
 
 // 游標鎖定被解除（例如按 Esc）時自動暫停
