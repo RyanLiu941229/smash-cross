@@ -324,11 +324,28 @@ function prepClips(anims) {
 }
 
 // 描邊：背面往外推一點（跟著骨架變形）
-const outlineSkinMat = new THREE.MeshBasicMaterial({ color: '#1b1b2a', side: THREE.BackSide });
-outlineSkinMat.onBeforeCompile = (sh) => {
-  sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>',
-    '#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * 0.011;');
-};
+// glow：技能發動時輪廓線變成發光的顏色並加粗，身體邊緣也透出同色的光（每位球員一份，共用同一個著色器）
+function makeOutlineMat(glow) {
+  const m = new THREE.MeshBasicMaterial({ color: '#1b1b2a', side: THREE.BackSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlow = glow.color; sh.uniforms.uGlowK = glow.k;
+    sh.vertexShader = `uniform float uGlowK;\n${sh.vertexShader}`.replace('#include <skinning_vertex>',
+      '#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * ( 0.011 + 0.009 * uGlowK );');
+    sh.fragmentShader = `uniform vec3 uGlow; uniform float uGlowK;\n${sh.fragmentShader}`.replace('#include <opaque_fragment>',
+      'outgoingLight = mix( outgoingLight, uGlow * 1.25, uGlowK );\n\t#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'sc-outline';
+  return m;
+}
+function addRim(m, glow) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlow = glow.color; sh.uniforms.uGlowK = glow.k;
+    sh.fragmentShader = `uniform vec3 uGlow; uniform float uGlowK;\n${sh.fragmentShader}`.replace('#include <opaque_fragment>',
+      'float rimK = pow( 1.0 - clamp( dot( normalize( normal ), normalize( vViewPosition ) ), 0.0, 1.0 ), 2.2 );\n\toutgoingLight += uGlow * rimK * uGlowK * 0.85;\n\t#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'sc-rim';
+  return m;
+}
 const NO_OUTLINE = new Set(['Strings', 'StringLine', 'Eye', 'Brow', 'Mouth']);
 
 export function createPlayer(o) {
@@ -360,6 +377,10 @@ function createModelPlayer(o) {
   let mixer = null;
   let A = {};
   let ownMats = [];
+  const glow = { color: { value: new THREE.Color('#ffffff') }, k: { value: 0 } };
+  const outlineSkinMat = makeOutlineMat(glow);
+  let handBone = null;
+  const headLocal = new THREE.Vector3();        // 拍面中心在手骨裡的位置
 
   function buildRig(opt) {
     if (mixer) { mixer.stopAllAction(); mixer = null; }
@@ -409,7 +430,7 @@ function createModelPlayer(o) {
       if (name === 'Strings') m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
       else if (name === 'StringLine') m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
       else if (name === 'Eye') m = new THREE.MeshBasicMaterial({ color: c });
-      else m = toon(c);
+      else m = addRim(toon(c), glow);
       ownMats.push(m);
       return (mats[name] = m);
     };
@@ -426,6 +447,16 @@ function createModelPlayer(o) {
       ol.frustumCulled = false;
       model.add(ol);
       ol.bind(skeleton, identity);
+    }
+
+    // 拍面中心（特效的揮拍拖尾要跟著它）
+    handBone = bones[C.bones.findIndex((b) => b.name === 'hand_R')] ?? null;
+    if (handBone && C.parts.Racket) {
+      const R = C.parts.Racket, pa = R.geo.attributes.position, v = new THREE.Vector3();
+      const gi = R.mats.indexOf('Strings'), gr = R.geo.groups[Math.max(0, gi)];
+      headLocal.set(0, 0, 0);
+      for (let i = gr.start; i < gr.start + gr.count; i++) headLocal.add(v.fromBufferAttribute(pa, R.geo.index.getX(i)));
+      headLocal.divideScalar(gr.count).applyMatrix4(new THREE.Matrix4().copy(handBone.matrixWorld).invert());
     }
 
     diveYawG.add(model);
@@ -564,8 +595,17 @@ function createModelPlayer(o) {
     diveYawG.rotation.y = diveYaw * Math.min(1, diveK * 4);
   }
 
+  // 技能光：color 顏色、k 強度 0–1
+  function setGlow(color, k) { glow.k.value = k; if (color) glow.color.value.copy(color); }
+  // 拍面中心的世界座標
+  function racketHead(out) {
+    if (!handBone) return out.set(root.position.x + 0.3, 1.5, root.position.z);
+    handBone.updateWorldMatrix(true, false);
+    return out.copy(headLocal).applyMatrix4(handBone.matrixWorld);
+  }
+
   update(0);
-  return { root, swing, setWindup, strike, setJump, setDive, setAppearance, isBusy, update, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
+  return { root, swing, setWindup, strike, setJump, setDive, setAppearance, isBusy, update, setGlow, racketHead, SWING_HIT_TIME: 0.16 + STRIKE_HIT };
 }
 
 // ================================================================ 外觀視窗專用 3D 即時旋轉預覽器

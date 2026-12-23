@@ -3,6 +3,7 @@ import { step, isIn, predict, predictAtHeight, IN_TOL, CORK_R } from './physics.
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=30';
 import { Cpu } from './cpu.js?v=45';
 import { Fx } from './fx.js?v=7';
+import { SkillFx } from './skillfx.js?v=1';
 import { COURT } from '../scene/court.js?v=10';
 import { CameraRig } from '../scene/camera.js?v=5';
 import {
@@ -81,6 +82,7 @@ export class Match {
     this.P = { me, mate, cpu, cpu2 };
     this.shuttle = shuttle;
     this.fx = new Fx(scene);
+    this.skillFx = new SkillFx(scene);
     this.fx.setVisible(false);
     this.active = false;
     this.paused = false;
@@ -428,6 +430,7 @@ export class Match {
     this.syncMouseToAim(0, -4.0);
     this.applyAimPoint(0, -4.0);
     this.fx.reset();
+    this.skillFx.reset();
     this.fx.setVisible(true);
     this.updateScoreHud();
     for (const a of ['me', 'mate', 'cpu', 'cpu2']) {
@@ -1913,6 +1916,7 @@ export class Match {
     this.input.reset();
     this.input.setRelative(false);
     this.fx.reset();
+    this.skillFx.reset();
     this.fx.setVisible(false);
     for (const k of ['me', 'mate', 'cpu', 'cpu2']) {
       if (!this.P[k]) continue;
@@ -2145,6 +2149,7 @@ export class Match {
       this.P[k].setJump(this.jump[k].y);
       this.P[k].update(this.paused ? 0 : dt, this.speeds[k]);
     }
+    this.skillFx.update(this, simPaused ? 0 : dt, this.camera);
     this.updateChargeHud();
     this.updateStaminaBar('#hud-stamina-me', this.stamina.me, this.exhausted.me);
     this.updateStaminaBar('#hud-stamina-cpu', this.stamina.cpu, this.exhausted.cpu);
@@ -3130,6 +3135,7 @@ export class Match {
     } else {
       this.popup(t(res.name), this.pos, 'q-cpu');
     }
+    this.skillFx.onHit(this, who, res.type);
     this.onSkillHit(who, quality, res.type, !!this.serveLaunch);
     this.onSkillRally(who, res.type, !!this.serveLaunch);
 
@@ -3432,6 +3438,7 @@ export class Match {
     if (!this.online) return;
     this.state = 'matchOver';
     this.active = false;
+    this.skillFx.reset();
     this.flight = false;
     this.mv.x = this.mv.z = 0;
     this.speeds = { me: 0, mate: 0, cpu: 0, cpu2: 0 };
@@ -3616,6 +3623,7 @@ export class Match {
       const popStyle = hitterTeam === 'me' ? 'q-good' : 'q-cpu';
       if (msg.isDive) this.popup(t('魚躍救球！'), this.pos.clone().setY(this.pos.y + 0.9), popStyle);
       else if (msg.name) this.popup(t(msg.name), this.pos, popStyle);
+      this.skillFx.onHit(this, hitter, msg.type || '');
       this.onSkillHit(hitter, msg.quality || undefined, msg.type || '', !!msg.isServe);
       this.onSkillRally(hitter, msg.type || '', !!msg.isServe);
 

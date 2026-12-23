@@ -307,6 +307,7 @@ rig.focusZ = me.root.position.z;
 rig.update(0, window.innerWidth, window.innerHeight);
 renderer.render(scene, camera);
 hideBoot();
+match.skillFx.warm(renderer, scene, camera);   // 技能特效的著色器先編譯好，第一次發動才不會頓一下
 requestAnimationFrame(frame);
 
 // 方便在主控台除錯
