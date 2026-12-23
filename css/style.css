@@ -2643,6 +2643,7 @@ button.char-avatar:active { transform: scale(0.95); }
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.22);
 }
 .ar-themed { background: linear-gradient(155deg, #4b2390, #a7348b 62%, #e66e38); }
+.ar-themed.theme-shackles { border-color: #c084fc; background: linear-gradient(105deg, #4b2390, #a7348b 62%, #e66e38); }
 .cp-slot-card.filled.theme-shine, .mss-slot.filled.theme-shine, .ar-themed.theme-shine { border-color: #29a3e0; background: linear-gradient(105deg, #163d8f, #1f7fd4 58%, #f2a92c); }
 .cp-slot-card.filled.theme-gale, .mss-slot.filled.theme-gale, .ar-themed.theme-gale { border-color: #14b8a6; background: linear-gradient(105deg, #0f5257, #149e94 62%, #4fd1c5); }
 .cp-slot-card.filled.theme-cannon, .mss-slot.filled.theme-cannon, .ar-themed.theme-cannon { border-color: #ef4444; background: linear-gradient(105deg, #7f1d1d, #dc2626 60%, #f97316); }
