@@ -1569,6 +1569,36 @@ button.mode-main:hover { filter: brightness(1.05); }
 .cm-slot.filled.theme-sacrifice .cm-ic { background: linear-gradient(135deg, #450a0a, #991b1b 55%, #ef4444); }
 .cm-slot.filled.theme-vortex .cm-ic { background: linear-gradient(135deg, #0f172a, #0e7490 55%, #8b5cf6); }
 .cm-slot.filled.theme-zen .cm-ic { background: linear-gradient(135deg, #0f766e, #2dd4bf 55%, #bae6fd); }
+.cm-slot.filled.theme-ace .cm-ic { background: linear-gradient(135deg, #1d4ed8, #38bdf8 55%, #fde047); }
+.cm-slot.filled.theme-marathon .cm-ic { background: linear-gradient(135deg, #065f46, #10b981 55%, #6ee7b7); }
+.cm-slot.filled.theme-sniper .cm-ic { background: linear-gradient(135deg, #1e293b, #0284c7 55%, #22d3ee); }
+.cm-slot.filled.theme-phantom .cm-ic { background: linear-gradient(135deg, #312e81, #7c3aed 55%, #38bdf8); }
+.cm-slot.filled.theme-streak .cm-ic { background: linear-gradient(135deg, #9a3412, #f97316 55%, #fde047); }
+.cm-slot.filled.theme-vengeance .cm-ic { background: linear-gradient(135deg, #450a0a, #dc2626 55%, #f43f5e); }
+.cm-slot.filled.theme-sideline .cm-ic { background: linear-gradient(135deg, #115e59, #14b8a6 55%, #a3e635); }
+.cm-slot.filled.theme-anchor .cm-ic { background: linear-gradient(135deg, #1e3a8a, #475569 55%, #60a5fa); }
+.cm-slot.filled.theme-titan .cm-ic { background: linear-gradient(135deg, #44403c, #b45309 55%, #fbbf24); }
+.cm-slot.filled.theme-feather .cm-ic { background: linear-gradient(135deg, #0369a1, #38bdf8 55%, #e0f2fe); }
+.cm-slot.filled.theme-breaker .cm-ic { background: linear-gradient(135deg, #7c2d12, #ea580c 55%, #fb7185); }
+.cm-slot.filled.theme-executioner .cm-ic { background: linear-gradient(135deg, #18181b, #991b1b 55%, #f43f5e); }
+.cm-slot.filled.theme-counter .cm-ic { background: linear-gradient(135deg, #1e40af, #6366f1 55%, #34d399); }
+.cm-slot.filled.theme-combo .cm-ic { background: linear-gradient(135deg, #7e22ce, #ec4899 55%, #facc15); }
+.cm-slot.filled.theme-duelist .cm-ic { background: linear-gradient(135deg, #581c87, #be123c 55%, #fbbf24); }
+.cm-slot.filled.theme-meteor .cm-ic { background: linear-gradient(135deg, #7c2d12, #dc2626 55%, #facc15); }
+.cm-slot.filled.theme-windwalk .cm-ic { background: linear-gradient(135deg, #047857, #2dd4bf 55%, #bae6fd); }
+.cm-slot.filled.theme-magnet .cm-ic { background: linear-gradient(135deg, #1d4ed8, #8b5cf6 55%, #f43f5e); }
+.cm-slot.filled.theme-frost .cm-ic { background: linear-gradient(135deg, #0c4a6e, #38bdf8 55%, #e0f2fe); }
+.cm-slot.filled.theme-inferno .cm-ic { background: linear-gradient(135deg, #450a0a, #b91c1c 55%, #f97316); }
+.cm-slot.filled.theme-pulse .cm-ic { background: linear-gradient(135deg, #065f46, #34d399 55%, #38bdf8); }
+.cm-slot.filled.theme-shadow .cm-ic { background: linear-gradient(135deg, #0f172a, #4338ca 55%, #a855f7); }
+.cm-slot.filled.theme-lockon .cm-ic { background: linear-gradient(135deg, #14532d, #22c55e 55%, #bef264); }
+.cm-slot.filled.theme-shatter .cm-ic { background: linear-gradient(135deg, #4c1d95, #db2777 55%, #fb923c); }
+.cm-slot.filled.theme-eclipse .cm-ic { background: linear-gradient(135deg, #09090b, #4c1d95 55%, #f59e0b); }
+.cm-slot.filled.theme-encore .cm-ic { background: linear-gradient(135deg, #0f766e, #06b6d4 55%, #fde047); }
+.cm-slot.filled.theme-tempest .cm-ic { background: linear-gradient(135deg, #1e3a8a, #0284c7 55%, #f97316); }
+.cm-slot.filled.theme-sanctuary .cm-ic { background: linear-gradient(135deg, #115e59, #10b981 55%, #fef08a); }
+.cm-slot.filled.theme-roulette .cm-ic { background: linear-gradient(135deg, #701a75, #e11d48 55%, #facc15); }
+.cm-slot.filled.theme-overdrive .cm-ic { background: linear-gradient(135deg, #1e1b4b, #e11d48 55%, #38bdf8); }
 .char-pts-box.shake { animation: slot-shake 0.36s; border-color: #ff4d5e !important; box-shadow: 0 0 0 3px rgba(255, 77, 94, 0.28); }
 .cm-slot.filled:hover { transform: translateY(-1px); }
 .cm-slot.shake { animation: slot-shake 0.36s; border-color: #ec4899 !important; box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.28); }
@@ -1624,6 +1654,36 @@ button.mode-main:hover { filter: brightness(1.05); }
 .drag-card-ghost.theme-sacrifice .dcg-frame { background: linear-gradient(155deg, #2b0606, #991b1b 50%, #ef4444); }
 .drag-card-ghost.theme-vortex .dcg-frame { background: linear-gradient(155deg, #0f172a, #0e7490 50%, #7c3aed); }
 .drag-card-ghost.theme-zen .dcg-frame { background: linear-gradient(155deg, #083638, #14b8a6 50%, #bae6fd); }
+.drag-card-ghost.theme-ace .dcg-frame { background: linear-gradient(155deg, #172554, #0284c7 50%, #facc15); }
+.drag-card-ghost.theme-marathon .dcg-frame { background: linear-gradient(155deg, #064e3b, #059669 50%, #6ee7b7); }
+.drag-card-ghost.theme-sniper .dcg-frame { background: linear-gradient(155deg, #0f172a, #0369a1 50%, #22d3ee); }
+.drag-card-ghost.theme-phantom .dcg-frame { background: linear-gradient(155deg, #1e1b4b, #6d28d9 50%, #38bdf8); }
+.drag-card-ghost.theme-streak .dcg-frame { background: linear-gradient(155deg, #431407, #ea580c 50%, #facc15); }
+.drag-card-ghost.theme-vengeance .dcg-frame { background: linear-gradient(155deg, #2b0606, #b91c1c 50%, #fb7185); }
+.drag-card-ghost.theme-sideline .dcg-frame { background: linear-gradient(155deg, #042f2e, #0d9488 50%, #a3e635); }
+.drag-card-ghost.theme-anchor .dcg-frame { background: linear-gradient(155deg, #0f172a, #334155 50%, #60a5fa); }
+.drag-card-ghost.theme-titan .dcg-frame { background: linear-gradient(155deg, #292524, #92400e 50%, #fbbf24); }
+.drag-card-ghost.theme-feather .dcg-frame { background: linear-gradient(155deg, #0c4a6e, #0ea5e9 50%, #bae6fd); }
+.drag-card-ghost.theme-breaker .dcg-frame { background: linear-gradient(155deg, #431407, #c2410c 50%, #f43f5e); }
+.drag-card-ghost.theme-executioner .dcg-frame { background: linear-gradient(155deg, #09090b, #7f1d1d 50%, #f43f5e); }
+.drag-card-ghost.theme-counter .dcg-frame { background: linear-gradient(155deg, #1e3a8a, #4f46e5 50%, #34d399); }
+.drag-card-ghost.theme-combo .dcg-frame { background: linear-gradient(155deg, #3b0764, #db2777 50%, #facc15); }
+.drag-card-ghost.theme-duelist .dcg-frame { background: linear-gradient(155deg, #2e1065, #9f1239 50%, #f59e0b); }
+.drag-card-ghost.theme-meteor .dcg-frame { background: linear-gradient(155deg, #450a0a, #ea580c 50%, #fde047); }
+.drag-card-ghost.theme-windwalk .dcg-frame { background: linear-gradient(155deg, #064e3b, #14b8a6 50%, #bae6fd); }
+.drag-card-ghost.theme-magnet .dcg-frame { background: linear-gradient(155deg, #172554, #7c3aed 50%, #f43f5e); }
+.drag-card-ghost.theme-frost .dcg-frame { background: linear-gradient(155deg, #082f49, #0284c7 50%, #e0f2fe); }
+.drag-card-ghost.theme-inferno .dcg-frame { background: linear-gradient(155deg, #2a0404, #991b1b 50%, #fb923c); }
+.drag-card-ghost.theme-pulse .dcg-frame { background: linear-gradient(155deg, #064e3b, #10b981 50%, #38bdf8); }
+.drag-card-ghost.theme-shadow .dcg-frame { background: linear-gradient(155deg, #090d1f, #3730a3 50%, #9333ea); }
+.drag-card-ghost.theme-lockon .dcg-frame { background: linear-gradient(155deg, #052e16, #16a34a 50%, #a3e635); }
+.drag-card-ghost.theme-shatter .dcg-frame { background: linear-gradient(155deg, #2e1065, #be185d 50%, #fb923c); }
+.drag-card-ghost.theme-eclipse .dcg-frame { background: linear-gradient(155deg, #09090b, #3b0764 50%, #f59e0b); }
+.drag-card-ghost.theme-encore .dcg-frame { background: linear-gradient(155deg, #083344, #0891b2 50%, #fde047); }
+.drag-card-ghost.theme-tempest .dcg-frame { background: linear-gradient(155deg, #0f172a, #0369a1 50%, #f97316); }
+.drag-card-ghost.theme-sanctuary .dcg-frame { background: linear-gradient(155deg, #042f2e, #059669 50%, #fef08a); }
+.drag-card-ghost.theme-roulette .dcg-frame { background: linear-gradient(155deg, #4a044e, #be123c 50%, #facc15); }
+.drag-card-ghost.theme-overdrive .dcg-frame { background: linear-gradient(155deg, #17153b, #be123c 50%, #38bdf8); }
 .dcg-emblem {
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(255, 255, 255, 0.22); border: 1.5px solid rgba(255, 236, 188, 0.72);
@@ -2147,6 +2207,156 @@ button.char-avatar:active { transform: scale(0.95); }
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
     linear-gradient(170deg, #1a3242 0%, #3b6e80 46%, #7db7c4 78%, #e0f2fe 100%);
 }
+.skill-card.theme-ace .sc-frame, .zoom-card.theme-ace .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(254, 240, 138, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #172554 0%, #1d4ed8 46%, #0284c7 78%, #facc15 100%);
+}
+.skill-card.theme-marathon .sc-frame, .zoom-card.theme-marathon .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(167, 243, 208, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #064e3b 0%, #047857 48%, #10b981 80%, #6ee7b7 100%);
+}
+.skill-card.theme-sniper .sc-frame, .zoom-card.theme-sniper .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(103, 232, 249, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #0f172a 0%, #1e3a5f 46%, #0284c7 78%, #22d3ee 100%);
+}
+.skill-card.theme-phantom .sc-frame, .zoom-card.theme-phantom .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(196, 181, 253, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #1e1b4b 0%, #5b21b6 48%, #7c3aed 78%, #38bdf8 100%);
+}
+.skill-card.theme-streak .sc-frame, .zoom-card.theme-streak .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 224, 71, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(148deg, #431407 0%, #c2410c 46%, #f97316 78%, #fde047 100%);
+}
+.skill-card.theme-vengeance .sc-frame, .zoom-card.theme-vengeance .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 164, 175, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #2b0606 0%, #991b1b 46%, #dc2626 78%, #f43f5e 100%);
+}
+.skill-card.theme-sideline .sc-frame, .zoom-card.theme-sideline .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(217, 249, 157, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #042f2e 0%, #0f766e 48%, #14b8a6 78%, #a3e635 100%);
+}
+.skill-card.theme-anchor .sc-frame, .zoom-card.theme-anchor .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(147, 197, 253, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #0f172a 0%, #1e3a8a 48%, #475569 78%, #60a5fa 100%);
+}
+.skill-card.theme-titan .sc-frame, .zoom-card.theme-titan .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 230, 138, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #292524 0%, #78350f 46%, #b45309 78%, #fbbf24 100%);
+}
+.skill-card.theme-feather .sc-frame, .zoom-card.theme-feather .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(224, 242, 254, 0.44), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(160deg, #0c4a6e 0%, #0284c7 46%, #38bdf8 78%, #bae6fd 100%);
+}
+.skill-card.theme-breaker .sc-frame, .zoom-card.theme-breaker .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 186, 116, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(152deg, #431407 0%, #9a3412 46%, #ea580c 78%, #fb7185 100%);
+}
+.skill-card.theme-executioner .sc-frame, .zoom-card.theme-executioner .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(251, 113, 133, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #09090b 0%, #450a0a 46%, #991b1b 78%, #f43f5e 100%);
+}
+.skill-card.theme-counter .sc-frame, .zoom-card.theme-counter .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(110, 231, 183, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #1e3a8a 0%, #4338ca 48%, #4f46e5 78%, #34d399 100%);
+}
+.skill-card.theme-combo .sc-frame, .zoom-card.theme-combo .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(254, 240, 138, 0.4), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(148deg, #3b0764 0%, #a21caf 46%, #ec4899 78%, #facc15 100%);
+}
+.skill-card.theme-duelist .sc-frame, .zoom-card.theme-duelist .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 224, 71, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(152deg, #2e1065 0%, #881337 48%, #be123c 78%, #f59e0b 100%);
+}
+.skill-card.theme-meteor .sc-frame, .zoom-card.theme-meteor .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(254, 240, 138, 0.46), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(142deg, #450a0a 0%, #b91c1c 44%, #ea580c 76%, #fde047 100%);
+}
+.skill-card.theme-windwalk .sc-frame, .zoom-card.theme-windwalk .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(204, 251, 241, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #064e3b 0%, #0d9488 48%, #2dd4bf 78%, #bae6fd 100%);
+}
+.skill-card.theme-magnet .sc-frame, .zoom-card.theme-magnet .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(244, 114, 182, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(148deg, #172554 0%, #4338ca 44%, #8b5cf6 74%, #f43f5e 100%);
+}
+.skill-card.theme-frost .sc-frame, .zoom-card.theme-frost .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(224, 242, 254, 0.48), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 8px),
+    linear-gradient(160deg, #082f49 0%, #0369a1 46%, #38bdf8 78%, #e0f2fe 100%);
+}
+.skill-card.theme-inferno .sc-frame, .zoom-card.theme-inferno .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(251, 146, 60, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #2a0404 0%, #7f1d1d 44%, #dc2626 76%, #f97316 100%);
+}
+.skill-card.theme-pulse .sc-frame, .zoom-card.theme-pulse .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(167, 243, 208, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #064e3b 0%, #059669 48%, #34d399 78%, #38bdf8 100%);
+}
+.skill-card.theme-shadow .sc-frame, .zoom-card.theme-shadow .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(192, 132, 252, 0.36), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #090d1f 0%, #1e1b4b 46%, #4338ca 76%, #a855f7 100%);
+}
+.skill-card.theme-lockon .sc-frame, .zoom-card.theme-lockon .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(217, 249, 157, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(152deg, #052e16 0%, #15803d 48%, #22c55e 78%, #bef264 100%);
+}
+.skill-card.theme-shatter .sc-frame, .zoom-card.theme-shatter .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 186, 116, 0.38), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #2e1065 0%, #9d174d 48%, #db2777 78%, #fb923c 100%);
+}
+.skill-card.theme-eclipse .sc-frame, .zoom-card.theme-eclipse .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(251, 191, 36, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #09090b 0%, #2e1065 46%, #581c87 76%, #f59e0b 100%);
+}
+.skill-card.theme-encore .sc-frame, .zoom-card.theme-encore .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(254, 240, 138, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(150deg, #083344 0%, #0f766e 46%, #06b6d4 76%, #fde047 100%);
+}
+.skill-card.theme-tempest .sc-frame, .zoom-card.theme-tempest .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(251, 146, 60, 0.4), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(148deg, #0f172a 0%, #1e3a8a 44%, #0284c7 74%, #f97316 100%);
+}
+.skill-card.theme-sanctuary .sc-frame, .zoom-card.theme-sanctuary .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(254, 249, 195, 0.44), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #042f2e 0%, #047857 48%, #10b981 78%, #fef08a 100%);
+}
+.skill-card.theme-roulette .sc-frame, .zoom-card.theme-roulette .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(253, 224, 71, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 8px),
+    linear-gradient(148deg, #4a044e 0%, #9f1239 46%, #e11d48 76%, #facc15 100%);
+}
+.skill-card.theme-overdrive .sc-frame, .zoom-card.theme-overdrive .zc-art {
+  background: radial-gradient(circle at 50% 34%, rgba(125, 211, 252, 0.42), transparent 56%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 8px),
+    linear-gradient(145deg, #17153b 0%, #9f1239 46%, #e11d48 74%, #38bdf8 100%);
+}
 .skill-card.equipped .sc-frame {
   border-color: rgba(255, 228, 132, 0.85);
   box-shadow: inset 0 0 14px rgba(255, 216, 107, 0.25);
@@ -2472,6 +2682,36 @@ button.char-avatar:active { transform: scale(0.95); }
 .cp-slot-card.filled.theme-sacrifice, .mss-slot.filled.theme-sacrifice, .ar-themed.theme-sacrifice { border-color: #ef4444; background: linear-gradient(105deg, #450a0a, #991b1b 58%, #dc2626); }
 .cp-slot-card.filled.theme-vortex, .mss-slot.filled.theme-vortex, .ar-themed.theme-vortex { border-color: #8b5cf6; background: linear-gradient(105deg, #0f172a, #0e7490 58%, #7c3aed); }
 .cp-slot-card.filled.theme-zen, .mss-slot.filled.theme-zen, .ar-themed.theme-zen { border-color: #5eead4; background: linear-gradient(105deg, #134e4a, #0f766e 58%, #2dd4bf); }
+.cp-slot-card.filled.theme-ace, .mss-slot.filled.theme-ace, .ar-themed.theme-ace { border-color: #fde047; background: linear-gradient(105deg, #172554, #0284c7 58%, #eab308); }
+.cp-slot-card.filled.theme-marathon, .mss-slot.filled.theme-marathon, .ar-themed.theme-marathon { border-color: #6ee7b7; background: linear-gradient(105deg, #064e3b, #059669 58%, #34d399); }
+.cp-slot-card.filled.theme-sniper, .mss-slot.filled.theme-sniper, .ar-themed.theme-sniper { border-color: #22d3ee; background: linear-gradient(105deg, #0f172a, #0369a1 58%, #06b6d4); }
+.cp-slot-card.filled.theme-phantom, .mss-slot.filled.theme-phantom, .ar-themed.theme-phantom { border-color: #a78bfa; background: linear-gradient(105deg, #1e1b4b, #6d28d9 58%, #38bdf8); }
+.cp-slot-card.filled.theme-streak, .mss-slot.filled.theme-streak, .ar-themed.theme-streak { border-color: #fde047; background: linear-gradient(105deg, #431407, #ea580c 58%, #f59e0b); }
+.cp-slot-card.filled.theme-vengeance, .mss-slot.filled.theme-vengeance, .ar-themed.theme-vengeance { border-color: #fb7185; background: linear-gradient(105deg, #450a0a, #b91c1c 58%, #e11d48); }
+.cp-slot-card.filled.theme-sideline, .mss-slot.filled.theme-sideline, .ar-themed.theme-sideline { border-color: #a3e635; background: linear-gradient(105deg, #042f2e, #0d9488 58%, #84cc16); }
+.cp-slot-card.filled.theme-anchor, .mss-slot.filled.theme-anchor, .ar-themed.theme-anchor { border-color: #60a5fa; background: linear-gradient(105deg, #0f172a, #1e3a8a 58%, #3b82f6); }
+.cp-slot-card.filled.theme-titan, .mss-slot.filled.theme-titan, .ar-themed.theme-titan { border-color: #fbbf24; background: linear-gradient(105deg, #292524, #92400e 58%, #d97706); }
+.cp-slot-card.filled.theme-feather, .mss-slot.filled.theme-feather, .ar-themed.theme-feather { border-color: #bae6fd; background: linear-gradient(105deg, #0c4a6e, #0284c7 58%, #38bdf8); }
+.cp-slot-card.filled.theme-breaker, .mss-slot.filled.theme-breaker, .ar-themed.theme-breaker { border-color: #fb923c; background: linear-gradient(105deg, #431407, #c2410c 58%, #f43f5e); }
+.cp-slot-card.filled.theme-executioner, .mss-slot.filled.theme-executioner, .ar-themed.theme-executioner { border-color: #f43f5e; background: linear-gradient(105deg, #09090b, #7f1d1d 58%, #e11d48); }
+.cp-slot-card.filled.theme-counter, .mss-slot.filled.theme-counter, .ar-themed.theme-counter { border-color: #34d399; background: linear-gradient(105deg, #1e3a8a, #4f46e5 58%, #10b981); }
+.cp-slot-card.filled.theme-combo, .mss-slot.filled.theme-combo, .ar-themed.theme-combo { border-color: #facc15; background: linear-gradient(105deg, #3b0764, #db2777 58%, #eab308); }
+.cp-slot-card.filled.theme-duelist, .mss-slot.filled.theme-duelist, .ar-themed.theme-duelist { border-color: #fbbf24; background: linear-gradient(105deg, #2e1065, #9f1239 58%, #f59e0b); }
+.cp-slot-card.filled.theme-meteor, .mss-slot.filled.theme-meteor, .ar-themed.theme-meteor { border-color: #fde047; background: linear-gradient(105deg, #450a0a, #dc2626 58%, #f59e0b); }
+.cp-slot-card.filled.theme-windwalk, .mss-slot.filled.theme-windwalk, .ar-themed.theme-windwalk { border-color: #5eead4; background: linear-gradient(105deg, #064e3b, #0d9488 58%, #38bdf8); }
+.cp-slot-card.filled.theme-magnet, .mss-slot.filled.theme-magnet, .ar-themed.theme-magnet { border-color: #f472b6; background: linear-gradient(105deg, #172554, #6d28d9 58%, #e11d48); }
+.cp-slot-card.filled.theme-frost, .mss-slot.filled.theme-frost, .ar-themed.theme-frost { border-color: #bae6fd; background: linear-gradient(105deg, #082f49, #0284c7 58%, #7dd3fc); }
+.cp-slot-card.filled.theme-inferno, .mss-slot.filled.theme-inferno, .ar-themed.theme-inferno { border-color: #fb923c; background: linear-gradient(105deg, #2a0404, #991b1b 58%, #ea580c); }
+.cp-slot-card.filled.theme-pulse, .mss-slot.filled.theme-pulse, .ar-themed.theme-pulse { border-color: #6ee7b7; background: linear-gradient(105deg, #064e3b, #059669 58%, #0284c7); }
+.cp-slot-card.filled.theme-shadow, .mss-slot.filled.theme-shadow, .ar-themed.theme-shadow { border-color: #a855f7; background: linear-gradient(105deg, #090d1f, #3730a3 58%, #7c3aed); }
+.cp-slot-card.filled.theme-lockon, .mss-slot.filled.theme-lockon, .ar-themed.theme-lockon { border-color: #bef264; background: linear-gradient(105deg, #052e16, #16a34a 58%, #84cc16); }
+.cp-slot-card.filled.theme-shatter, .mss-slot.filled.theme-shatter, .ar-themed.theme-shatter { border-color: #fb923c; background: linear-gradient(105deg, #2e1065, #be185d 58%, #ea580c); }
+.cp-slot-card.filled.theme-eclipse, .mss-slot.filled.theme-eclipse, .ar-themed.theme-eclipse { border-color: #f59e0b; background: linear-gradient(105deg, #09090b, #4c1d95 58%, #d97706); }
+.cp-slot-card.filled.theme-encore, .mss-slot.filled.theme-encore, .ar-themed.theme-encore { border-color: #fde047; background: linear-gradient(105deg, #083344, #0891b2 58%, #eab308); }
+.cp-slot-card.filled.theme-tempest, .mss-slot.filled.theme-tempest, .ar-themed.theme-tempest { border-color: #fb923c; background: linear-gradient(105deg, #0f172a, #0284c7 58%, #ea580c); }
+.cp-slot-card.filled.theme-sanctuary, .mss-slot.filled.theme-sanctuary, .ar-themed.theme-sanctuary { border-color: #fef08a; background: linear-gradient(105deg, #042f2e, #059669 58%, #eab308); }
+.cp-slot-card.filled.theme-roulette, .mss-slot.filled.theme-roulette, .ar-themed.theme-roulette { border-color: #facc15; background: linear-gradient(105deg, #4a044e, #be123c 58%, #eab308); }
+.cp-slot-card.filled.theme-overdrive, .mss-slot.filled.theme-overdrive, .ar-themed.theme-overdrive { border-color: #38bdf8; background: linear-gradient(105deg, #17153b, #be123c 58%, #0284c7); }
 .cps-num {
   width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center;
   background: #f1ecff; color: #7c4dff; font: 900 13px/1 var(--font-display);

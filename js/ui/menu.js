@@ -6,10 +6,10 @@ import {
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
   ONLINE_BOT_DIFFS, getOnlineBotDifficulty,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=38';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=5';
+} from '../config.js?v=39';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=6';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=35';
+import { t, applyLang, getLang } from './i18n.js?v=36';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
@@ -181,6 +181,36 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'sacrifice': return `${t('最高')}+40%`;
       case 'vortex':    return `${t('吸體')}+20`;
       case 'zen':       return `${t('控制')}+45%`;
+      case 'ace':       return `${t('發球')}+24%`;
+      case 'marathon':  return `${t('長戰')}+45%`;
+      case 'sniper':    return `${t('站穩')}+38%`;
+      case 'phantom':   return `${t('疾跑')}+26%`;
+      case 'streak':    return `${t('連勝')}+24%`;
+      case 'vengeance': return `${t('失分')}+26%`;
+      case 'sideline':  return `${t('邊線')}+34%`;
+      case 'anchor':    return `${t('中場')}+15%`;
+      case 'titan':     return `${t('高體')}+35%`;
+      case 'feather':   return `${t('耐力')}+38%`;
+      case 'breaker':   return `${t('破防')}+22%`;
+      case 'executioner':return `${t('斬殺')}+26%`;
+      case 'counter':   return `${t('反擊')}+30%`;
+      case 'combo':     return `${t('連完美')}+28%`;
+      case 'duelist':   return `${t('決勝')}+20%`;
+      case 'meteor':    return `${t('力量')}+48%`;
+      case 'windwalk':  return `${t('耐力')}+80%`;
+      case 'magnet':    return `${t('反應')}+52%`;
+      case 'frost':     return `${t('減速')}-24%`;
+      case 'inferno':   return `${t('灼燒')}-7/s`;
+      case 'pulse':     return `${t('全隊')}+22`;
+      case 'shadow':    return t('回中瞬移');
+      case 'lockon':    return `${t('下拍')}+75%`;
+      case 'shatter':   return `${t('削體')}-18`;
+      case 'eclipse':   return `${t('壓制')}-16%`;
+      case 'encore':    return `${t('冷卻')}-20s`;
+      case 'tempest':   return `${t('力速')}+34%`;
+      case 'sanctuary': return `${t('回體')}+6/s`;
+      case 'roulette':  return `${t('最高')}+42%`;
+      case 'overdrive': return `${t('全屬')}+30%`;
       default:          return '';
     }
   }
@@ -226,6 +256,36 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'sacrifice': return `${t('主動')} · ${t('獻祭全屬')} +26%+`;
       case 'vortex':    return `${t('主動')} · ${t('吸取體力')} 20`;
       case 'zen':       return `${t('主動')} · ${t('止水回體')} / 6s`;
+      case 'ace':       return `${t('被動')} · ${t('發球局')} +24%`;
+      case 'marathon':  return `${t('被動')} · ${t('6s 後耐力')} +45%`;
+      case 'sniper':    return `${t('被動')} · ${t('站穩控制')} +38%`;
+      case 'phantom':   return `${t('被動')} · ${t('高速反應')} +26%`;
+      case 'streak':    return `${t('被動')} · ${t('連勝')} +6%/分`;
+      case 'vengeance': return `${t('被動')} · ${t('失分反撲')} +26%`;
+      case 'sideline':  return `${t('被動')} · ${t('邊線控制')} +34%`;
+      case 'anchor':    return `${t('被動')} · ${t('中場全屬')} +15%`;
+      case 'titan':     return `${t('被動')} · ${t('高體力')} +30%`;
+      case 'feather':   return `${t('被動')} · ${t('耐力')} +38% · ${t('回體')}15`;
+      case 'breaker':   return `${t('被動')} · ${t('高體對手')} +22%`;
+      case 'executioner':return `${t('被動')} · ${t('低體追擊')} +26%`;
+      case 'counter':   return `${t('被動')} · ${t('接重球反擊')} +30%`;
+      case 'combo':     return `${t('被動')} · ${t('連續完美')} +28%`;
+      case 'duelist':   return `${t('被動')} · ${t('決勝期全屬')} +20%`;
+      case 'meteor':    return `${t('主動')} · ${t('力量')} +48% / 5s`;
+      case 'windwalk':  return `${t('主動')} · ${t('速/耐爆發')} / 6s`;
+      case 'magnet':    return `${t('主動')} · ${t('反應')} +52% / 6s`;
+      case 'frost':     return `${t('主動')} · ${t('霜域減速')} / 5s`;
+      case 'inferno':   return `${t('主動')} · ${t('全場灼燒')} / 5s`;
+      case 'pulse':     return `${t('主動')} · ${t('全隊回體')} +22`;
+      case 'shadow':    return `${t('主動')} · ${t('回中瞬移')} / 4s`;
+      case 'lockon':    return `${t('主動')} · ${t('下拍控制')} +75%`;
+      case 'shatter':   return `${t('主動')} · ${t('削體壓制')} / 5s`;
+      case 'eclipse':   return `${t('主動')} · ${t('日蝕全壓')} / 5s`;
+      case 'encore':    return `${t('主動')} · ${t('減冷卻')} 20s`;
+      case 'tempest':   return `${t('主動')} · ${t('力/速')} +34% / 6s`;
+      case 'sanctuary': return `${t('主動')} · ${t('聖域回體')} / 6s`;
+      case 'roulette':  return `${t('主動')} · ${t('轉盤')} -16%~+42%`;
+      case 'overdrive': return `${t('主動')} · ${t('過載時滯')} / 5s`;
       default:          return '';
     }
   }
@@ -274,6 +334,36 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'sacrifice': return `${pt}；${t('開啟立即獻祭當前')} <b>50%</b> ${t('體力（至少保留 5）')}`;
       case 'vortex':    return `${pt}；${t('期間自身控制')} <b>-18%</b>`;
       case 'zen':       return `${pt}；${t('期間速度')} <b>-12%</b>、${t('力量')} <b>-12%</b>`;
+      case 'ace':       return `${pt}；${t('耐力')} <b>-10${SP_IC}</b>`;
+      case 'marathon':  return `${pt}；${t('回合前 6 秒速度')} <b>-10%</b>`;
+      case 'sniper':    return `${pt}；${t('速度')} <b>-15${SP_IC}</b>`;
+      case 'phantom':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>`;
+      case 'streak':    return `${pt}；${t('失分時連勝歸零且下回合全屬性')} <b>-8%</b>`;
+      case 'vengeance': return `${pt}；${t('得分後的下一回合力量')} <b>-8%</b>`;
+      case 'sideline':  return `${pt}；${t('站中路（|x| < 1.1m）力量')} <b>-10%</b>`;
+      case 'anchor':    return `${pt}；${t('偏離中路（|x| > 1.9m）控制')} <b>-12%</b>`;
+      case 'titan':     return `${pt}；${t('速度')} <b>-25${SP_IC}</b>、${t('反應')} <b>-10${SP_IC}</b>`;
+      case 'feather':   return `${pt}；${t('力量')} <b>-20${SP_IC}</b>、${t('控制')} <b>-10${SP_IC}</b>`;
+      case 'breaker':   return `${pt}；${t('對手體力低於 50 時自身力量')} <b>-8%</b>`;
+      case 'executioner':return `${pt}；${t('對手體力高於 65 時自身速度')} <b>-8%</b>`;
+      case 'counter':   return `${pt}；${t('耐力')} <b>-15${SP_IC}</b>`;
+      case 'combo':     return `${pt}；${t('打出 EARLY／LATE 連擊歸零並扣')} <b>4</b> ${t('體力')}`;
+      case 'duelist':   return `${pt}；${t('控制')} <b>-10${SP_IC}</b>`;
+      case 'meteor':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>，${t('結束後虛弱 3 秒速度')} <b>-15%</b>`;
+      case 'windwalk':  return `${pt}；${t('期間力量')} <b>-15%</b>`;
+      case 'magnet':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>，${t('期間速度')} <b>-10%</b>`;
+      case 'frost':     return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>，${t('期間自身控制')} <b>-12%</b>`;
+      case 'inferno':   return `${pt}；${t('期間每秒消耗自身體力')} <b>${card.staminaPerSec}</b>`;
+      case 'pulse':     return `${pt}；${t('期間力量')} <b>-12%</b>`;
+      case 'shadow':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'lockon':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>${t('（6 秒內未擊球失效）')}`;
+      case 'shatter':   return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>，${t('期間自身耐力')} <b>-15%</b>`;
+      case 'eclipse':   return `${pt}；${t('期間自身速度')} <b>-12%</b>、${t('反應')} <b>-10%</b>`;
+      case 'encore':    return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
+      case 'tempest':   return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>，${t('期間控制')} <b>-22%</b>`;
+      case 'sanctuary': return `${pt}；${t('期間力量')} <b>-18%</b>`;
+      case 'roulette':  return `${pt}；${t('有')} <b>30%</b> ${t('機率轉到反噬（6 秒全屬性 -16%）')}`;
+      case 'overdrive': return `${pt}；${t('結束後疲勞 4 秒：速度')} <b>-18%</b>、${t('耐力')} <b>-25%</b>`;
       default:          return pt;
     }
   }
@@ -319,6 +409,36 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'sacrifice': return `${t('全屬性')} <b>+26%</b>${t('（每獻祭 10 體力額外 +3%，最高 +40%），持續')} <b>5</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
       case 'vortex':    return `${t('立即吸取對手')} <b>20</b> ${t('體力回復自身，並於')} <b>5</b> ${t('秒內速度')} <b>+18%</b>，${t('冷卻')} <b>26</b> ${t('秒')}`;
       case 'zen':       return `${t('耐力')} <b>+65%</b>${t('、每秒回復')} <b>4</b> ${t('體力，反應')} <b>+38%</b>、${t('控制')} <b>+45%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'ace':       return `${t('我方發球回合（含首拍）全屬性')} <b>+24%</b>，${t('發球直接得分額外回復')} <b>20</b> ${t('體力')}`;
+      case 'marathon':  return `${t('同回合對打滿 6 秒起耐力')} <b>+45%</b>、${t('速度')} <b>+16%</b>、${t('反應')} <b>+16%</b>，${t('且每秒回復')} <b>2.5</b> ${t('體力')}`;
+      case 'sniper':    return `${t('雙腳站穩（移速 < 1.4）時控制')} <b>+38%</b>、${t('力量')} <b>+18%</b>`;
+      case 'phantom':   return `${t('高速移動（移速 > 3.6）時速度')} <b>+18%</b>、${t('反應')} <b>+26%</b>、${t('控制')} <b>+14%</b>`;
+      case 'streak':    return `${t('每連續得分 1 分全屬性')} <b>+6%</b>${t('（最高 4 連勝 +24%）')}`;
+      case 'vengeance': return `${t('失分後的下一回合力量')} <b>+26%</b>、${t('速度')} <b>+18%</b>、${t('反應')} <b>+16%</b>`;
+      case 'sideline':  return `${t('靠近左右邊線（|x| ≥ 1.35m）時控制')} <b>+34%</b>、${t('反應')} <b>+22%</b>、${t('速度')} <b>+12%</b>`;
+      case 'anchor':    return `${t('穩守中場核心區時全屬性')} <b>+15%</b>`;
+      case 'titan':     return `${t('體力達 55 以上時力量')} <b>+30%</b>、${t('耐力')} <b>+35%</b>`;
+      case 'feather':   return `${t('耐力')} <b>+38%</b>、${t('速度')} <b>+18%</b>，${t('且每回合開球額外回復')} <b>15</b> ${t('體力')}`;
+      case 'breaker':   return `${t('對手體力 ≥ 60 時力量')} <b>+22%</b>、${t('速度')} <b>+12%</b>，${t('每次擊球額外削去對手')} <b>4</b> ${t('體力')}`;
+      case 'executioner':return `${t('對手體力 ≤ 45 或力竭時力量')} <b>+26%</b>、${t('速度')} <b>+20%</b>、${t('控制')} <b>+18%</b>`;
+      case 'counter':   return `${t('回擊對手重球（殺球／平抽）後 3.5 秒內反應')} <b>+30%</b>、${t('速度')} <b>+20%</b>、${t('力量')} <b>+20%</b>`;
+      case 'combo':     return `${t('連續打出 PERFECT（跨回合保留）每層全屬性')} <b>+7%</b>${t('（最高 4 層 +28%）')}`;
+      case 'duelist':   return `${t('任一方達 10 分（或競技場殘命 ≤ 4）時全屬性')} <b>+20%</b>，${t('每次擊球回復')} <b>3</b> ${t('體力')}`;
+      case 'meteor':    return `${t('力量爆發')} <b>+48%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'windwalk':  return `${t('解除力竭，速度')} <b>+32%</b>、${t('耐力')} <b>+80%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'magnet':    return `${t('反應')} <b>+52%</b>${t('（大幅放寬揮拍判定與救球半徑）、控制')} <b>+20%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'frost':     return `${t('凍結對手腳步：對手速度')} <b>-24%</b>、${t('反應')} <b>-16%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'inferno':   return `${t('自身力量')} <b>+28%</b>、${t('速度')} <b>+18%</b>，${t('並使對手每秒流失')} <b>7</b> ${t('體力，持續')} <b>5</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'pulse':     return `${t('己方全隊立即回復')} <b>22</b> ${t('體力並解除力竭，耐力')} <b>+35%</b>、${t('速度')} <b>+16%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;
+      case 'shadow':    return `${t('瞬間回歸最佳中場站位，並於')} <b>4</b> ${t('秒內速度')} <b>+30%</b>、${t('力量')} <b>+22%</b>，${t('冷卻')} <b>20</b> ${t('秒')}`;
+      case 'lockon':    return `${t('下一記擊球控制')} <b>+75%</b>、${t('反應')} <b>+40%</b>${t('（擊球後結束），持續')} <b>6</b> ${t('秒、冷卻')} <b>18</b> ${t('秒')}`;
+      case 'shatter':   return `${t('立即削去對手')} <b>18</b> ${t('體力，並壓制對手力量')} <b>-22%</b>、${t('控制')} <b>-22%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>26</b> ${t('秒')}`;
+      case 'eclipse':   return `${t('隱匿落點並壓制對手全屬性')} <b>-16%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'encore':    return `${t('立即縮短其他技能冷卻')} <b>20</b> ${t('秒，且')} <b>4</b> ${t('秒內反應')} <b>+22%</b>，${t('冷卻')} <b>36</b> ${t('秒')}`;
+      case 'tempest':   return `${t('力量')} <b>+34%</b>、${t('速度')} <b>+30%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>25</b> ${t('秒')}`;
+      case 'sanctuary': return `${t('解除力竭、每秒回復')} <b>6</b> ${t('體力，耐力')} <b>+55%</b>、${t('反應')} <b>+28%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>28</b> ${t('秒')}`;
+      case 'roulette':  return `${t('隨機轉盤：')}<b>45%</b> ${t('全屬性')} <b>+28%</b>、<b>25%</b> ${t('頭獎全屬性')} <b>+42%</b> ${t('並回體')} <b>25</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
+      case 'overdrive': return `${t('立即回復')} <b>20</b> ${t('體力，')}<b>5</b> ${t('秒內全屬性')} <b>+30%</b> ${t('並使羽球減速至')} <b>82%</b>，${t('冷卻')} <b>34</b> ${t('秒')}`;
       default:          return '';
     }
   }

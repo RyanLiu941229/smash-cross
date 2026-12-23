@@ -349,6 +349,127 @@ export const SKILL_CARDS = [
     id: 'zen', name: '止水', en: 'ZEN', kind: 'active', theme: 'zen', icon: 'zen',
     pointCost: 20, regenPerSec: 4, boost: { stamina: 0.65, react: 0.38, aim: 0.45, speed: -0.12, power: -0.12 }, duration: 6, cooldown: 26,
   },
+  // ---------- 新增 30 張技能卡（15 被動 + 15 主動，擴充至 70 張） ----------
+  {
+    id: 'ace', name: '發球王', en: 'ACE', kind: 'passive', theme: 'ace', icon: 'ace',
+    pointCost: 10, statDelta: { stamina: -10 }, serveBoost: 0.24, serveScoreHeal: 20,
+  },
+  {
+    id: 'marathon', name: '長征', en: 'MARATHON', kind: 'passive', theme: 'marathon', icon: 'marathon',
+    pointCost: 15, lateTime: 6, earlySpeedPenalty: -0.10, lateBoost: { stamina: 0.45, speed: 0.16, react: 0.16 }, lateRegen: 2.5,
+  },
+  {
+    id: 'sniper', name: '狙擊', en: 'SNIPER', kind: 'passive', theme: 'sniper', icon: 'sniper',
+    pointCost: 15, statDelta: { speed: -15 }, stillSpeed: 1.4, stillBoost: { aim: 0.38, power: 0.18 },
+  },
+  {
+    id: 'phantom', name: '魅影', en: 'PHANTOM', kind: 'passive', theme: 'phantom', icon: 'phantom',
+    pointCost: 15, statDelta: { power: -20 }, fastSpeed: 3.6, fastBoost: { speed: 0.18, react: 0.26, aim: 0.14 },
+  },
+  {
+    id: 'streak', name: '連勝', en: 'STREAK', kind: 'passive', theme: 'streak', icon: 'streak',
+    pointCost: 20, perStreak: 0.06, maxBoost: 0.24, brokenPenalty: -0.08,
+  },
+  {
+    id: 'vengeance', name: '復仇', en: 'VENGEANCE', kind: 'passive', theme: 'vengeance', icon: 'vengeance',
+    pointCost: 15, afterWinPenalty: -0.08, revengeBoost: { power: 0.26, speed: 0.18, react: 0.16 },
+  },
+  {
+    id: 'sideline', name: '邊線', en: 'SIDELINE', kind: 'passive', theme: 'sideline', icon: 'sideline',
+    pointCost: 10, edgeDist: 1.35, midDist: 1.1, midPenalty: -0.10, edgeBoost: { aim: 0.34, react: 0.22, speed: 0.12 },
+  },
+  {
+    id: 'anchor', name: '中樞', en: 'ANCHOR', kind: 'passive', theme: 'anchor', icon: 'anchor',
+    pointCost: 10, centerX: 1.2, wideX: 1.9, zMin: 2.5, zMax: 4.6, anchorBoost: 0.15, widePenalty: -0.12,
+  },
+  {
+    id: 'titan', name: '巨像', en: 'TITAN', kind: 'passive', theme: 'titan', icon: 'titan',
+    pointCost: 15, statDelta: { speed: -25, react: -10 }, threshold: 55, highBoost: { power: 0.30, stamina: 0.35 },
+  },
+  {
+    id: 'feather', name: '羽翼', en: 'FEATHER', kind: 'passive', theme: 'feather', icon: 'feather',
+    pointCost: 15, statDelta: { power: -20, aim: -10 }, boost: { stamina: 0.38, speed: 0.18 }, pointHeal: 15,
+  },
+  {
+    id: 'breaker', name: '破盾', en: 'BREAKER', kind: 'passive', theme: 'breaker', icon: 'breaker',
+    pointCost: 15, oppHigh: 60, oppLow: 50, lowOppPenalty: -0.08, breakBoost: { power: 0.22, speed: 0.12 }, extraDrain: 4,
+  },
+  {
+    id: 'executioner', name: '斬殺', en: 'EXECUTIONER', kind: 'passive', theme: 'executioner', icon: 'executioner',
+    pointCost: 15, oppLow: 45, oppHigh: 65, highOppPenalty: -0.08, execBoost: { power: 0.26, speed: 0.20, aim: 0.18 },
+  },
+  {
+    id: 'counter', name: '截擊', en: 'COUNTER', kind: 'passive', theme: 'counter', icon: 'counter',
+    pointCost: 15, statDelta: { stamina: -15 }, counterDuration: 3.5, counterBoost: { react: 0.30, speed: 0.20, power: 0.20 },
+  },
+  {
+    id: 'combo', name: '連環', en: 'COMBO', kind: 'passive', theme: 'combo', icon: 'combo',
+    pointCost: 15, perPerfect: 0.07, maxStacks: 4, breakCost: 4,
+  },
+  {
+    id: 'duelist', name: '決鬥', en: 'DUELIST', kind: 'passive', theme: 'duelist', icon: 'duelist',
+    pointCost: 15, statDelta: { aim: -10 }, lateScore: 10, lateLives: 4, duelBoost: 0.20, hitHeal: 3,
+  },
+  {
+    id: 'meteor', name: '流星', en: 'METEOR', kind: 'active', theme: 'meteor', icon: 'meteor',
+    pointCost: 25, staminaCost: 22, boost: { power: 0.48 }, duration: 5, afterDuration: 3, afterBoost: { speed: -0.15 }, cooldown: 28,
+  },
+  {
+    id: 'windwalk', name: '疾風', en: 'WINDWALK', kind: 'active', theme: 'windwalk', icon: 'windwalk',
+    pointCost: 20, clearExhaust: true, boost: { speed: 0.32, stamina: 0.80, power: -0.15 }, duration: 6, cooldown: 22,
+  },
+  {
+    id: 'magnet', name: '引力', en: 'MAGNET', kind: 'active', theme: 'magnet', icon: 'magnet',
+    pointCost: 20, staminaCost: 16, boost: { react: 0.52, aim: 0.20, speed: -0.10 }, duration: 6, cooldown: 24,
+  },
+  {
+    id: 'frost', name: '霜域', en: 'FROST', kind: 'active', theme: 'frost', icon: 'frost',
+    pointCost: 25, staminaCost: 18, boost: { aim: -0.12 }, enemyDebuff: { speed: -0.24, react: -0.16 }, duration: 5, cooldown: 26,
+  },
+  {
+    id: 'inferno', name: '煉獄', en: 'INFERNO', kind: 'active', theme: 'inferno', icon: 'inferno',
+    pointCost: 25, staminaPerSec: 6, enemyDrainPerSec: 7, boost: { power: 0.28, speed: 0.18 }, duration: 5, cooldown: 28,
+  },
+  {
+    id: 'pulse', name: '脈衝', en: 'PULSE', kind: 'active', theme: 'pulse', icon: 'pulse',
+    pointCost: 20, teamHeal: 22, boost: { stamina: 0.35, speed: 0.16, power: -0.12 }, duration: 5, cooldown: 24,
+  },
+  {
+    id: 'shadow', name: '影襲', en: 'SHADOW', kind: 'active', theme: 'shadow', icon: 'shadow',
+    pointCost: 25, staminaCost: 20, recenter: true, boost: { speed: 0.30, power: 0.22 }, duration: 4, cooldown: 20,
+  },
+  {
+    id: 'lockon', name: '鎖定', en: 'LOCKON', kind: 'active', theme: 'lockon', icon: 'lockon',
+    pointCost: 20, staminaCost: 14, oneShot: true, boost: { aim: 0.75, react: 0.40 }, duration: 6, cooldown: 18,
+  },
+  {
+    id: 'shatter', name: '碎甲', en: 'SHATTER', kind: 'active', theme: 'shatter', icon: 'shatter',
+    pointCost: 25, staminaCost: 18, enemyFlatDrain: 18, boost: { stamina: -0.15 }, enemyDebuff: { power: -0.22, aim: -0.22 }, duration: 5, cooldown: 26,
+  },
+  {
+    id: 'eclipse', name: '日蝕', en: 'ECLIPSE', kind: 'active', theme: 'eclipse', icon: 'eclipse',
+    pointCost: 25, hideLanding: true, boost: { speed: -0.12, react: -0.10 }, enemyDebuff: { all: -0.16 }, duration: 5, cooldown: 28,
+  },
+  {
+    id: 'encore', name: '安可', en: 'ENCORE', kind: 'active', theme: 'encore', icon: 'encore',
+    pointCost: 20, staminaCost: 28, cdReduce: 20, boost: { react: 0.22 }, duration: 4, cooldown: 36,
+  },
+  {
+    id: 'tempest', name: '暴風', en: 'TEMPEST', kind: 'active', theme: 'tempest', icon: 'tempest',
+    pointCost: 25, staminaCost: 18, boost: { power: 0.34, speed: 0.30, aim: -0.22 }, duration: 6, cooldown: 25,
+  },
+  {
+    id: 'sanctuary', name: '聖域', en: 'SANCTUARY', kind: 'active', theme: 'sanctuary', icon: 'sanctuary',
+    pointCost: 20, clearExhaust: true, regenPerSec: 6, boost: { stamina: 0.55, react: 0.28, power: -0.18 }, duration: 6, cooldown: 28,
+  },
+  {
+    id: 'roulette', name: '輪盤', en: 'ROULETTE', kind: 'active', theme: 'roulette', icon: 'roulette',
+    pointCost: 15, roulette: true, badChance: 0.30, jackpotChance: 0.25, badBoost: -0.16, goodBoost: 0.28, jackpotBoost: 0.42, jackpotHeal: 25, duration: 6, cooldown: 22,
+  },
+  {
+    id: 'overdrive', name: '過載', en: 'OVERDRIVE', kind: 'active', theme: 'overdrive', icon: 'overdrive',
+    pointCost: 25, healStamina: 20, timeScale: 0.82, boost: { all: 0.30 }, duration: 5, afterDuration: 4, afterBoost: { speed: -0.18, stamina: -0.25 }, cooldown: 34,
+  },
 ];
 export const getSkillCard = (id) => SKILL_CARDS.find((c) => c.id === id) || null;
 

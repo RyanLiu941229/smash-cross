@@ -9,9 +9,9 @@ import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
-} from '../config.js?v=38';
+} from '../config.js?v=39';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=35';
+import { t } from '../ui/i18n.js?v=36';
 import { AutoMover, touchShot } from './mobile.js?v=34';
 
 const DT = 1 / 120;
@@ -262,6 +262,9 @@ export class Match {
         card, hits: 0, unlocked: false, rallyHits: 0, buffTimer: 0,
         lowState: false, nearNet: false, inAir: false, backCourt: false,
         usedRally: false, roll: 0, enemyActive: false,
+        stillState: false, fastState: false, edgeState: 0, anchorState: 0,
+        highStam: true, oppState: 0, streak: 0, lostLast: false, wonLast: false,
+        perfectStacks: 0, marathonOn: false, duelOn: false,
       };
     });
 
@@ -441,6 +444,12 @@ export class Match {
     return (this.skillSlots?.[who] || []).some((st) => st?.card?.id === id && st.card.kind === 'passive');
   }
 
+  shuttleTimeScale() {
+    if (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) return 0.70;
+    if (this.hasTeamSkillOn('me', 'overdrive') || this.hasTeamSkillOn('cpu', 'overdrive')) return 0.82;
+    return 1;
+  }
+
   collectSkillBoost(who) {
     const boost = { all: 0, stamina: 0, react: 0, speed: 0, power: 0, aim: 0 };
     const addMap = (m) => { if (!m) return; for (const k in m) boost[k] = (boost[k] || 0) + m[k]; };
@@ -490,11 +499,47 @@ export class Match {
           const h = st.rallyHits || 0;
           if (h < c.earlyHits) addMap(c.earlyBoost);
           else if (h >= c.lateFrom) boost.all += c.latePenalty;
+        } else if (c.id === 'ace') {
+          if (teamOf(this.server) === myTeam && (this.rally || 0) <= 1) boost.all += c.serveBoost;
+        } else if (c.id === 'marathon') {
+          if (st.marathonOn) addMap(c.lateBoost);
+          else if (this.state === 'rally') boost.speed += c.earlySpeedPenalty;
+        } else if (c.id === 'sniper' && st.stillState) {
+          addMap(c.stillBoost);
+        } else if (c.id === 'phantom' && st.fastState) {
+          addMap(c.fastBoost);
+        } else if (c.id === 'streak') {
+          if (st.streak > 0) boost.all += Math.min(c.maxBoost, st.streak * c.perStreak);
+          else if (st.lostLast) boost.all += c.brokenPenalty;
+        } else if (c.id === 'vengeance') {
+          if (st.lostLast) addMap(c.revengeBoost);
+          else if (st.wonLast) boost.power += c.afterWinPenalty;
+        } else if (c.id === 'sideline') {
+          if (st.edgeState === 1) addMap(c.edgeBoost);
+          else if (st.edgeState === -1) boost.power += c.midPenalty;
+        } else if (c.id === 'anchor') {
+          if (st.anchorState === 1) boost.all += c.anchorBoost;
+          else if (st.anchorState === -1) boost.aim += c.widePenalty;
+        } else if (c.id === 'titan' && st.highStam) {
+          addMap(c.highBoost);
+        } else if (c.id === 'breaker') {
+          if (st.oppState === 1) addMap(c.breakBoost);
+          else if (st.oppState === -1) boost.power += c.lowOppPenalty;
+        } else if (c.id === 'executioner') {
+          if (st.oppState === 1) addMap(c.execBoost);
+          else if (st.oppState === -1) boost.speed += c.highOppPenalty;
+        } else if (c.id === 'counter' && st.buffTimer > 0) {
+          addMap(c.counterBoost);
+        } else if (c.id === 'combo' && st.perfectStacks > 0) {
+          boost.all += Math.min(c.maxStacks, st.perfectStacks) * c.perPerfect;
+        } else if (c.id === 'duelist' && st.duelOn) {
+          boost.all += c.duelBoost;
         }
       } else {
         if (st.active > 0) {
           if (c.boost) addMap(c.boost);
           if (c.id === 'sacrifice') boost.all += (st.dynamicBoost || c.baseBoost);
+          if (c.id === 'roulette') boost.all += (st.dynamicBoost || 0);
         }
         if (st.after > 0 && c.afterBoost) addMap(c.afterBoost);
       }
@@ -563,6 +608,24 @@ export class Match {
       case 'sacrifice': return `${t('全屬性')} +${Math.round((st?.dynamicBoost || card.baseBoost) * 100)}%`;
       case 'vortex':    return `${t('吸體')} ${card.siphonStamina}`;
       case 'zen':       return `${t('控制')} +45%`;
+      case 'meteor':    return `${t('力量')} +48%`;
+      case 'windwalk':  return `${t('速度')} +32%`;
+      case 'magnet':    return `${t('反應')} +52%`;
+      case 'frost':     return `${t('對手速度')} -24%`;
+      case 'inferno':   return `${t('全場灼燒')}`;
+      case 'pulse':     return `${t('全隊回體')} +${card.teamHeal}`;
+      case 'shadow':    return t('回中瞬移');
+      case 'lockon':    return `${t('下拍控制')} +75%`;
+      case 'shatter':   return `${t('削體')} ${card.enemyFlatDrain}`;
+      case 'eclipse':   return `${t('對手全屬')} -16%`;
+      case 'encore':    return `${t('冷卻')} -${card.cdReduce}s`;
+      case 'tempest':   return `${t('力/速')} +34%`;
+      case 'sanctuary': return `${t('耐力')} +55%`;
+      case 'roulette': {
+        const pct = Math.round((st?.dynamicBoost || 0) * 100);
+        return `${t('全屬性')} ${pct >= 0 ? '+' : ''}${pct}%`;
+      }
+      case 'overdrive': return `${t('全屬性')} +30%`;
       default:          return '';
     }
   }
@@ -572,7 +635,7 @@ export class Match {
     return opps.reduce((best, a) => (this.stamina[a] > this.stamina[best] ? a : best), opps[0]);
   }
 
-  tryActivateSkill(who, idx, fromNet = false) {
+  tryActivateSkill(who, idx, fromNet = false, netRoll = null) {
     if (!this.active || (this.paused && !fromNet)) return false;
     const st = this.skillSlots[who]?.[idx];
     if (!st || st.card.kind !== 'active' || st.active > 0 || st.after > 0 || st.cd > 0) return false;
@@ -586,9 +649,16 @@ export class Match {
     if (c.capStaminaBefore !== undefined) {
       this.stamina[who] = Math.min(this.stamina[who], c.capStaminaBefore);
     }
+    if (c.clearExhaust) this.exhausted[who] = false;
     if (c.healStamina) {
       this.addStamina(who, c.healStamina);
       this.exhausted[who] = false;
+    }
+    if (c.teamHeal) {
+      for (const m of this.teamMembers(myTeam)) {
+        this.addStamina(m, c.teamHeal);
+        this.exhausted[m] = false;
+      }
     }
     if (c.sacrificeFrac) {
       const cur = this.stamina[who];
@@ -596,11 +666,28 @@ export class Match {
       this.addStamina(who, -lost);
       st.dynamicBoost = c.baseBoost + Math.min(c.maxExtra, Math.floor(lost / 10) * c.perTenStam);
     }
+    if (c.roulette) {
+      if (fromNet && Number.isFinite(netRoll)) {
+        st.dynamicBoost = netRoll;
+      } else {
+        const r = Math.random();
+        st.dynamicBoost = r < c.badChance ? c.badBoost : (r < c.badChance + c.jackpotChance ? c.jackpotBoost : c.goodBoost);
+      }
+      if (st.dynamicBoost >= c.jackpotBoost && c.jackpotHeal) {
+        this.addStamina(who, c.jackpotHeal);
+        this.exhausted[who] = false;
+      }
+    }
     if (c.siphonStamina) {
       const targetOpp = this.pickSiphonTarget(who);
       const stolen = Math.min(this.stamina[targetOpp], c.siphonStamina);
       this.addStamina(targetOpp, -stolen);
       this.addStamina(who, stolen);
+    }
+    if (c.enemyFlatDrain) {
+      const opps = this.teamMembers(oppTeam);
+      const share = c.enemyFlatDrain / opps.length;
+      for (const o of opps) this.addStamina(o, -share);
     }
     if (c.cdReduce) {
       for (const otherSt of this.skillSlots[who] || []) {
@@ -609,11 +696,11 @@ export class Match {
         }
       }
     }
-    if (c.id === 'blink') {
+    if (c.id === 'blink' || c.recenter) {
       const sSign = sideSign(who);
       const lim = this.limits();
-      let tx = 0, tz = sSign * 3.1;
-      if (this.flight && teamOf(this.lastHitter) !== myTeam) {
+      let tx = 0, tz = sSign * (c.recenter ? 3.55 : 3.1);
+      if (c.id === 'blink' && this.flight && teamOf(this.lastHitter) !== myTeam) {
         const pred = predictAtHeight(this.pos, this.vel, 1.0);
         if (pred && Math.sign(pred.z) === sSign) {
           tx = pred.x;
@@ -662,7 +749,9 @@ export class Match {
     this.updateSkillHud(who);
     this.updateHotbar(who);
     if (this.online && !fromNet && (who === 'me' || this.netBotActors.includes(who))) {
-      this.online.room.sendEvent({ t: 'skill', actorSeat: this.netActorToSeat?.[who], slot: idx });
+      const payload = { t: 'skill', actorSeat: this.netActorToSeat?.[who], slot: idx };
+      if (c.roulette) payload.roll = st.dynamicBoost;
+      this.online.room.sendEvent(payload);
     }
     return true;
   }
@@ -678,13 +767,19 @@ export class Match {
       const myTeam = teamOf(who);
       const oppTeam = otherTeam(myTeam);
       const curStam = this.stamina[who];
+      const curSpd = this.speeds[who] || 0;
+      const absX = Math.abs(this.P[who].root.position.x);
       const absZ = Math.abs(this.P[who].root.position.z);
       const airborne = this.jump[who].y > 0.05;
+      const opps = this.teamMembers(oppTeam);
+      const maxOppStam = Math.max(...opps.map((o) => this.stamina[o] ?? 100));
+      const minOppStam = Math.min(...opps.map((o) => this.stamina[o] ?? 100));
+      const oppExh = opps.some((o) => this.exhausted[o]);
       for (const st of this.skillSlots[who] || []) {
         if (!st) continue;
         const c = st.card;
         if (c.kind === 'passive') {
-          if ((c.id === 'mastery' || c.id === 'phoenix' || c.id === 'acrobat') && st.buffTimer > 0) {
+          if ((c.id === 'mastery' || c.id === 'phoenix' || c.id === 'acrobat' || c.id === 'counter') && st.buffTimer > 0) {
             st.buffTimer = Math.max(0, st.buffTimer - dt);
             if (st.buffTimer <= 0) dirty[who] = true;
           } else if (c.id === 'swallow') {
@@ -700,6 +795,36 @@ export class Match {
             if (isBack !== st.backCourt) { st.backCourt = isBack; dirty[who] = true; }
           } else if (c.id === 'mirror') {
             if (teamAnyActive[oppTeam] !== st.enemyActive) { st.enemyActive = teamAnyActive[oppTeam]; dirty[who] = true; }
+          } else if (c.id === 'marathon') {
+            const on = this.state === 'rally' && this.rallyTime >= (c.lateTime ?? 6);
+            if (on !== st.marathonOn) { st.marathonOn = on; dirty[who] = true; }
+            if (on && c.lateRegen) this.addStamina(who, c.lateRegen * dt);
+          } else if (c.id === 'sniper') {
+            const still = curSpd <= (c.stillSpeed ?? 1.4);
+            if (still !== st.stillState) { st.stillState = still; dirty[who] = true; }
+          } else if (c.id === 'phantom') {
+            const fast = curSpd >= (c.fastSpeed ?? 3.6);
+            if (fast !== st.fastState) { st.fastState = fast; dirty[who] = true; }
+          } else if (c.id === 'sideline') {
+            const es = absX >= (c.edgeDist ?? 1.35) ? 1 : (absX < (c.midDist ?? 1.1) ? -1 : 0);
+            if (es !== st.edgeState) { st.edgeState = es; dirty[who] = true; }
+          } else if (c.id === 'anchor') {
+            const as = (absX <= (c.centerX ?? 1.2) && absZ >= (c.zMin ?? 2.5) && absZ <= (c.zMax ?? 4.6))
+              ? 1 : (absX > (c.wideX ?? 1.9) ? -1 : 0);
+            if (as !== st.anchorState) { st.anchorState = as; dirty[who] = true; }
+          } else if (c.id === 'titan') {
+            const hi = curStam >= (c.threshold ?? 55);
+            if (hi !== st.highStam) { st.highStam = hi; dirty[who] = true; }
+          } else if (c.id === 'breaker') {
+            const os = maxOppStam >= (c.oppHigh ?? 60) ? 1 : (maxOppStam < (c.oppLow ?? 50) ? -1 : 0);
+            if (os !== st.oppState) { st.oppState = os; dirty[who] = true; }
+          } else if (c.id === 'executioner') {
+            const os = (minOppStam <= (c.oppLow ?? 45) || oppExh) ? 1 : (minOppStam >= (c.oppHigh ?? 65) ? -1 : 0);
+            if (os !== st.oppState) { st.oppState = os; dirty[who] = true; }
+          } else if (c.id === 'duelist') {
+            const late = Math.max(this.score?.me || 0, this.score?.cpu || 0) >= (c.lateScore ?? 10)
+              || (this.arenaLives && Math.min(this.arenaLives.me, this.arenaLives.cpu) <= (c.lateLives ?? 4));
+            if (late !== st.duelOn) { st.duelOn = late; dirty[who] = true; }
           }
           if (c.id === 'phoenix' && !st.usedRally && curStam <= (c.triggerBelow ?? 15) && this.state === 'rally') {
             st.usedRally = true;
@@ -760,12 +885,17 @@ export class Match {
           const st = slots[i];
           if (!st || st.card.kind !== 'active' || st.active > 0 || st.after > 0 || st.cd > 0) continue;
           const c = st.card;
-          if (c.id === 'revive') {
+          if (c.id === 'revive' || c.id === 'sanctuary') {
             if (curStam < 50 || curExh) { this.tryActivateSkill(who, i); break; }
             continue;
           }
-          if (c.id === 'dawn') {
-            if (curStam < 55 || curExh) { this.tryActivateSkill(who, i); break; }
+          if (c.id === 'dawn' || c.id === 'pulse') {
+            const lowMate = c.id === 'pulse' && this.doubles && this.teamMembers(myTeam).some((m) => this.stamina[m] < 55);
+            if (curStam < 55 || curExh || lowMate) { this.tryActivateSkill(who, i); break; }
+            continue;
+          }
+          if (c.id === 'windwalk') {
+            if (curExh || (curStam < 45 && ai.sprinting)) { this.tryActivateSkill(who, i); break; }
             continue;
           }
           if (c.id === 'vortex') {
@@ -785,19 +915,27 @@ export class Match {
             }
             continue;
           }
-          if (c.id === 'overclock') {
-            const hasCooling = slots.some((s) => s && s !== st && s.cd >= 8);
-            if (hasCooling && curStam >= 32) { this.tryActivateSkill(who, i); break; }
+          if (c.id === 'shadow') {
+            const r = this.P[who].root.position;
+            const dCenter = Math.hypot(r.x, r.z - sideSign(who) * 3.55);
+            if (dCenter > 2.5 && teamOf(this.lastHitter) === myTeam && curStam >= 24) { this.tryActivateSkill(who, i); break; }
+            continue;
+          }
+          if (c.id === 'overclock' || c.id === 'encore') {
+            const hasCooling = slots.some((s) => s && s !== st && s.cd >= (c.id === 'encore' ? 12 : 8));
+            if (hasCooling && curStam >= (c.staminaCost || 25) + 6) { this.tryActivateSkill(who, i); break; }
             continue;
           }
           if (c.id === 'bastion' && oppHasActive) { this.tryActivateSkill(who, i); break; }
           if (this.rallyTime < (this.skillDelay[who] ?? 0.8)) continue;
           if (c.id === 'dash' && (curStam < 25 || !ai.sprinting)) continue;
-          if (c.id === 'blaze' && curStam < 45) continue;
+          if ((c.id === 'blaze' || c.id === 'inferno') && curStam < 45) continue;
           if (c.id === 'charge' && curStam < 20) continue;
-          if (c.id === 'chrono' && curStam < 22) continue;
+          if ((c.id === 'chrono' || c.id === 'meteor' || c.id === 'frost' || c.id === 'shatter' || c.id === 'tempest') && curStam < (c.staminaCost || 20) + 5) continue;
+          if ((c.id === 'magnet' || c.id === 'lockon') && (curStam < (c.staminaCost || 16) + 5 || teamOf(this.lastHitter) === myTeam)) continue;
           if (c.id === 'thunder' && (curStam < 26 || teamOf(this.lastHitter) === myTeam)) continue;
           if (c.id === 'sacrifice' && curStam < 45) continue;
+          if (c.id === 'overdrive' && curStam > 80 && this.rallyTime < 2.2) continue;
           if (this.tryActivateSkill(who, i)) {
             this.skillDelay[who] = this.rallyTime + 1.0 + Math.random() * 1.2;
             break;
@@ -1072,6 +1210,212 @@ export class Match {
         } else {
           el.classList.add('hidden-status');
         }
+      } else if (c.id === 'ace') {
+        const on = teamOf(this.server) === myTeam && (this.rally || 0) <= 1;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.serveBoost ?? 0.24) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        }
+      } else if (c.id === 'marathon') {
+        if (st.marathonOn) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.lateBoost?.stamina ?? 0.45) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (this.state === 'rally') {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.max(0, (c.lateTime ?? 6) - (this.rallyTime || 0)).toFixed(1)}s`;
+          fill.style.width = `${Math.min(100, ((this.rallyTime || 0) / (c.lateTime || 6)) * 100)}%`;
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'sniper') {
+        const on = !!st.stillState;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.stillBoost?.aim ?? 0.38) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        }
+      } else if (c.id === 'phantom') {
+        const on = !!st.fastState;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.fastBoost?.react ?? 0.26) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        }
+      } else if (c.id === 'streak') {
+        if ((st.streak || 0) > 0) {
+          const pct = Math.round(Math.min(c.maxBoost ?? 0.24, st.streak * (c.perStreak ?? 0.06)) * 100);
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${pct}%`;
+          fill.style.width = `${Math.min(100, (pct / ((c.maxBoost ?? 0.24) * 100)) * 100)}%`;
+          visible++;
+        } else if (st.lostLast) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t('中斷');
+          prog.textContent = `${Math.round((c.brokenPenalty ?? -0.08) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'vengeance') {
+        if (st.lostLast) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.revengeBoost?.power ?? 0.26) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (st.wonLast) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.round((c.afterWinPenalty ?? -0.08) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'sideline') {
+        if (st.edgeState === 1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.edgeBoost?.aim ?? 0.34) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (st.edgeState === -1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.round((c.midPenalty ?? -0.10) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'anchor') {
+        if (st.anchorState === 1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.anchorBoost ?? 0.15) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (st.anchorState === -1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.round((c.widePenalty ?? -0.12) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'titan') {
+        const on = !!st.highStam;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.highBoost?.power ?? 0.30) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        }
+      } else if (c.id === 'breaker') {
+        if (st.oppState === 1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.breakBoost?.power ?? 0.22) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (st.oppState === -1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.round((c.lowOppPenalty ?? -0.08) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'executioner') {
+        if (st.oppState === 1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'debuff-on');
+          el.classList.add('active-on');
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.execBoost?.power ?? 0.26) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else if (st.oppState === -1) {
+          el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
+          el.classList.add('debuff-on');
+          name.textContent = t(c.name);
+          prog.textContent = `${Math.round((c.highOppPenalty ?? -0.08) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        } else {
+          el.classList.add('hidden-status');
+        }
+      } else if (c.id === 'counter') {
+        const on = st.buffTimer > 0;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `${st.buffTimer.toFixed(1)}s`;
+          fill.style.width = `${Math.min(100, (st.buffTimer / (c.counterDuration || 3.5)) * 100)}%`;
+          visible++;
+        }
+      } else if (c.id === 'combo') {
+        const stk = st.perfectStacks || 0;
+        const on = stk > 0;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          const pct = Math.round(stk * (c.perPerfect ?? 0.07) * 100);
+          name.textContent = t(c.name);
+          prog.textContent = `+${pct}%`;
+          fill.style.width = `${Math.min(100, (stk / (c.maxStacks || 4)) * 100)}%`;
+          visible++;
+        }
+      } else if (c.id === 'duelist') {
+        const on = !!st.duelOn;
+        el.classList.toggle('hidden-status', !on);
+        el.classList.toggle('active-on', on);
+        el.classList.remove('unlocked', 'cooling', 'debuff-on');
+        if (on) {
+          name.textContent = t(c.name);
+          prog.textContent = `+${Math.round((c.duelBoost ?? 0.20) * 100)}%`;
+          fill.style.width = '100%';
+          visible++;
+        }
       } else if (c.kind === 'passive') {
         el.classList.remove('hidden-status', 'cooling', 'debuff-on', 'active-on');
         el.classList.add('unlocked');
@@ -1084,12 +1428,15 @@ export class Match {
       } else if (c.kind === 'active') {
         const on = st.active > 0;
         const weak = !on && st.after > 0;
+        const badRoll = on && c.id === 'roulette' && (st.dynamicBoost || 0) < 0;
         el.classList.toggle('hidden-status', !on && !weak);
-        el.classList.toggle('active-on', on);
-        el.classList.toggle('debuff-on', weak);
+        el.classList.toggle('active-on', on && !badRoll);
+        el.classList.toggle('debuff-on', weak || badRoll);
         el.classList.remove('cooling', 'unlocked');
         if (on) {
-          name.textContent = t(c.name);
+          name.textContent = c.id === 'roulette'
+            ? (badRoll ? t('反噬') : (st.dynamicBoost >= (c.jackpotBoost ?? 0.4) ? t('頭獎') : t(c.name)))
+            : t(c.name);
           prog.textContent = `${st.active.toFixed(1)}s`;
           fill.style.width = `${Math.min(100, (st.active / (c.duration || 1)) * 100)}%`;
           visible++;
@@ -1218,7 +1565,30 @@ export class Match {
         st.rallyHits = (st.rallyHits || 0) + 1;
         changed = true;
         if (st.rallyHits === c.earlyHits || st.rallyHits === c.lateFrom) recompute = true;
-      } else if (c.id === 'thunder' && st.active > 0) {
+      } else if (c.id === 'breaker' && st.oppState === 1) {
+        const opp = this.pickSiphonTarget(who);
+        this.addStamina(opp, -(c.extraDrain || 4));
+      } else if (c.id === 'combo' && quality) {
+        if (quality === 'perfect') {
+          const prev = st.perfectStacks || 0;
+          st.perfectStacks = Math.min(c.maxStacks || 4, prev + 1);
+          changed = true;
+          if (st.perfectStacks !== prev) recompute = true;
+        } else if (quality === 'early' || quality === 'late') {
+          if (st.perfectStacks) { st.perfectStacks = 0; changed = true; recompute = true; }
+          this.addStamina(who, -(c.breakCost || 4));
+        }
+      } else if (c.id === 'duelist' && st.duelOn) {
+        this.addStamina(who, c.hitHeal || 3);
+      } else if (c.id === 'counter' && ['smash', 'jumpSmash', 'halfSmash', 'drive'].includes(this.prevShotType)) {
+        const wasOff = st.buffTimer <= 0;
+        st.buffTimer = c.counterDuration || 3.5;
+        changed = true;
+        if (wasOff) recompute = true;
+      } else if (c.id === 'ace' && (this.rally || 0) === 2) {
+        changed = true;
+        recompute = true;
+      } else if ((c.id === 'thunder' || c.id === 'lockon') && st.active > 0) {
         st.active = 0;
         st.cd = c.cooldown;
         recompute = true;
@@ -1229,6 +1599,26 @@ export class Match {
     if (changed) {
       this.updateSkillHud(who);
       this.updateHotbar(who);
+    }
+  }
+
+  onSkillPointEnd(winner, wasServeAce = false) {
+    for (const who of this.actors) {
+      const myTeam = teamOf(who);
+      const won = winner === myTeam;
+      for (const st of this.skillSlots[who] || []) {
+        if (!st || st.card.kind !== 'passive') continue;
+        const c = st.card;
+        if (c.id === 'ace' && wasServeAce && won) {
+          this.addStamina(who, c.serveScoreHeal || 20);
+        } else if (c.id === 'streak') {
+          if (won) { st.streak = Math.min(4, (st.streak || 0) + 1); st.lostLast = false; }
+          else { st.streak = 0; st.lostLast = true; }
+        } else if (c.id === 'vengeance') {
+          st.lostLast = !won;
+          st.wonLast = won;
+        }
+      }
     }
   }
 
@@ -1331,19 +1721,24 @@ export class Match {
     this.charging = false;
     this.inZone = 0;
     this.rally = 0; this.rallyTime = 0;
+    this.lastShotType = '';
+    this.prevShotType = '';
     this.aiJumpFor = { mate: -1, cpu: -1, cpu2: -1 };
     this.aiJumpWant = { mate: false, cpu: false, cpu2: false };
     this.aiDiveOK = { mate: false, cpu: false, cpu2: false };
     this.skillDelay = { mate: 0.8 + Math.random() * 0.7, cpu: 0.7 + Math.random() * 0.7, cpu2: 1.1 + Math.random() * 0.8 };
     this.formationAttack = { me: false, cpu: false };
 
-    // 每回合發球前重置回合狀態（連韻、奇襲、鳳凰、賭徒抽籤）並重算倍率
+    // 每回合發球前重置回合狀態（連韻、奇襲、鳳凰、賭徒、長征、羽翼、發球王）並重算倍率
     for (const who of this.actors) {
       let dirty = false;
       for (const st of this.skillSlots[who] || []) {
         if (!st) continue;
         const c = st.card;
         if ((c.id === 'rhythm' || c.id === 'assassin') && st.rallyHits) { st.rallyHits = 0; dirty = true; }
+        if (c.id === 'marathon' && st.marathonOn) { st.marathonOn = false; dirty = true; }
+        if (c.id === 'ace') dirty = true;
+        if (c.id === 'feather' && c.pointHeal) this.addStamina(who, c.pointHeal);
         if (c.id === 'phoenix') st.usedRally = false;
         if (c.id === 'gambler') {
           const r = Math.random();
@@ -1722,7 +2117,7 @@ export class Match {
 
     let ax, wantSprint;
     if (this.touchMode) {
-      const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
+      const chronoSlow = this.shuttleTimeScale();
       const a = this.state === 'rally'
         ? this.auto.update(dt, {
             walk: walkSpd,
@@ -2410,6 +2805,8 @@ export class Match {
     this.netHit = false;
     this.remoteLandGrace = 0;
     this.rally++;
+    this.prevShotType = this.lastShotType || '';
+    this.lastShotType = res.type || '';
 
     const myTeam = teamOf(who);
     const oppTeam = otherTeam(myTeam);
@@ -2455,7 +2852,7 @@ export class Match {
     this.fx.setTrailColor(thunderHit ? '#ffe03b' : power ? '#ff6a4d' : quality === 'perfect' ? '#ffd84a' : '#ffffff');
     sfx('hit', this.settings, { type: res.type, quality, x: this.pos.x, z: this.pos.z, speed: res.speed || 20 });
 
-    const mirageHide = myTeam === 'cpu' && this.hasTeamSkillOn('cpu', 'mirage');
+    const mirageHide = myTeam === 'cpu' && (this.hasTeamSkillOn('cpu', 'mirage') || this.hasTeamSkillOn('cpu', 'eclipse'));
     const showLanding = myTeam === 'cpu' && this.settings.landingMarker && !mirageHide;
     this.fx.setLanding(showLanding ? res.landing : null);
     this.landingTime = showLanding ? res.time : 0;
@@ -2557,7 +2954,7 @@ export class Match {
       }
       if (this.touchMode) {
         const fx = staminaEffect(this.stamina.me);
-        const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
+        const chronoSlow = this.shuttleTimeScale();
         this.autoJump = 'pending';
         this.auto.onIncoming(this.pos, this.vel, {
           walk: WALK * this.pMods.moveSpeed * fx.move,
@@ -2580,7 +2977,7 @@ export class Match {
   // ---------- 羽球飛行 ----------
   tickShuttle(dt) {
     this.prev.copy(this.pos);
-    const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
+    const chronoSlow = this.shuttleTimeScale();
     step(this.pos, this.vel, dt * chronoSlow);
     this.flightTime += dt * chronoSlow;
 
@@ -2678,6 +3075,7 @@ export class Match {
     this.landingTime = 0;
     this.updateScoreHud(this.arena ? otherTeam(winner) : winner);
     if (this.arena) this.updateArenaBar();
+    this.onSkillPointEnd(winner, this.isServe && reason === '發球得分');
     for (const a of this.actors) {
       this.recomputeActorMods(a);
       this.updateSkillHud(a);
@@ -2911,7 +3309,7 @@ export class Match {
       const rttSec = Math.max(0, (this.online.room.rtt || 0) / 1000);
       const lag = Math.min(0.14, rttSec * 0.35);
       const steps = Math.floor(lag / DT);
-      const chronoSlow = (this.hasTeamSkillOn('me', 'chrono') || this.hasTeamSkillOn('cpu', 'chrono')) ? 0.70 : 1;
+      const chronoSlow = this.shuttleTimeScale();
       for (let i = 0; i < steps; i++) {
         step(this.pos, this.vel, DT * chronoSlow);
         if (this.pos.y < CORK_R + 0.05) { this.pos.y = CORK_R + 0.05; break; }
@@ -2919,6 +3317,8 @@ export class Match {
       this.flight = true;
       this.flightTime = lag;
       this.lastHitter = hitter;
+      this.prevShotType = this.lastShotType || '';
+      this.lastShotType = msg.type || '';
       this.isServe = !!msg.isServe;
       this.serveFromX = (msg.serveFromX || 0) * f;
       this.netHit = false;
@@ -2940,7 +3340,7 @@ export class Match {
       sfx('hit', this.settings, { type: msg.type, quality: msg.quality || 'good', x: this.pos.x, z: this.pos.z, speed: msg.speed || 20 });
 
       const land = msg.landing ? { x: msg.landing[0] * f, y: 0, z: msg.landing[1] * f } : null;
-      const mirageHide = hitterTeam === 'cpu' && this.hasTeamSkillOn('cpu', 'mirage');
+      const mirageHide = hitterTeam === 'cpu' && (this.hasTeamSkillOn('cpu', 'mirage') || this.hasTeamSkillOn('cpu', 'eclipse'));
       const showLanding = hitterTeam === 'cpu' && !!land && this.settings.landingMarker && !mirageHide;
       this.fx.setLanding(showLanding ? land : null);
       this.landingTime = showLanding ? (msg.time || 0) : 0;
@@ -2963,7 +3363,7 @@ export class Match {
     if (msg.t === 'skill') {
       const actor = this.netSeatToActor?.[msg.actorSeat || msg.from] || 'cpu';
       if (actor !== 'me' && !this.netBotActors.includes(actor)) {
-        this.tryActivateSkill(actor, msg.slot, true);
+        this.tryActivateSkill(actor, msg.slot, true, msg.roll);
       }
       return;
     }
@@ -3015,6 +3415,7 @@ export class Match {
       this.fx.setLanding(null);
       this.landingTime = 0;
       this.updateScoreHud(winner);
+      this.onSkillPointEnd(winner, msg.reason === '發球得分');
       for (const a of this.actors) {
         this.recomputeActorMods(a);
         this.updateSkillHud(a);

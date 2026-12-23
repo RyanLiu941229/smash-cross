@@ -5,8 +5,8 @@ import {
 } from './rtc.js?v=6';
 import {
   PLAYER_STAT_KEYS, getOnlineBotDifficulty, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
-} from '../config.js?v=38';
-import { t } from '../ui/i18n.js?v=35';
+} from '../config.js?v=39';
+import { t } from '../ui/i18n.js?v=36';
 import { uiSound } from '../ui/sound.js?v=4';
 
 const $ = (s) => document.querySelector(s);

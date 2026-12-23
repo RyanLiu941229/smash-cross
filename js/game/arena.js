@@ -5,9 +5,9 @@
 // - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
 import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
-} from '../config.js?v=38';
+} from '../config.js?v=39';
 import { uiSound } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=35';
+import { t } from '../ui/i18n.js?v=36';
 
 export const ARENA_MAX_LIVES = 10;
 export const ARENA_LAYERS = 10;
@@ -103,6 +103,36 @@ function arenaCardInfo(card) {
     case 'sacrifice':return { tag: actTag(card), effect: '全屬性 +26%~+40%（獻祭越多越強）', cost: '立即獻祭當前 50% 體力' };
     case 'vortex':   return { tag: actTag(card), effect: '吸取對手 20 體力，速度 +18%', cost: '期間自身控制 -18%' };
     case 'zen':      return { tag: actTag(card), effect: '耐力 +65% 並持續回體，控制 +45%', cost: '期間速度 -12%、力量 -12%' };
+    case 'ace':      return { tag: '發球專精', effect: '發球局全屬性 +24%，發球得分回體 +20', cost: '耐力 -10' };
+    case 'marathon': return { tag: '長戰爆發', effect: '回合 6s 後耐 +45%、速/反 +16% 並持續回體', cost: '回合前 6s 速度 -10%' };
+    case 'sniper':   return { tag: '靜止鎖定', effect: '站穩（移速 < 1.4）控制 +38%、力量 +18%', cost: '速度 -15' };
+    case 'phantom':  return { tag: '疾跑殘影', effect: '高速移動速 +18%、反 +26%、控 +14%', cost: '力量 -20' };
+    case 'streak':   return { tag: '連勝滾球', effect: '每連勝 1 分全屬性 +6%（最高 +24%）', cost: '失分歸零且下回合全屬性 -8%' };
+    case 'vengeance':return { tag: '失分反撲', effect: '失分下回合力 +26%、速 +18%、反 +16%', cost: '得分下回合力量 -8%' };
+    case 'sideline': return { tag: '邊線專精', effect: '靠邊線控 +34%、反 +22%、速 +12%', cost: '站中路力量 -10%' };
+    case 'anchor':   return { tag: '中場核心', effect: '守中場核心區全屬性 +15%', cost: '偏離中路控制 -12%' };
+    case 'titan':    return { tag: '高體巨像', effect: '體力 ≥ 55 時力量 +30%、耐力 +35%', cost: '速度 -25、反應 -10' };
+    case 'feather':  return { tag: '輕盈步法', effect: '耐力 +38%、速度 +18%，每球開球回體 +15', cost: '力量 -20、控制 -10' };
+    case 'breaker':  return { tag: '壓制高體', effect: '對手高體時力 +22%、速 +12% 並擊球削體 4', cost: '對手體力 < 50 時自身力量 -8%' };
+    case 'executioner':return { tag: '低體收割', effect: '對手低體或力竭時力 +26%、速 +20%、控 +18%', cost: '對手體力 ≥ 65 時速度 -8%' };
+    case 'counter':  return { tag: '防反截擊', effect: '接重球後 3.5s 反 +30%、速 +20%、力 +20%', cost: '耐力 -15' };
+    case 'combo':    return { tag: '連續完美', effect: '連打 PERFECT 每層全屬性 +7%（最高 +28%）', cost: '失誤歸零並扣 4 體力' };
+    case 'duelist':  return { tag: '決勝專精', effect: '10 分後或殘命 ≤ 4 全屬 +20%、擊球回體 +3', cost: '控制 -10' };
+    case 'meteor':   return { tag: actTag(card), effect: '力量 +48% 超重殺爆發', cost: `開啟耗體 ${card.staminaCost}，結束虛弱 3s 速度 -15%` };
+    case 'windwalk': return { tag: actTag(card), effect: '解力竭，速度 +32%、耐力 +80%', cost: '期間力量 -15%' };
+    case 'magnet':   return { tag: actTag(card), effect: '反應 +52%（揮拍判定擴大）、控制 +20%', cost: `開啟耗體 ${card.staminaCost}，期間速度 -10%` };
+    case 'frost':    return { tag: actTag(card), effect: '對手速度 -24%、反應 -16%', cost: `開啟耗體 ${card.staminaCost}，期間自身控制 -12%` };
+    case 'inferno':  return { tag: actTag(card), effect: '力 +28%、速 +18%，對手每秒流失 7 體力', cost: `期間每秒消耗自身 ${card.staminaPerSec} 體力` };
+    case 'pulse':    return { tag: actTag(card), effect: '全隊回體 +22 解力竭，耐 +35%、速 +16%', cost: '期間力量 -12%' };
+    case 'shadow':   return { tag: actTag(card), effect: '瞬移回中場核心，速 +30%、力 +22%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'lockon':   return { tag: actTag(card), effect: '下一記擊球控制 +75%、反應 +40%', cost: `開啟耗體 ${card.staminaCost}（6s 內有效）` };
+    case 'shatter':  return { tag: actTag(card), effect: '立即削對手 18 體，對手力/控 -22%', cost: `開啟耗體 ${card.staminaCost}，期間耐力 -15%` };
+    case 'eclipse':  return { tag: actTag(card), effect: '隱匿落點並壓制對手全屬性 -16%', cost: '期間自身速度 -12%、反應 -10%' };
+    case 'encore':   return { tag: actTag(card), effect: '其他技能冷卻 -20s，反應 +22%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'tempest':  return { tag: actTag(card), effect: '力量 +34%、速度 +30% 狂暴進攻', cost: `開啟耗體 ${card.staminaCost}，期間控制 -22%` };
+    case 'sanctuary':return { tag: actTag(card), effect: '解力竭、每秒回體 +6，耐 +55%、反 +28%', cost: '期間力量 -18%' };
+    case 'roulette': return { tag: actTag(card), effect: '45% 全屬 +28% · 25% 頭獎 +42% 並回體 25', cost: '30% 反噬全屬性 -16%' };
+    case 'overdrive':return { tag: actTag(card), effect: '回體 +20，全屬 +30% 並羽球減速至 82%', cost: '結束疲勞 4s：速度 -18%、耐力 -25%' };
     default:         return { tag: '', effect: '', cost: '' };
   }
 }
