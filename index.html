@@ -63,7 +63,7 @@
   }
   @keyframes boot-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 </style>
-<link rel="stylesheet" href="css/style.css?v=49">
+<link rel="stylesheet" href="css/style.css?v=50">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three.module.min.js"
@@ -473,7 +473,7 @@
             <div class="ar-map-stage" id="ar-map-stage"></div>
           </div>
           <footer class="ar-footer">
-            <span class="ar-foot-hint">全基礎能力 50 · 點擊亮起節點往前挑戰，不可回頭</span>
+            <span class="ar-foot-hint">全基礎能力 50 · 點擊亮起節點挑戰 · 選卡後鎖定該節點，不可回頭</span>
             <button type="button" class="btn btn-small ar-abandon-btn" id="ar-abandon-btn">放棄挑戰</button>
           </footer>
         </div>
@@ -1710,7 +1710,7 @@
     });
   }
 </script>
-<script type="module" src="js/main.js?v=56"></script>
+<script type="module" src="js/main.js?v=57"></script>
 <script>
   // PWA：註冊離線快取（只在 https 正式網址上；updateViaCache: 'none' 確保更新立即生效）
   if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') {

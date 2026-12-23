@@ -6,13 +6,13 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=43';
+import { initUI } from './ui/menu.js?v=44';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=53';
+import { Match } from './game/match.js?v=54';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=34';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=39';
-import { initOnline } from './net/online.js?v=10';
-import { initArena } from './game/arena.js?v=6';
+import { initOnline } from './net/online.js?v=11';
+import { initArena } from './game/arena.js?v=7';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -123,6 +123,7 @@ const ui = initUI({
     touch.enabled = false;
     touch.cancel();
     if (arenaRun?.isInBattle()) {
+      if (match.flushArenaEnd()) return true;   // 勝負已定：照常結算，不能靠退出躲掉
       return arenaRun.onAbortBattleToMap();
     }
     online?.onLeaveMatchToModes();

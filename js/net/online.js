@@ -2,11 +2,11 @@
 import {
   OnlineRoom, SEATS_SINGLES, SEATS_DOUBLES, seatTeam,
   normalizeRoomCode, roomInviteUrl, readRoomFromUrl,
-} from './rtc.js?v=6';
+} from './rtc.js?v=7';
 import {
   PLAYER_STAT_KEYS, getOnlineBotDifficulty, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
 } from '../config.js?v=39';
-import { t } from '../ui/i18n.js?v=36';
+import { t, tf } from '../ui/i18n.js?v=37';
 import { uiSound } from '../ui/sound.js?v=4';
 
 const $ = (s) => document.querySelector(s);
@@ -15,11 +15,12 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// 外觀的顏色是 APPEARANCE_OPTIONS 的索引
 const BOT_PRESETS = {
-  p1: { name: '電腦 藍1', appearance: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#3b82f6', shorts: '#1e293b', hair: '#23232c', racket: '#38bdf8' } },
-  p2: { name: '電腦 藍2', appearance: { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#06b6d4', shorts: '#1b2a55', hair: '#3b2417', racket: '#60a5fa' } },
-  p3: { name: '電腦 紅1', appearance: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#ff4d5e', shorts: '#2b2b38', hair: '#ff8a2a', racket: '#ffd84a' } },
-  p4: { name: '電腦 紅2', appearance: { sex: 'F', hairStyle: 'bob', bottom: 'Skirt', shirt: '#e5484d', shorts: '#1b2a55', hair: '#3a2a22', racket: '#ff4d6d' } },
+  p1: { name: '電腦 藍1', appearance: { sex: 'M', hairStyle: 'spiky', bottomType: 'Shorts', shirt: 0, bottom: 1, hair: 0, shoes: 0, racket: 0 } },
+  p2: { name: '電腦 藍2', appearance: { sex: 'F', hairStyle: 'ponytail', bottomType: 'Skirt', shirt: 7, bottom: 0, hair: 1, shoes: 0, racket: 0 } },
+  p3: { name: '電腦 紅1', appearance: { sex: 'M', hairStyle: 'spiky', bottomType: 'Shorts', shirt: 2, bottom: 1, hair: 4, shoes: 1, racket: 2 } },
+  p4: { name: '電腦 紅2', appearance: { sex: 'F', hairStyle: 'bob', bottomType: 'Skirt', shirt: 1, bottom: 0, hair: 1, shoes: 2, racket: 1 } },
 };
 
 function makeBotProfile(seatId, botDiffLevel = 3) {
@@ -42,7 +43,8 @@ export function buildLocalProfile(settings) {
     settings.playerUnlockedSlots ?? settings.playerSlots,
     settings.equippedSkills,
   );
-  const name = (settings.playerName || '').trim() || t('玩家');
+  const raw = (settings.playerName || '').trim();
+  const name = !raw || raw === '玩家' ? t('玩家') : raw;
   return {
     name,
     stats: { ...build.stats },
@@ -52,10 +54,52 @@ export function buildLocalProfile(settings) {
   };
 }
 
+// 對方傳來的資料一律重新整理成合法內容，不直接信任
+function cleanProfile(raw, seatId, isBot) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (isBot) return makeBotProfile(seatId, raw.botDifficulty);
+  const build = sanitizePlayerBuild(raw.stats, raw.unlockedSlots, raw.skills);
+  return {
+    name: String(raw.name ?? '').trim().slice(0, 16) || t('玩家'),
+    stats: { ...build.stats },
+    unlockedSlots: [...build.unlocked],
+    skills: [...build.skills],
+    appearance: sanitizeAppearance(raw.appearance),
+  };
+}
+
+function cleanSeats(raw) {
+  const out = { p1: null, p2: null, p3: null, p4: null };
+  for (const s of SEATS_DOUBLES) {
+    const e = raw?.[s];
+    if (!e || typeof e !== 'object') continue;
+    out[s] = {
+      peerId: String(e.peerId ?? ''),
+      isHost: !!e.isHost,
+      isBot: !!e.isBot,
+      ready: !!e.ready,
+      profile: cleanProfile(e.profile, s, !!e.isBot),
+    };
+  }
+  return out;
+}
+
+const cleanRules = (r) => ({
+  scoreLimit: [0, 11, 21].includes(r.scoreLimit) ? r.scoreLimit : 21,
+  fairMode: !!r.fairMode,
+  botDifficulty: getOnlineBotDifficulty(r.botDifficulty).level,
+});
+
+const leftText = (name, why) => (why === '玩家已離開房間'
+  ? tf('{name} 已離開房間', { name: name || t('玩家') })
+  : why
+  ? tf('{name}（{why}）', { name: name || t('玩家'), why: t(why) })
+  : tf('{name} 已離線', { name: name || t('玩家') }));
+
 export function scoreRuleLabel(rules, mode = 'singles') {
   const prefix = mode === 'doubles' ? '2v2 · ' : '';
-  const base = rules.scoreLimit === 21 ? '21 分制' : rules.scoreLimit === 11 ? '11 分制' : '自由對打';
-  return rules.fairMode ? `${prefix}${base} · 公平全 50` : `${prefix}${base}`;
+  const base = rules.scoreLimit === 21 ? t('21 分制') : rules.scoreLimit === 11 ? t('11 分制') : t('自由對打');
+  return rules.fairMode ? `${prefix}${base} · ${t('公平全 50')}` : `${prefix}${base}`;
 }
 
 export function initOnline({
@@ -117,7 +161,7 @@ export function initOnline({
 
   const setErr = (el, msg) => {
     if (!el) return;
-    el.textContent = msg || '';
+    el.textContent = msg ? t(msg) : '';
     el.classList.toggle('show', !!msg);
   };
 
@@ -162,15 +206,19 @@ export function initOnline({
     });
   };
 
+  const connLabel = (modeTag, ms) => {
+    const cntTag = roomMode === 'doubles' ? ` · ${tf('{n}/4 人', { n: humanSeatIds().length })}` : '';
+    return `${t('已連線')} (${modeTag})${cntTag}${ms > 0 ? ` · ${ms} ms` : ''}`;
+  };
+
   const updatePingUI = (ms) => {
     if (!hobPing || !hobBar) return;
-    const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
+    const modeTag = room.transport === 'relay' ? t('中繼') : 'P2P';
     hobPing.textContent = ms > 0 ? `${modeTag} ${ms} ms` : `${modeTag} -- ms`;
     hobBar.classList.toggle('ping-mid', ms >= 80 && ms < 160);
     hobBar.classList.toggle('ping-high', ms >= 160);
     if (room.connected && connText) {
-      const cntTag = roomMode === 'doubles' ? ` · ${humanSeatIds().length}/4 人` : '';
-      connText.textContent = ms > 0 ? `已連線 (${modeTag})${cntTag} · ${ms} ms` : `已連線 (${modeTag})${cntTag}`;
+      connText.textContent = connLabel(modeTag, ms);
     }
   };
 
@@ -181,12 +229,12 @@ export function initOnline({
     const skHtml = localProfile.skills.filter(Boolean).map((id) => {
       const c = getSkillCard(id);
       return c ? `<span class="ol-sk-pill">${esc(t(c.name))}</span>` : '';
-    }).join('') || '<span class="ol-sk-pill empty">未裝備技能卡</span>';
+    }).join('') || `<span class="ol-sk-pill empty">${t('未裝備技能卡')}</span>`;
     const statSum = Object.values(localProfile.stats).reduce((a, b) => a + b, 0);
     el.innerHTML = `
       <div class="ol-my-id">
         <b>${esc(localProfile.name)}</b>
-        <small>總能力 ${statSum}</small>
+        <small>${t('總能力')} ${statSum}</small>
       </div>
       <div class="ol-my-skills">${skHtml}</div>`;
   };
@@ -213,9 +261,9 @@ export function initOnline({
           ? (room.isHost ? '等待朋友或補位電腦' : '點擊移到此座位')
           : '分享上方房號或邀請連結給朋友';
       const botBtn = (isDoubles && room.isHost && !entry)
-        ? `<button type="button" class="ol-bot-btn" data-bot-seat="${seatId}">+ 補電腦</button>`
+        ? `<button type="button" class="ol-bot-btn" data-bot-seat="${seatId}">+ ${t('補電腦')}</button>`
         : '';
-      el.innerHTML = `<b>${waitTitle}</b><small>${waitSub}</small>${botBtn}`;
+      el.innerHTML = `<b>${t(waitTitle)}</b><small>${t(waitSub)}</small>${botBtn}`;
       return;
     }
 
@@ -240,29 +288,29 @@ export function initOnline({
 
     const statsHtml = PLAYER_STAT_KEYS.map(({ key, name }) => {
       const val = (!entry.isBot && fair) ? 50 : (prof.stats?.[key] ?? 50);
-      return `<span>${esc(t(name))} ${val}</span>`;
+      return `<span>${esc(t(name))} ${esc(val)}</span>`;
     }).join('');
     const botDiffLbl = entry.isBot ? getOnlineBotDifficulty(prof.botDifficulty || rules.botDifficulty).name : '';
     const skHtml = entry.isBot
       ? `<span class="ol-sk-pill">AI · ${esc(t(botDiffLbl))}</span>`
       : fair
-        ? '<span class="ol-sk-pill empty">公平模式停用技能卡</span>'
+        ? `<span class="ol-sk-pill empty">${t('公平模式停用技能卡')}</span>`
         : ((prof.skills || []).filter(Boolean).map((id) => {
             const c = getSkillCard(id);
             return c ? `<span class="ol-sk-pill">${esc(t(c.name))}</span>` : '';
-          }).join('') || '<span class="ol-sk-pill empty">無技能卡</span>');
+          }).join('') || `<span class="ol-sk-pill empty">${t('無技能卡')}</span>`);
     const removeBotBtn = (isDoubles && room.isHost && entry.isBot)
-      ? `<button type="button" class="ol-bot-rm" data-bot-seat="${seatId}" title="移除補位電腦">移除</button>`
+      ? `<button type="button" class="ol-bot-rm" data-bot-seat="${seatId}" title="${t('移除補位電腦')}">${t('移除')}</button>`
       : '';
     el.innerHTML = `
       <div class="ol-seat-top">
-        <span class="ol-seat-role">${esc(roleLabel)}${isSelf ? '（你）' : ''}</span>
+        <span class="ol-seat-role">${esc(t(roleLabel))}${isSelf ? t('（你）') : ''}</span>
         <span class="ol-seat-top-r">
           ${removeBotBtn}
-          <span class="ol-seat-ready${readyOn ? ' on' : ''}">${esc(readyText)}</span>
+          <span class="ol-seat-ready${readyOn ? ' on' : ''}">${esc(t(readyText))}</span>
         </span>
       </div>
-      <div class="ol-seat-name">${esc(prof.name)}</div>
+      <div class="ol-seat-name">${esc(entry.isBot ? t(prof.name) : prof.name)}</div>
       <div class="ol-seat-stats">${statsHtml}</div>
       <div class="ol-seat-skills">${skHtml}</div>`;
   };
@@ -280,8 +328,8 @@ export function initOnline({
     });
     if (ruleNote) {
       ruleNote.textContent = room.isHost
-        ? '你是房主，可自由切換賽制與公平模式（公平模式：全能力 50 且停用技能卡，僅保留外觀）'
-        : '由房主決定賽制與公平模式（公平模式全 50 且無技能卡），按「準備」即可開賽';
+        ? t('你是房主，可自由切換賽制與公平模式（公平模式：全能力 50 且停用技能卡，僅保留外觀）')
+        : t('由房主決定賽制與公平模式（公平模式全 50 且無技能卡），按「準備」即可開賽');
     }
   };
 
@@ -309,13 +357,10 @@ export function initOnline({
     if (connPill && connText) {
       connPill.classList.toggle('ok', room.connected);
       if (room.connected) {
-        const modeTag = room.transport === 'relay' ? '中繼' : 'P2P';
-        const cntTag = roomMode === 'doubles' ? ` · ${humanSeatIds().length}/4 人` : '';
-        connText.textContent = room.rtt > 0
-          ? `已連線 (${modeTag})${cntTag} · ${Math.round(room.rtt)} ms`
-          : `已連線 (${modeTag})${cntTag}`;
+        const modeTag = room.transport === 'relay' ? t('中繼') : 'P2P';
+        connText.textContent = connLabel(modeTag, Math.round(room.rtt));
       } else {
-        connText.textContent = room.stageText || (room.state === 'connecting' ? '正在建立連線…' : '等待玩家加入…');
+        connText.textContent = t(room.stageText || (room.state === 'connecting' ? '正在建立連線…' : '等待玩家加入…'));
       }
     }
 
@@ -328,18 +373,18 @@ export function initOnline({
         const ready = allGuestsReady();
         const canStart = hasFriend && filled && ready;
         primaryBtn.disabled = !canStart;
-        if (!hasFriend) primaryBtn.textContent = '等待朋友加入';
-        else if (!filled) primaryBtn.textContent = roomMode === 'doubles' ? '需補滿 4 位' : '同步資料中…';
-        else if (!ready) primaryBtn.textContent = '等待全員準備';
-        else primaryBtn.textContent = roomMode === 'doubles' ? '開始 2v2 比賽' : '開始比賽';
+        if (!hasFriend) primaryBtn.textContent = t('等待朋友加入');
+        else if (!filled) primaryBtn.textContent = t(roomMode === 'doubles' ? '需補滿 4 位' : '同步資料中…');
+        else if (!ready) primaryBtn.textContent = t('等待全員準備');
+        else primaryBtn.textContent = t(roomMode === 'doubles' ? '開始 2v2 比賽' : '開始比賽');
       } else {
         const readyOn = !!myEntry?.ready;
         primaryBtn.disabled = !room.connected || !seats.p1?.profile;
         primaryBtn.textContent = !room.connected
-          ? '連線中…'
+          ? t('連線中…')
           : readyOn
-            ? '取消準備'
-            : '準備就緒';
+            ? t('取消準備')
+            : t('準備就緒');
       }
     }
   };
@@ -348,7 +393,7 @@ export function initOnline({
     const ids = roomMode === 'doubles'
       ? (team === 'blue' ? ['p1', 'p2'] : ['p3', 'p4'])
       : (team === 'blue' ? ['p1'] : ['p2']);
-    return ids.map((s) => seats[s]?.profile?.name || s).join(' · ');
+    return ids.map((s) => (seats[s]?.isBot ? t(seats[s].profile?.name) : seats[s]?.profile?.name) || s).join(' · ');
   };
 
   const launchMatch = () => {
@@ -377,19 +422,43 @@ export function initOnline({
     });
   };
 
+  // 房主的房間在朋友離線後仍開著，可以回房間等人；挑戰者與房主斷線後就只能離開
+  const roomStillOpen = () => room.isHost ? room.state !== 'idle' : room.connected;
+  const resultOpen = () => !!resultModal?.classList.contains('open');
+
+  // 已經在看結算時有人離線：保留比分，只是不能再戰
+  const markResultLeft = (text) => {
+    const rematchBtn = $('#or-rematch-btn');
+    const lobbyBtn = $('#or-lobby-btn');
+    if (rematchBtn) rematchBtn.style.display = 'none';
+    if (lobbyBtn) lobbyBtn.style.display = roomStillOpen() ? '' : 'none';
+    $('#or-status').textContent = text;
+  };
+
+  const showDisconnected = (reason) => {
+    onStopMatch();
+    showResult({
+      myScore: Number($('#hud-score-me')?.textContent || 0),
+      oppScore: Number($('#hud-score-cpu')?.textContent || 0),
+      won: false,
+      reason,
+      disconnected: true,
+    });
+  };
+
   const showResult = ({ myScore, oppScore, won, reason, disconnected = false }) => {
     inMatch = false;
     const orBox = resultModal?.querySelector('.or-box');
     orBox?.classList.toggle('win', !!won);
     orBox?.classList.toggle('lose', !won && !disconnected);
     $('#or-badge').textContent = scoreRuleLabel(rules, roomMode);
-    $('#or-title').textContent = disconnected ? '連線已中斷' : (won ? '勝利！' : '惜敗');
-    $('#or-sub').textContent = reason || (won ? '漂亮的對決！' : '差一點，再來一局吧！');
+    $('#or-title').textContent = t(disconnected ? '連線已中斷' : (won ? '勝利！' : '惜敗'));
+    $('#or-sub').textContent = t(reason || (won ? '漂亮的對決！' : '差一點，再來一局吧！'));
     const mine = mySeatId();
     const myTeam = roomMode === 'doubles' ? seatTeam(mine) : (mine === 'p1' ? 'blue' : 'red');
     const oppTeam = myTeam === 'blue' ? 'red' : 'blue';
     $('#or-name-me').textContent = teamLabel(myTeam) || localProfile.name;
-    $('#or-name-opp').textContent = teamLabel(oppTeam) || '對手';
+    $('#or-name-opp').textContent = teamLabel(oppTeam) || t('對手');
     $('#or-score-me').textContent = myScore ?? 0;
     $('#or-score-opp').textContent = oppScore ?? 0;
     $('#or-status').textContent = '';
@@ -398,9 +467,9 @@ export function initOnline({
     if (rematchBtn) {
       rematchBtn.style.display = disconnected ? 'none' : '';
       rematchBtn.disabled = false;
-      rematchBtn.textContent = '再來一局';
+      rematchBtn.textContent = t('再來一局');
     }
-    if (lobbyBtn) lobbyBtn.style.display = disconnected ? 'none' : '';
+    if (lobbyBtn) lobbyBtn.style.display = roomStillOpen() ? '' : 'none';
     resultModal?.classList.add('open');
   };
 
@@ -414,7 +483,7 @@ export function initOnline({
     const count = humans.filter((s) => rematchSeats.has(s)).length;
 
     if (count >= total && humans.length > 0) {
-      if (st) st.textContent = '全員同意再戰，馬上開局！';
+      if (st) st.textContent = t('全員同意再戰，馬上開局！');
       if (room.isHost) {
         room.sendEvent({ t: 'start', mode: roomMode, rules, seats });
         launchMatch();
@@ -422,10 +491,10 @@ export function initOnline({
       return;
     }
     if (meWant) {
-      if (st) st.textContent = `已同意再戰 (${count}/${total})，等待其餘玩家確認…`;
-      if (btn) { btn.disabled = true; btn.textContent = '等待確認…'; }
+      if (st) st.textContent = tf('已同意再戰 ({n}/{total})，等待其餘玩家確認…', { n: count, total });
+      if (btn) { btn.disabled = true; btn.textContent = t('等待確認…'); }
     } else if (count > 0) {
-      if (st) st.textContent = `已有 ${count}/${total} 人想再來一局！點擊「再來一局」立即開打`;
+      if (st) st.textContent = tf('已有 {n}/{total} 人想再來一局！點擊「再來一局」立即開打', { n: count, total });
     }
   };
 
@@ -436,20 +505,20 @@ export function initOnline({
   };
 
   const room = new OnlineRoom({
-    pickSeat: () => {
-      // 優先分配給真正空位；若全被補位電腦佔滿，自動取代其中一個電腦座位，絕不擋真人朋友！
-      for (const s of seatIds()) {
-        if (!seats[s]) return s;
-      }
-      for (const s of seatIds()) {
-        if (seats[s]?.isBot) return s;
-      }
-      return null;
+    pickSeat: (used = new Set()) => {
+      if (inMatch) return null;   // 比賽進行中不接受新玩家，避免換掉場上的電腦
+      const ids = seatIds();
+      // 優先真正空位，其次補位電腦的座位；都被「連線中」的人佔住時才共用，連上後再確認一次
+      return ids.find((s) => !seats[s] && !used.has(s))
+        || ids.find((s) => seats[s]?.isBot && !used.has(s))
+        || ids.find((s) => !seats[s] || seats[s].isBot)
+        || null;
     },
     onState: () => renderRoom(),
     onTransport: () => { renderRoom(); updatePingUI(Math.round(room.rtt)); },
     onPing: (ms) => updatePingUI(ms),
     onError: (msg) => {
+      if (!room.isHost && view === 'room') setView('entry');
       setErr(view === 'entry' ? entryErr : roomErr, msg);
       renderRoom();
     },
@@ -465,56 +534,49 @@ export function initOnline({
     },
     onPeerConnect: ({ id, seat }) => {
       if (!room.isHost) return;
+      if (inMatch) { room.rejectPeer(id); return; }
+      if (seats[seat] && !seats[seat].isBot) {
+        // 連線途中座位被坐走了：改找別的空位，沒有就請對方離開
+        const other = seatIds().find((s) => !seats[s]) || seatIds().find((s) => seats[s].isBot);
+        if (!other) { room.rejectPeer(id); return; }
+        seat = other;
+        room.setPeerSeat(id, seat);
+      }
       uiSound('select', getSettings());
+      setErr(roomErr, '');
       seats[seat] = { peerId: id, isHost: false, isBot: false, ready: false, profile: null };
       broadcastRoomState();
       renderRoom();
     },
+    // 房主端：某位朋友離線（房間仍開著）
     onPeerDisconnect: ({ id, seat, reason }) => {
-      if (!room.isHost) return;
-      const droppedName = seats[seat]?.profile?.name || '玩家';
-      if (seats[seat]?.peerId === id) seats[seat] = null;
-      rematchSeats.delete(seat);
-      if (inMatch) {
-        const msgReason = `${droppedName}${reason ? `（${reason}）` : '已離線'}`;
-        room.sendEvent({ t: 'peer_left', reason: msgReason });
-        onStopMatch();
-        showResult({
-          myScore: Number($('#hud-score-me')?.textContent || 0),
-          oppScore: Number($('#hud-score-cpu')?.textContent || 0),
-          won: false,
-          reason: msgReason,
-          disconnected: true,
-        });
-      } else if (roomMode === 'doubles') {
-        // 雙打大廳：只清空該座位，其餘朋友繼續留在房間內
-        setErr(roomErr, `${droppedName} 已離開房間`);
+      if (!room.isHost || seats[seat]?.peerId !== id) return;
+      const name = seats[seat].profile?.name || '';
+      const text = leftText(name, reason);
+      const wasPlaying = inMatch;
+      if (wasPlaying || resultOpen()) room.sendEvent({ t: 'peer_left', name, reason });
+      if (wasPlaying) showDisconnected(text);
+      else if (resultOpen()) markResultLeft(text);
+      seats[seat] = null;
+      rematchSeats.clear();
+      if (!wasPlaying) {
+        setErr(roomErr, tf('{name} 已離開房間', { name: name || t('玩家') }));
         broadcastRoomState();
-        renderRoom();
       }
+      renderRoom();
     },
+    // 挑戰者端：與房主斷線，整個房間結束
     onDisconnect: (reason) => {
-      if (inMatch) {
-        onStopMatch();
-        showResult({
-          myScore: Number($('#hud-score-me')?.textContent || 0),
-          oppScore: Number($('#hud-score-cpu')?.textContent || 0),
-          won: false,
-          reason,
-          disconnected: true,
-        });
-        resetSeatsEmpty();
-        rematchSeats.clear();
-      } else {
-        resetSeatsEmpty();
-        rematchSeats.clear();
-        resultModal?.classList.remove('open');
-        if (view === 'room') {
-          setView('entry');
-          setErr(entryErr, `${reason || '連線已中斷'}`);
-        }
-        renderMyStrip();
+      const why = t(reason || '連線已中斷');
+      if (inMatch) showDisconnected(why);
+      else if (resultOpen()) markResultLeft(why);
+      else if (view === 'room') {
+        setView('entry');
+        setErr(entryErr, why);
       }
+      resetSeatsEmpty();
+      rematchSeats.clear();
+      renderMyStrip();
     },
     onEvent: (msg, peerId) => {
       if (!msg || !msg.t) return;
@@ -522,14 +584,10 @@ export function initOnline({
         roomMode = msg.mode === 'doubles' ? 'doubles' : 'singles';
         room.mode = roomMode;
         if (msg.rules) {
-          rules = {
-            scoreLimit: [0, 11, 21].includes(msg.rules.scoreLimit) ? msg.rules.scoreLimit : 21,
-            fairMode: !!msg.rules.fairMode,
-            botDifficulty: getOnlineBotDifficulty(msg.rules.botDifficulty).level,
-          };
+          rules = cleanRules(msg.rules);
         }
         if (msg.seats) {
-          seats = msg.seats;
+          seats = cleanSeats(msg.seats);
           const myS = findSeatByPeer(room.myId);
           if (myS) room.setLocalSeat(myS);
         }
@@ -539,7 +597,7 @@ export function initOnline({
       if (msg.t === 'profile' && room.isHost) {
         const s = findSeatByPeer(peerId);
         if (s && seats[s]) {
-          seats[s].profile = msg.profile;
+          seats[s].profile = cleanProfile(msg.profile, s, false);
           broadcastRoomState();
           renderRoom();
         }
@@ -571,10 +629,11 @@ export function initOnline({
         return;
       }
       if (msg.t === 'start') {
+        if (room.isHost) return;   // 只有房主能開賽
         if (msg.mode) { roomMode = msg.mode === 'doubles' ? 'doubles' : 'singles'; room.mode = roomMode; }
-        if (msg.rules) rules = { ...rules, ...msg.rules };
+        if (msg.rules) rules = cleanRules(msg.rules);
         if (msg.seats) {
-          seats = msg.seats;
+          seats = cleanSeats(msg.seats);
           if (!room.isHost) {
             const myS = findSeatByPeer(room.myId);
             if (myS) room.setLocalSeat(myS);
@@ -616,16 +675,10 @@ export function initOnline({
         return;
       }
       if (msg.t === 'peer_left') {
-        if (inMatch) {
-          onStopMatch();
-          showResult({
-            myScore: Number($('#hud-score-me')?.textContent || 0),
-            oppScore: Number($('#hud-score-cpu')?.textContent || 0),
-            won: false,
-            reason: msg.reason || '玩家已離開房間',
-            disconnected: true,
-          });
-        }
+        if (room.isHost) return;
+        const text = leftText(String(msg.name || '').slice(0, 16), msg.reason);
+        if (inMatch) showDisconnected(text);
+        else if (resultOpen()) markResultLeft(text);
         return;
       }
       if (inMatch) onMatchEvent?.(msg);
@@ -637,6 +690,8 @@ export function initOnline({
 
   // ---------- 剪貼簿輔助 ----------
   async function copyText(text, btn, okLabel) {
+    if (btn._copyBusy) return;   // 還在顯示「已複製」時不要把它當成原本的文字
+    btn._copyBusy = true;
     const orig = btn.innerHTML;
     try {
       await navigator.clipboard.writeText(text);
@@ -651,7 +706,7 @@ export function initOnline({
     }
     uiSound('select', getSettings());
     btn.textContent = okLabel;
-    setTimeout(() => { btn.innerHTML = orig; }, 1400);
+    setTimeout(() => { btn.innerHTML = orig; btn._copyBusy = false; }, 1400);
   }
 
   // ---------- 入口建房模式切換（1v1 / 2v2） ----------
@@ -698,10 +753,10 @@ export function initOnline({
   });
 
   $('#ol-copy-code')?.addEventListener('click', (e) => {
-    if (room.roomCode) copyText(room.roomCode, e.currentTarget, '已複製 ✓');
+    if (room.roomCode) copyText(room.roomCode, e.currentTarget, t('已複製 ✓'));
   });
   $('#ol-copy-link')?.addEventListener('click', (e) => {
-    if (room.roomCode) copyText(roomInviteUrl(room.roomCode), e.currentTarget, '已複製 ✓');
+    if (room.roomCode) copyText(roomInviteUrl(room.roomCode), e.currentTarget, t('已複製 ✓'));
   });
 
   // 雙打座位點擊：空位換座 + 房主「補電腦 / 移除電腦」

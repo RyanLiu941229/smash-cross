@@ -362,11 +362,12 @@ export class OnlineRoom {
   }
 
   _nextFreeSeat() {
-    if (typeof this.cb.pickSeat === 'function') {
-      return this.cb.pickSeat();
-    }
+    // 正在連線中的朋友也先佔住座位，避免兩人同時加入被分到同一格
     const used = new Set([this.seat || 'p1']);
     for (const p of this._peers.values()) if (p.seat) used.add(p.seat);
+    if (typeof this.cb.pickSeat === 'function') {
+      return this.cb.pickSeat(used);
+    }
     // 雙打優先配 p2 → p3 → p4；1v1 只有 p2
     for (const s of this._seatList()) if (!used.has(s)) return s;
     return null;
@@ -377,6 +378,16 @@ export class OnlineRoom {
     if (!p) return false;
     p.seat = newSeat;
     return true;
+  }
+
+  // 房主婉拒已連上的玩家（座位在連線途中被別人坐走）
+  rejectPeer(peerId) {
+    const peer = this._peers.get(peerId);
+    if (!this.isHost || !peer) return;
+    this._sendEvtToPeer(peer, { t: 'room_full' });
+    this._peers.delete(peerId);
+    setTimeout(() => this._cleanupPeer(peer), 400);
+    this._refreshGlobalConnText();
   }
 
   setLocalSeat(newSeat) {
@@ -805,6 +816,11 @@ export class OnlineRoom {
       this.cb.onPing?.(Math.round(this.rtt));
       return;
     }
+    if (msg.t === 'room_full' && !this.isHost) {
+      this.cb.onError?.('房間人數已滿');
+      this.close(false);
+      return;
+    }
     if (msg.t === 'leave') {
       this._dropPeer(peer.id, '玩家已離開房間');
       return;
@@ -878,11 +894,8 @@ export class OnlineRoom {
 
     if (wasConn) {
       this._refreshGlobalConnText();
+      // 房間仍開著，由上層決定留在大廳或顯示結算（onDisconnect 只用在挑戰者與房主斷線）
       this.cb.onPeerDisconnect?.({ id: peerId, seat: droppedSeat, reason });
-      if (this.mode === 'singles' && this.peerCount === 0) {
-        // 1v1 對手離開 → 通知上層結束對戰／回大廳
-        this.cb.onDisconnect?.(reason);
-      }
     }
   }
 

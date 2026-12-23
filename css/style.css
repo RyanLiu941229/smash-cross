@@ -4431,8 +4431,9 @@ body.arena-match .team-score { font-size: 28px; letter-spacing: -0.02em; }
   body.arena-match .team-score { font-size: 21px; }
   .modal-arena-box { width: 97vw; height: calc(100dvh - 14px); }
   .ar-header { padding: 10px 12px; gap: 6px; }
-  .ar-header h2 { font-size: 17px; }
-  .ar-format-tag { font-size: 9.5px; padding: 2px 7px; }
+  .ar-header h2 { font-size: 17px; white-space: nowrap; }
+  .ar-head-l { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .ar-format-tag { font-size: 9.5px; padding: 2px 7px; letter-spacing: 0.02em; }
   .ar-pill { min-width: 66px; padding: 3px 7px; font-size: 11px; }
   .ar-map-top { padding: 8px 10px 7px; }
   .ar-slot-group { width: 100%; }

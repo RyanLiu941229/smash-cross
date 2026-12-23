@@ -7,9 +7,9 @@ import {
   ONLINE_BOT_DIFFS, getOnlineBotDifficulty,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
 } from '../config.js?v=39';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=6';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=7';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=36';
+import { t, applyLang, getLang } from './i18n.js?v=37';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
@@ -221,15 +221,15 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'gale':      return `${t('被動')} · ${t('速度')} +22%`;
       case 'cannon':    return `${t('被動')} · ${t('力量')} +24%`;
       case 'pinpoint':  return `${t('被動')} · ${t('控制')} +32%`;
-      case 'berserk':   return `${t('被動')} · ${t('落後')} +5%/分`;
-      case 'rhythm':    return `${t('被動')} · ${t('連擊')} +3%/拍`;
+      case 'berserk':   return `${t('被動')} · ${t('落後')} +5%/${t('分')}`;
+      case 'rhythm':    return `${t('被動')} · ${t('連擊')} +3%/${getLang() === 'en' ? 'hit' : '拍'}`;
       case 'dash':      return `${t('主動')} · ${t('速度')} +38% / 5s`;
       case 'revive':    return `${t('主動')} · ${t('回體')} +35 / 6s`;
       case 'hammer':    return `${t('主動')} · ${t('力量')} +36% / 6s`;
       case 'focus':     return `${t('主動')} · ${t('控制')} +42% / 7s`;
       case 'surge':     return `${t('主動')} · +36% / 5s`;
       case 'aegis':     return `${t('被動')} · ${t('耐力')} +30%`;
-      case 'momentum':  return `${t('被動')} · ${t('領先')} +4%/分`;
+      case 'momentum':  return `${t('被動')} · ${t('領先')} +4%/${t('分')}`;
       case 'mastery':   return `${t('被動')} · PERFECT +12%`;
       case 'swallow':   return `${t('被動')} · ${t('低體力')} +25%`;
       case 'netlord':   return `${t('被動')} · ${t('網前')} +32%`;
@@ -260,7 +260,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       case 'marathon':  return `${t('被動')} · ${t('6s 後耐力')} +45%`;
       case 'sniper':    return `${t('被動')} · ${t('站穩控制')} +38%`;
       case 'phantom':   return `${t('被動')} · ${t('高速反應')} +26%`;
-      case 'streak':    return `${t('被動')} · ${t('連勝')} +6%/分`;
+      case 'streak':    return `${t('被動')} · ${t('連勝')} +6%/${t('分')}`;
       case 'vengeance': return `${t('被動')} · ${t('失分反撲')} +26%`;
       case 'sideline':  return `${t('被動')} · ${t('邊線控制')} +34%`;
       case 'anchor':    return `${t('被動')} · ${t('中場全屬')} +15%`;
@@ -442,15 +442,19 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       default:          return '';
     }
   }
+  // 說明是中文標點串起來的片段，英文模式換成半形標點
+  const enPunct = (html) => (getLang() === 'en'
+    ? html.replace(/^；/, '').replace(/；/g, '; ').replace(/[，、]/g, ', ').replace(/ +([,;)])/g, '$1')
+    : html);
   function skillDetailSections(card, isPlayer) {
     return `
       <div class="zc-section">
         <span class="sd-eff-tag debuff">${t('代價')}</span>
-        <p>${skillCostLine(card, isPlayer)}</p>
+        <p>${enPunct(skillCostLine(card, isPlayer))}</p>
       </div>
       <div class="zc-section">
         <span class="sd-eff-tag buff">${t('增益')}</span>
-        <p>${skillBonusLine(card)}</p>
+        <p>${enPunct(skillBonusLine(card))}</p>
       </div>`;
   }
 

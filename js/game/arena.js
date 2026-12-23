@@ -3,11 +3,12 @@
 // - 固定 10 層分岔路線圖（開局一次生成、不可回頭），含 5 種節點：普通／菁英／首領／頭目／休息
 // - 玩家（與雙打隊友）基礎能力固定全 50、3 格卡槽全開、空卡開局；開打前 3 選 1（不重複已有卡）
 // - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
+// - 在某個節點選過卡後就鎖定該節點，不能再改走同層其他節點（避免重複拿卡）
 import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
 } from '../config.js?v=39';
 import { uiSound } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=36';
+import { t, tf, getLang } from '../ui/i18n.js?v=37';
 
 export const ARENA_MAX_LIVES = 10;
 export const ARENA_LAYERS = 10;
@@ -38,16 +39,16 @@ export const NODE_META = {
 // 對手外觀池（讓每個階級的對手在 3D 場上有辨識度）
 const OPPONENT_THEMES = {
   normal: [
-    { name: '館內新星', opts: { sex: 'M', hairStyle: 'short', bottom: 'Shorts', shirt: '#ff5d6c', trim: '#ffffff', shorts: '#242b3d', hair: '#2a221d', shoes: '#f4f6fb', shoeAccent: '#ff5d6c', racket: '#ff9066' } },
+    { name: '館內新星', opts: { sex: 'M', hairStyle: 'crew', bottom: 'Shorts', shirt: '#ff5d6c', trim: '#ffffff', shorts: '#242b3d', hair: '#2a221d', shoes: '#f4f6fb', shoeAccent: '#ff5d6c', racket: '#ff9066' } },
     { name: '網前快手', opts: { sex: 'F', hairStyle: 'ponytail', bottom: 'Skirt', shirt: '#fb7185', trim: '#fef08a', shorts: '#1e293b', hair: '#3b241c', shoes: '#ffffff', shoeAccent: '#fb7185', racket: '#facc15' } },
     { name: '後場砲手', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#f97316', trim: '#fff7ed', shorts: '#1f2937', hair: '#1c1917', shoes: '#fde047', shoeAccent: '#f97316', racket: '#fb923c' } },
     { name: '疾步好手', opts: { sex: 'F', hairStyle: 'bob', bottom: 'Shorts', shirt: '#ec4899', trim: '#ffffff', shorts: '#27272a', hair: '#4a2c20', shoes: '#f8fafc', shoeAccent: '#ec4899', racket: '#f472b6' } },
-    { name: '穩健守衛', opts: { sex: 'M', hairStyle: 'sidepart', bottom: 'Shorts', shirt: '#ef4444', trim: '#fde68a', shorts: '#1e1b4b', hair: '#292524', shoes: '#f1f5f9', shoeAccent: '#ef4444', racket: '#f87171' } },
+    { name: '穩健守衛', opts: { sex: 'M', hairStyle: 'swoop', bottom: 'Shorts', shirt: '#ef4444', trim: '#fde68a', shorts: '#1e1b4b', hair: '#292524', shoes: '#f1f5f9', shoeAccent: '#ef4444', racket: '#f87171' } },
   ],
   elite: [
     { name: '菁英 · 雷鳴獵手', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#d97706', trim: '#fef08a', shorts: '#18181b', hair: '#fbbf24', shoes: '#fef08a', shoeAccent: '#d97706', racket: '#ffd84a' } },
     { name: '菁英 · 緋紅魅影', opts: { sex: 'F', hairStyle: 'bun', bottom: 'Skirt', shirt: '#be123c', trim: '#fda4af', shorts: '#18181b', hair: '#7f1d1d', shoes: '#ffe4e6', shoeAccent: '#be123c', racket: '#fb7185' } },
-    { name: '菁英 · 銀翼突襲', opts: { sex: 'M', hairStyle: 'sidepart', bottom: 'Shorts', shirt: '#7c3aed', trim: '#e9d5ff', shorts: '#1e1b4b', hair: '#e2e8f0', shoes: '#f5f3ff', shoeAccent: '#7c3aed', racket: '#c084fc' } },
+    { name: '菁英 · 銀翼突襲', opts: { sex: 'M', hairStyle: 'swoop', bottom: 'Shorts', shirt: '#7c3aed', trim: '#e9d5ff', shorts: '#1e1b4b', hair: '#e2e8f0', shoes: '#f5f3ff', shoeAccent: '#7c3aed', racket: '#c084fc' } },
   ],
   miniboss: [
     { name: '首領 · 赤焰戰神', opts: { sex: 'M', hairStyle: 'spiky', bottom: 'Shorts', shirt: '#dc2626', trim: '#ffd84a', shorts: '#111827', hair: '#ff7a2e', shoes: '#ffd84a', shoeAccent: '#dc2626', racket: '#ff6b3d' } },
@@ -134,6 +135,83 @@ function arenaCardInfo(card) {
     case 'roulette': return { tag: actTag(card), effect: '45% 全屬 +28% · 25% 頭獎 +42% 並回體 25', cost: '30% 反噬全屬性 -16%' };
     case 'overdrive':return { tag: actTag(card), effect: '回體 +20，全屬 +30% 並羽球減速至 82%', cost: '結束疲勞 4s：速度 -18%、耐力 -25%' };
     default:         return { tag: '', effect: '', cost: '' };
+  }
+}
+
+function arenaCardInfoEn(card) {
+  const act = card.duration ? `${card.duration}s · CD ${card.cooldown}s` : `CD ${card.cooldown}s`;
+  switch (card.id) {
+    case 'shackles': return { tag: `${card.hitsNeeded} hits`, effect: `Land ${card.hitsNeeded} hits to break the seal: all stats +${card.bonus}`, cost: `All stats -${card.penalty} until released` };
+    case 'shine': return { tag: act, effect: 'All stats +22%', cost: 'None' };
+    case 'gale': return { tag: 'Passive', effect: 'Speed +22%, React +8%', cost: 'Power -25, Control -15' };
+    case 'cannon': return { tag: 'Passive', effect: 'Power +24%', cost: 'Speed -20, Endurance -20' };
+    case 'pinpoint': return { tag: 'Passive', effect: 'Control +32%, React +12%', cost: 'Power -25' };
+    case 'berserk': return { tag: 'Trailing', effect: 'All stats +5% per point behind (max +25%)', cost: 'No effect when ahead or tied' };
+    case 'rhythm': return { tag: 'Rally stack', effect: 'All stats +3% per hit in a rally (max +27%)', cost: `Base stats -${card.penalty}` };
+    case 'dash': return { tag: act, effect: 'Speed +38%, React +22%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'revive': return { tag: act, effect: 'Restore 35 stamina, clear exhaustion, Endurance +45%', cost: 'Power -15% while active' };
+    case 'hammer': return { tag: act, effect: 'Power +36%', cost: 'Speed -15% while active' };
+    case 'focus': return { tag: act, effect: 'React +35%, Control +42%', cost: 'Power -10% while active' };
+    case 'surge': return { tag: act, effect: 'All stats +36%', cost: 'Weakened 5s after (all stats -22%)' };
+    case 'aegis': return { tag: 'Passive', effect: 'Endurance +30%, React +16%', cost: 'Power -20, Speed -15' };
+    case 'momentum': return { tag: 'Leading', effect: 'All stats +4% per point ahead (max +20%)', cost: 'All stats -10% while trailing' };
+    case 'mastery': return { tag: 'On PERFECT', effect: 'PERFECT restores 6 stamina, all stats +12% (4s)', cost: `Mistimed hits cost ${card.missStaminaCost} extra stamina` };
+    case 'swallow': return { tag: 'Low stamina', effect: 'Below 60 stamina: Speed +22%, React +20%, Endurance +25%', cost: 'Power -10% above 60 stamina' };
+    case 'netlord': return { tag: 'Net play', effect: 'Within 3.2m of net: React +22%, Control +32%, Speed +10%', cost: 'Power -20, Endurance -10' };
+    case 'charge': return { tag: act, effect: 'All stats +16% (short cooldown)', cost: `Costs ${card.staminaCost} stamina` };
+    case 'blaze': return { tag: act, effect: 'Speed +28%, Power +28%', cost: `Drains ${card.staminaPerSec} extra stamina/s` };
+    case 'bastion': return { tag: act, effect: 'Endurance +50%, React +32%, Control +25%', cost: 'Power -20% while active' };
+    case 'hawkeye': return { tag: act, effect: 'Control +55%, Power +18%', cost: 'Speed -15% while active' };
+    case 'dawn': return { tag: act, effect: 'Restore 25, clear exhaustion, Speed / Power / React +22%', cost: 'Stamina above 50 drops to 50 first' };
+    case 'vampire': return { tag: 'On hit', effect: 'Each hit steals 4–7 stamina from the opponent', cost: 'Endurance -10' };
+    case 'skywalker': return { tag: 'Airborne', effect: 'Jumps cost half; in the air Power +38%, Control +28%, React +20%', cost: 'Speed -12% on the ground' };
+    case 'phoenix': return { tag: 'Rebirth', effect: 'Below 15 stamina: restore 50, all stats +20% (5s)', cost: 'Endurance -10 (once per rally)' };
+    case 'gambler': return { tag: 'Each rally', effect: '40%: all stats +16% · 15%: +34%', cost: '45%: all stats -22%' };
+    case 'mirror': return { tag: 'Counter', effect: 'When the opponent uses an active: restore 10, all stats +24%', cost: 'Base stats -5' };
+    case 'acrobat': return { tag: 'Dives', effect: 'React +20%; a dive save restores 18, Speed +28%, Power +20%', cost: 'Power -20, Control -10' };
+    case 'baseline': return { tag: 'Back court', effect: 'Beyond 4.2m from net: Power +24%, Control +22%, Endurance +18%', cost: 'Within 4.2m: Speed -18%, Control -18%' };
+    case 'clutch': return { tag: 'Close score', effect: 'All stats +16% when tied or within 1 point', cost: 'All stats -12% at a 3+ point gap' };
+    case 'assassin': return { tag: 'Fast start', effect: 'First 3 hits of a rally: Power +20%, Speed +16%, Control +18%', cost: 'All stats -15% from the 5th hit' };
+    case 'chrono': return { tag: act, effect: 'Shuttle slows to 70%, React +18%, Speed +12%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'gravity': return { tag: act, effect: 'Opponent Speed -18%, Endurance -20% and drains stamina', cost: 'Own Speed -15% while active' };
+    case 'blink': return { tag: act, effect: 'Teleport near the landing spot, React +28%, Control +22%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'overclock': return { tag: act, effect: 'Other cooldowns -9s, Speed / React +20%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'mirage': return { tag: act, effect: 'Hides your landing spot, disrupts the opponent, Control +30%', cost: 'Own Power -15% while active' };
+    case 'thunder': return { tag: act, effect: 'Next hit: Power +45%, Control +30%', cost: `Costs ${card.staminaCost} stamina (within 5s)` };
+    case 'sacrifice': return { tag: act, effect: 'All stats +26% to +40% (more spent, stronger)', cost: 'Spends 50% of current stamina' };
+    case 'vortex': return { tag: act, effect: 'Steal 20 stamina, Speed +18%', cost: 'Own Control -18% while active' };
+    case 'zen': return { tag: act, effect: 'Endurance +65%, steady recovery, Control +45%', cost: 'Speed -12%, Power -12% while active' };
+    case 'ace': return { tag: 'Serving', effect: 'All stats +24% when your side serves; aces restore 20', cost: 'Endurance -10' };
+    case 'marathon': return { tag: 'Long rallies', effect: 'After 6s: Endurance +45%, Speed / React +16%, steady recovery', cost: 'Speed -10% for the first 6s' };
+    case 'sniper': return { tag: 'Standing still', effect: 'Feet set (speed < 1.4): Control +38%, Power +18%', cost: 'Speed -15' };
+    case 'phantom': return { tag: 'Sprinting', effect: 'Moving fast: Speed +18%, React +26%, Control +14%', cost: 'Power -20' };
+    case 'streak': return { tag: 'Win streak', effect: 'All stats +6% per point in a row (max +24%)', cost: 'Resets on a lost point; all stats -8% next rally' };
+    case 'vengeance': return { tag: 'After a loss', effect: 'Rally after a lost point: Power +26%, Speed +18%, React +16%', cost: 'Power -8% after winning a point' };
+    case 'sideline': return { tag: 'Sidelines', effect: 'Near a sideline: Control +34%, React +22%, Speed +12%', cost: 'Power -10% in the middle' };
+    case 'anchor': return { tag: 'Center court', effect: 'All stats +15% while holding center', cost: 'Control -12% away from center' };
+    case 'titan': return { tag: 'High stamina', effect: 'At 55+ stamina: Power +30%, Endurance +35%', cost: 'Speed -25, React -10' };
+    case 'feather': return { tag: 'Light feet', effect: 'Endurance +38%, Speed +18%, restore 15 each rally', cost: 'Power -20, Control -10' };
+    case 'breaker': return { tag: 'Vs high stamina', effect: 'Opponent high on stamina: Power +22%, Speed +12%, hits drain 4', cost: 'Own Power -8% if opponent is below 50' };
+    case 'executioner': return { tag: 'Vs low stamina', effect: 'Opponent low or exhausted: Power +26%, Speed +20%, Control +18%', cost: 'Speed -8% if opponent is at 65+' };
+    case 'counter': return { tag: 'Counter-hit', effect: '3.5s after returning a hard shot: React +30%, Speed / Power +20%', cost: 'Endurance -15' };
+    case 'combo': return { tag: 'PERFECT chain', effect: 'All stats +7% per PERFECT in a row (max +28%)', cost: 'A mistimed hit resets it and costs 4 stamina' };
+    case 'duelist': return { tag: 'Endgame', effect: 'At 10+ points or 4 or fewer lives: all stats +20%, hits restore 3', cost: 'Control -10' };
+    case 'meteor': return { tag: act, effect: 'Power +48%', cost: `Costs ${card.staminaCost} stamina; Speed -15% for 3s after` };
+    case 'windwalk': return { tag: act, effect: 'Clear exhaustion, Speed +32%, Endurance +80%', cost: 'Power -15% while active' };
+    case 'magnet': return { tag: act, effect: 'React +52% (wider reach), Control +20%', cost: `Costs ${card.staminaCost} stamina; Speed -10% while active` };
+    case 'frost': return { tag: act, effect: 'Opponent Speed -24%, React -16%', cost: `Costs ${card.staminaCost} stamina; own Control -12%` };
+    case 'inferno': return { tag: act, effect: 'Power +28%, Speed +18%, opponent loses 7 stamina/s', cost: `Costs you ${card.staminaPerSec} stamina/s` };
+    case 'pulse': return { tag: act, effect: 'Team restores 22, clear exhaustion, Endurance +35%, Speed +16%', cost: 'Power -12% while active' };
+    case 'shadow': return { tag: act, effect: 'Teleport to center, Speed +30%, Power +22%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'lockon': return { tag: act, effect: 'Next hit: Control +75%, React +40%', cost: `Costs ${card.staminaCost} stamina (within 6s)` };
+    case 'shatter': return { tag: act, effect: 'Drain 18 stamina; opponent Power / Control -22%', cost: `Costs ${card.staminaCost} stamina; Endurance -15% while active` };
+    case 'eclipse': return { tag: act, effect: 'Hides landing spots, opponent all stats -16%', cost: 'Own Speed -12%, React -10%' };
+    case 'encore': return { tag: act, effect: 'Other cooldowns -20s, React +22%', cost: `Costs ${card.staminaCost} stamina` };
+    case 'tempest': return { tag: act, effect: 'Power +34%, Speed +30%', cost: `Costs ${card.staminaCost} stamina; Control -22% while active` };
+    case 'sanctuary': return { tag: act, effect: 'Clear exhaustion, +6 stamina/s, Endurance +55%, React +28%', cost: 'Power -18% while active' };
+    case 'roulette': return { tag: act, effect: '45%: all stats +28% · 25%: +42% and restore 25', cost: '30%: all stats -16%' };
+    case 'overdrive': return { tag: act, effect: 'Restore 20, all stats +30%, shuttle slows to 82%', cost: 'Tired 4s after: Speed -18%, Endurance -25%' };
+    default: return { tag: '', effect: '', cost: '' };
   }
 }
 
@@ -374,9 +452,9 @@ export function generateArenaRun(format = 'singles', difficulty = 2) {
 
 export function getAvailableNodeIds(run) {
   if (!run || run.status !== 'active') return [];
-  if (!run.currentNodeId) return [...(run.layers[0] || [])];
-  const cur = run.nodes[run.currentNodeId];
-  return cur ? [...cur.next] : [];
+  const ids = run.currentNodeId ? (run.nodes[run.currentNodeId]?.next || []) : (run.layers[0] || []);
+  const locked = ids.filter((id) => run.nodes[id]?.draftDone || run.nodes[id]?.draftStep);
+  return locked.length ? locked : [...ids];
 }
 
 export function loadArenaRun() {
@@ -403,6 +481,16 @@ export function clearArenaRun() {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
 }
 
+// 對手名稱：資料存中文，顯示時才翻譯
+const PARTNER_SUFFIX = ' 搭檔';
+function enemyName(name = '') {
+  return name.endsWith(PARTNER_SUFFIX)
+    ? tf('{name} 搭檔', { name: t(name.slice(0, -PARTNER_SUFFIX.length)) })
+    : t(name);
+}
+const enemyTitle = (e, doubles) => (doubles ? tf('{name} 雙人組', { name: enemyName(e?.name) }) : enemyName(e?.name));
+const floorText = (n) => tf('第 {n} 層', { n });
+
 export function buildArenaMatchContext(run, node, onBattleEnd) {
   const doubles = run.format === 'doubles';
   const e = node.enemy;
@@ -428,9 +516,9 @@ export function buildArenaMatchContext(run, node, onBattleEnd) {
     maxLives: run.maxLives,
     playerLives: run.lives,
     oppLives: e.lives,
-    oppName: doubles ? `${e.name} 雙人組` : e.name,
-    oppLabel1: e.name,
-    oppLabel2: e.partnerName,
+    oppName: enemyTitle(e, doubles),
+    oppLabel1: enemyName(e.name),
+    oppLabel2: enemyName(e.partnerName),
     playerSkills: [...run.playerSkills],
     partnerSkills: [...run.partnerSkills],
     cpuDiff,
@@ -605,7 +693,7 @@ export function initArena({
           <button type="button" class="ar-node ${meta.cls} ${stateCls}" data-node-id="${id}"
             style="left:${(node.x * 100).toFixed(1)}%;top:${p.y}px"
             ${isAvail ? '' : 'disabled'}
-            title="${esc(`${t(meta.label)}${node.enemy ? ` · ${node.enemy.name} (♥${node.enemy.lives})` : ` · 回復 ${ARENA_REST_HEAL} 命`}`)}">
+            title="${esc(`${t(meta.label)}${node.enemy ? ` · ${enemyName(node.enemy.name)} (♥${node.enemy.lives})` : ` · ${t('回復生命')} +${ARENA_REST_HEAL}`}`)}">
             <span class="ar-node-ic"><svg><use href="#i-${meta.icon}"/></svg></span>
             <span class="ar-node-lbl">${esc(t(meta.label))}</span>
             <span class="ar-node-sub">${isCleared ? '✓' : sub}</span>
@@ -646,7 +734,7 @@ export function initArena({
     draftState = {
       nodeId,
       mode,
-      step: 'player',
+      step: node.draftStep || 'player',   // 雙打選到一半關掉視窗，回來接著選隊友的
       selectedCardId: null,
     };
     renderDraft();
@@ -676,8 +764,8 @@ export function initArena({
       oppBanner = `
         <div class="ar-opp-banner ${meta.cls}">
           <div class="ar-opp-left">
-            <span class="ar-opp-tag">${t('第')} ${node.row + 1} ${t('層')} · ${esc(t(meta.label))}</span>
-            <b>${esc(run.format === 'doubles' ? `${node.enemy.name} 雙人組` : node.enemy.name)}</b>
+            <span class="ar-opp-tag">${floorText(node.row + 1)} · ${esc(t(meta.label))}</span>
+            <b>${esc(enemyTitle(node.enemy, run.format === 'doubles'))}</b>
           </div>
           <div class="ar-opp-right">
             <span class="ar-opp-hp">♥ ${node.enemy.lives}</span>
@@ -688,7 +776,7 @@ export function initArena({
       oppBanner = `
         <div class="ar-opp-banner n-rest">
           <div class="ar-opp-left">
-            <span class="ar-opp-tag">${t('第')} ${node.row + 1} ${t('層')} · ${t('休息營地')}</span>
+            <span class="ar-opp-tag">${floorText(node.row + 1)} · ${t('休息營地')}</span>
             <b>${t('戰術整備 · 選擇一張技能卡')}</b>
           </div>
         </div>`;
@@ -699,7 +787,7 @@ export function initArena({
       : '';
 
     const promptText = !isFull
-      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('挑選 1 張技能卡')}`
+      ? tf('為 {name} 挑選 1 張技能卡', { name: `<b>${esc(ownerName)}</b>` })
       : draftState.selectedCardId
         ? `${t('已選')} <b>${esc(t(getSkillCard(draftState.selectedCardId)?.name || ''))}</b> · ${t('請點擊下方卡槽替換')}`
         : `${esc(ownerName)} ${t('卡槽已滿 · 必選 1 張新卡並替換下方欄位')}`;
@@ -709,7 +797,7 @@ export function initArena({
       if (!card) return '';
       const picked = draftState.selectedCardId === id;
       const isAct = card.kind === 'active';
-      const info = arenaCardInfo(card);
+      const info = getLang() === 'en' ? arenaCardInfoEn(card) : arenaCardInfo(card);
       return `
         <button type="button" class="ar-pick-card${picked ? ' selected' : ''}" data-pick-card="${id}">
           <div class="ar-pc-frame ar-themed theme-${card.theme || card.id}">
@@ -752,6 +840,7 @@ export function initArena({
     if (!run || !draftState) return;
     if (run.format === 'doubles' && draftState.step === 'player') {
       draftState.step = 'partner';
+      run.nodes[draftState.nodeId].draftStep = 'partner';
       draftState.selectedCardId = null;
       saveArenaRun(run);
       renderDraft();
@@ -783,12 +872,12 @@ export function initArena({
       restWrap.innerHTML = `
         <div class="ar-rest-card">
           <span class="ar-rest-ic"><svg><use href="#i-revive"/></svg></span>
-          <h3>${t('第')} ${node.row + 1} ${t('層')} · ${t('休息營地')}</h3>
+          <h3>${floorText(node.row + 1)} · ${t('休息營地')}</h3>
           <p>${t('喘口氣整備狀態，為接下來的硬仗做準備。')}</p>
           <div class="ar-rest-choices">
             <button type="button" class="ar-rest-opt heal" id="ar-rest-heal" ${gain <= 0 ? 'disabled' : ''}>
               <b>♥ ${t('回復生命')} +${ARENA_REST_HEAL}</b>
-              <small>${gain > 0 ? `♥ ${run.lives} → ${afterLives}（${t('上限')} ${run.maxLives}）` : `${t('生命已滿')}（♥ ${run.lives}/${run.maxLives}）`}</small>
+              <small>${gain > 0 ? `♥ ${run.lives} → ${afterLives} (${t('上限')} ${run.maxLives})` : `${t('生命已滿')} (♥ ${run.lives}/${run.maxLives})`}</small>
             </button>
             <button type="button" class="ar-rest-opt draft" id="ar-rest-draft">
               <b>✦ ${t('戰術選卡')}</b>
@@ -878,7 +967,7 @@ export function initArena({
         <h3>${won ? t('競技場通關！') : t('挑戰失敗')}</h3>
         <p>${won
           ? t('你擊敗了最終頭目，帶著勝利登頂競技場！')
-          : `${t('止步於第')} ${(lastNode?.row ?? 0) + 1} ${t('層')} · ${esc(lastNode?.enemy?.name || '')}`}</p>
+          : `${tf('止步於第 {n} 層', { n: (lastNode?.row ?? 0) + 1 })} · ${esc(enemyName(lastNode?.enemy?.name))}`}</p>
         <div class="ar-sum-stats">
           <div><b>${run.clearedIds.length} / ${ARENA_LAYERS}</b><span>${t('通過層數')}</span></div>
           <div><b>${run.wins}</b><span>${t('擊敗對手')}</span></div>
@@ -904,7 +993,8 @@ export function initArena({
     if (!node) return;
     uiSound('select', getSettings());
     if (node.type === 'rest') {
-      openRest(id);
+      if (node.draftStep) openDraft(id, 'rest');
+      else openRest(id);
     } else if (node.draftDone) {
       // 中途退出重打：已選過本關卡技能直接進場，命數仍為開打前
       launchNodeBattle(id);
@@ -990,6 +1080,7 @@ export function initArena({
   });
 
   syncModeCard();
+  document.addEventListener('langchange', syncModeCard);
 
   return {
     openArena() {

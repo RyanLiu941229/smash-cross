@@ -11,7 +11,7 @@ import {
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
 } from '../config.js?v=39';
 import { sfx } from '../ui/sound.js?v=4';
-import { t } from '../ui/i18n.js?v=36';
+import { t, tf } from '../ui/i18n.js?v=37';
 import { AutoMover, touchShot } from './mobile.js?v=34';
 
 const DT = 1 / 120;
@@ -64,6 +64,7 @@ const otherTeam = (tm) => (tm === 'me' ? 'cpu' : 'me');
 const sideSign = (who) => (teamOf(who) === 'me' ? 1 : -1);
 const partnerOf = (who) => ({ me: 'mate', mate: 'me', cpu: 'cpu2', cpu2: 'cpu' }[who]);
 const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Match {
   constructor({ scene, camera, rig, me, mate, cpu, cpu2, shuttle, input }) {
@@ -302,10 +303,11 @@ export class Match {
       if (this.doubles && this.P.mate && pOf('mate')?.appearance) this.P.mate.setAppearance(appearanceToPlayerOpts(pOf('mate').appearance));
       if (pOf('cpu')?.appearance) this.P.cpu.setAppearance(appearanceToPlayerOpts(pOf('cpu').appearance));
       if (this.doubles && this.P.cpu2 && pOf('cpu2')?.appearance) this.P.cpu2.setAppearance(appearanceToPlayerOpts(pOf('cpu2').appearance));
-      const nMe = pOf('me')?.name || t('玩家');
-      const nMate = pOf('mate')?.name || t('隊友');
-      const nCpu = pOf('cpu')?.name || t('對手 1');
-      const nCpu2 = pOf('cpu2')?.name || t('對手 2');
+      const seatName = (a) => (onlineSeatInfo[a]?.isBot ? t(pOf(a)?.name) : pOf(a)?.name);
+      const nMe = seatName('me') || t('玩家');
+      const nMate = seatName('mate') || t('隊友');
+      const nCpu = seatName('cpu') || t('對手 1');
+      const nCpu2 = seatName('cpu2') || t('對手 2');
       $('#hud-me').textContent = this.doubles ? `${nMe} · ${nMate}` : nMe;
       $('#hud-cpu').textContent = this.doubles ? `${nCpu} · ${nCpu2}` : nCpu;
       const setLbl = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
@@ -329,7 +331,7 @@ export class Match {
       const tagCpu = $('#hud-tag-cpu'); if (tagCpu) tagCpu.textContent = this.arena.oppLabel1 || t('對手 1');
       const tagCpu2 = $('#hud-tag-cpu2'); if (tagCpu2) tagCpu2.textContent = this.arena.oppLabel2 || t('對手 2');
       const habFloor = $('#hab-floor');
-      if (habFloor) habFloor.textContent = `${t('第')} ${this.arena.layer}/${this.arena.totalLayers} ${t('層')} · ${t(this.arena.nodeLabel)}`;
+      if (habFloor) habFloor.textContent = `${tf('第 {n} 層', { n: `${this.arena.layer}/${this.arena.totalLayers}` })} · ${t(this.arena.nodeLabel)}`;
       this.updateArenaBar();
     } else {
       this.P.cpu.setAppearance(DEFAULT_CPU_OPTS);
@@ -1466,7 +1468,7 @@ export class Match {
     const isMe = who === 'me';
     const slots = this.skillSlots[who] || [null, null, null];
     bar.classList.toggle('show', this.active);
-    const ownerTag = `<span class="hh-owner">${this.actorLabel(who)}</span>`;
+    const ownerTag = `<span class="hh-owner">${esc(this.actorLabel(who))}</span>`;
     bar.innerHTML = ownerTag + Array.from({ length: SKILL_SLOT_MAX }, (_, i) => {
       const st = slots[i];
       const isAct = st?.card?.kind === 'active';
@@ -1622,6 +1624,17 @@ export class Match {
     }
   }
 
+  // 競技場已分出勝負、等著跳結算時，立刻結算（這時按暫停退出也要算數）
+  flushArenaEnd() {
+    const cb = this._arenaEndCb;
+    if (!cb) return false;
+    clearTimeout(this._arenaEndTimer);
+    this._arenaEndTimer = 0;
+    this._arenaEndCb = null;
+    cb();
+    return true;
+  }
+
   stop() {
     const wasOnline = !!this.online;
     this.active = false;
@@ -1630,6 +1643,8 @@ export class Match {
     const wasArena = !!this.arena;
     clearTimeout(this._arenaEndTimer);
     this._arenaEndTimer = 0;
+    this._arenaEndCb = null;
+    clearTimeout(this._onlineEndTimer);
     this.doubles = false;
     this.online = null;
     this.arena = null;
@@ -3102,7 +3117,8 @@ export class Match {
       this.input.setRelative(false);
       this.message(won ? t('過關！') : t('命數歸零'), t(reason), won ? 'good' : 'bad');
       clearTimeout(this._arenaEndTimer);
-      this._arenaEndTimer = setTimeout(() => cb?.(summary), 1050);
+      this._arenaEndCb = () => cb?.(summary);
+      this._arenaEndTimer = setTimeout(() => this.flushArenaEnd(), 1050);
       return;
     }
 
@@ -3177,9 +3193,10 @@ export class Match {
       myScore: this.score.me,
       oppScore: this.score.cpu,
       won: this.score.me > this.score.cpu,
-      reason: this.score.me > this.score.cpu ? `${t('恭喜獲勝！')}（${t(reason)}）` : `${t('對手獲勝')}（${t(reason)}）`,
+      reason: this.score.me > this.score.cpu ? tf('恭喜獲勝！（{why}）', { why: t(reason) }) : tf('對手獲勝（{why}）', { why: t(reason) }),
     };
-    setTimeout(() => cb?.(summary), 900);
+    clearTimeout(this._onlineEndTimer);
+    this._onlineEndTimer = setTimeout(() => cb?.(summary), 900);
   }
 
   sendLocalPose(dt) {
@@ -3467,7 +3484,15 @@ export class Match {
     const s = this.project(worldPos);
     const el = document.createElement('div');
     el.className = `popup ${cls}`;
-    el.innerHTML = `<b>${text}</b>${sub ? `<small>${sub}</small>` : ''}`;
+    // 一律當純文字：線上對手傳來的球路名稱也會顯示在這裡
+    const b = document.createElement('b');
+    b.textContent = text;
+    el.append(b);
+    if (sub) {
+      const small = document.createElement('small');
+      small.textContent = sub;
+      el.append(small);
+    }
     el.style.left = `${s.x}px`;
     el.style.top = `${s.y}px`;
     $('#popups').appendChild(el);
