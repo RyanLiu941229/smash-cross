@@ -6,13 +6,13 @@ import { createPlayer, loadCharacters } from './scene/player.js?v=8';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
 import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=40';
+import { initUI } from './ui/menu.js?v=42';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=49';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=32';
-import { appearanceToPlayerOpts, loadSettings } from './config.js?v=36';
-import { initOnline } from './net/online.js?v=8';
-import { initArena } from './game/arena.js?v=3';
+import { Match } from './game/match.js?v=52';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=34';
+import { appearanceToPlayerOpts, loadSettings } from './config.js?v=38';
+import { initOnline } from './net/online.js?v=10';
+import { initArena } from './game/arena.js?v=5';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');
@@ -118,9 +118,10 @@ async function goFullscreen() {
 let online = null;
 let arenaRun = null;
 const ui = initUI({
-  onStart: (settings) => { goFullscreen(); camVel.x = camVel.z = 0; rig.setMode('game'); match.start(settings); touch.enabled = true; },
+  onStart: (settings) => { goFullscreen(); camVel.x = camVel.z = 0; rig.setMode('game'); match.start(settings); touch.cancel(); touch.enabled = true; },
   onBack: () => {
     touch.enabled = false;
+    touch.cancel();
     if (arenaRun?.isInBattle()) {
       return arenaRun.onAbortBattleToMap();
     }
@@ -131,7 +132,7 @@ const ui = initUI({
     demo = new DemoRally(me, cpu, shuttle);
     return false;
   },
-  onPause: (p) => { match.setPaused(p); touch.enabled = !p && match.active; },
+  onPause: (p) => { match.setPaused(p); if (p) touch.cancel(); touch.enabled = !p && match.active; },
   onSettings: (s) => { input.sensitivity = s.sensitivity; setVolume(s); },
   onAppearance: (app, role) => {
     const target = role === 'partner' ? mate : me;
@@ -155,10 +156,12 @@ arenaRun = initArena({
     ui.setPause(false);
     rig.setMode('game');
     match.start(ui.settings, null, arenaCtx);
+    touch.cancel();
     touch.enabled = true;
   },
   onStopMatch: () => {
     touch.enabled = false;
+    touch.cancel();
     match.stop();
     ui.setPause(false);
     camVel.x = camVel.z = 0;
@@ -178,10 +181,12 @@ online = initOnline({
     ui.setPause(false);
     rig.setMode('game');
     match.start(ui.settings, onlineCtx);
+    touch.cancel();
     touch.enabled = true;
   },
   onStopMatch: () => {
     touch.enabled = false;
+    touch.cancel();
     match.stop();
     ui.setPause(false);
     camVel.x = camVel.z = 0;
@@ -239,32 +244,37 @@ function smoothDamp(cur, target, vel, k, smoothTime, dt) {
   vel[k] = (vel[k] - omega * temp) * exp;
   return target + (change + temp) * exp;
 }
+let frameErrLogged = false;
 function frame(now) {
+  requestAnimationFrame(frame);
   // 手機掉格時也照真實時間跑（以前每格最多算 1/20 秒，掉到 20 fps 以下遊戲就會變慢）
   const dt = Math.min((now - last) / 1000, 1 / 8);
   last = now;
   // 視窗開啟時暫停背景 3D 繪製，讓角色／難度／技能卡介面在手機與電腦都維持滿幀流暢
-  if (!match.active && document.body.classList.contains('modal-open')) {
-    requestAnimationFrame(frame);
-    return;
-  }
+  if (!match.active && document.body.classList.contains('modal-open')) return;
   time += dt;
   audioTick += dt;
   if (audioTick >= 0.15) {
     audioTick = 0;
     crowdAmbience(ui.settings, match.active ? match.crowdLevel() : (document.hidden ? 0 : 0.3));
   }
-  if (match.active) match.update(dt);
-  else if (match.state !== 'matchOver') demo.update(dt);
+  try {
+    if (match.active) match.update(dt);
+    else if (match.state !== 'matchOver') demo.update(dt);
+  } catch (err) {
+    if (!frameErrLogged) { frameErrLogged = true; console.error('[SmashCross] frame recovery:', err); }
+    match.recoverIfCorrupted?.();
+  }
   arena.update(time, match.touchMode);
   // 鏡頭平滑跟隨：用彈簧（速度連續），目標突然換位置也不會頓一下
   const fz = (match.active || match.state === 'matchOver') ? match.cameraFocusZ() : me.root.position.z;
-  rig.focusX = smoothDamp(rig.focusX, me.root.position.x, camVel, 'x', 0.32, dt);
-  rig.focusZ = smoothDamp(rig.focusZ, fz, camVel, 'z', 0.38, dt);
+  const tx = Number.isFinite(me.root.position.x) ? me.root.position.x : 0;
+  const tz = Number.isFinite(fz) ? fz : 4.3;
+  rig.focusX = smoothDamp(Number.isFinite(rig.focusX) ? rig.focusX : tx, tx, camVel, 'x', 0.32, dt);
+  rig.focusZ = smoothDamp(Number.isFinite(rig.focusZ) ? rig.focusZ : tz, tz, camVel, 'z', 0.38, dt);
   rig.update(dt, window.innerWidth, window.innerHeight);
   renderer.render(scene, camera);
   adaptQuality(dt);
-  requestAnimationFrame(frame);
 }
 // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
 demo.update(0);

@@ -1,7 +1,7 @@
-import { predict, NET_CLEAR } from './physics.js?v=6';
-import { QUALITY } from './shots.js?v=28';
+import { predict, NET_CLEAR } from './physics.js?v=7';
+import { QUALITY } from './shots.js?v=29';
 import { COURT } from '../scene/court.js?v=9';
-import { BASE_WALK, BASE_SPRINT } from '../config.js?v=36';
+import { BASE_WALK, BASE_SPRINT } from '../config.js?v=38';
 
 // 簡易電腦對手（這一階段先能對打；下一階段再加入完整戰術）
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -64,7 +64,7 @@ export class Cpu {
   // - 一般誤差：讀球能力（read）越差越大
   // - 假動作：吊球／放網／擋網和高遠／挑／平抽的出手動作很像，
   //   電腦一開始會以為是深球，往後場移動，等看清楚時可能已經來不及
-  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false, chase = true, quality = 'good' } = {}) {
+  onOpponentHit(pos, vel, shotType = '', { landing, box, serve = false, chase = true, quality = 'good', netLag = 0 } = {}) {
     this.receivingServe = serve;
     this.chasing = chase;
     this.leave = !!(landing && box && this.judgeOut(landing, box));
@@ -92,15 +92,17 @@ export class Cpu {
     };
     this.elapsed = 0;
     this.replan = 0;
-    this.delay = this.d.reaction;
-    this.swingDelay = serve ? 0 : this.d.reaction * 0.75;
+    // 線上對戰遠端擊球已經過網路傳輸延遲，扣除已消耗時間避免電腦雙重發呆、漏接
+    const lagComp = Math.max(0, Math.min(0.26, netLag || 0));
+    this.delay = Math.max(0, this.d.reaction - lagComp);
+    this.swingDelay = serve ? 0 : Math.max(0, this.d.reaction * 0.75 - lagComp * 0.75);
     this.pickTarget();
 
     // 高速／刁鑽／追身球反應判定（完全依「反應」能力與當下體力決定能否接住）
     if (!serve && !this.leave && this.pts.length) {
       const v0 = Math.hypot(vel.x, vel.y, vel.z);
       const land = landing || this.pts[this.pts.length - 1];
-      const arriveT = this.target ? this.target.t : this.pts[this.pts.length - 1].t;
+      const arriveT = (this.target ? this.target.t : this.pts[this.pts.length - 1].t) + lagComp;
       const fastAttack = shotType === 'jumpSmash' || shotType === 'smash' || shotType === 'halfSmash' || shotType === 'drive';
       const me = this.p.root.position;
       const hw = this.doubles ? COURT.halfWidthDoubles : COURT.halfWidthSingles;
@@ -301,16 +303,12 @@ export class Cpu {
       if (spread > 1.8 && Math.random() < 0.55) x = mid + rand(-0.3, 0.3);
       else x = (Math.abs(opps[0].x) > Math.abs(opps[1].x) ? -Math.sign(opps[0].x) : -Math.sign(opps[1].x) || 1) * rand(1.6, 2.75);
     }
-    const atNet = Math.abs(shuttle.z) < 2.4;
     const oppBack = oppMinAbsZ > 4.0, oppFront = oppMaxAbsZ < 3.1;
     const tactic = Math.random() < aim * 0.8;
     if (this.receivingServe && shuttle.y < NET_CLEAR + 0.3) {
       if (r < 0.38) { type = 'net'; depth = rand(0.6, 1.3 - aim * 0.4); x *= 0.55; }
       else if (r < 0.88) { type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4); }
       else { type = 'block'; depth = rand(1.6, 2.4); }
-    } else if (atNet && relHeight >= 1.75 && shuttle.y < 2.05) {
-      if (tactic ? oppBack : r < 0.5) { type = 'net'; depth = rand(0.6, 1.3 - aim * 0.5); x *= 0.55; }
-      else { type = 'lift'; depth = rand(5.2 + aim * 0.6, 6.4); }
     } else if (relHeight >= 1.75) {
       if (tactic && oppFront && r >= 0.62) r = 0.61;
       const dropIt = tactic && oppBack && Math.random() < 0.55;

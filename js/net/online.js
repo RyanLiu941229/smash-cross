@@ -4,8 +4,8 @@ import {
   normalizeRoomCode, roomInviteUrl, readRoomFromUrl,
 } from './rtc.js?v=6';
 import {
-  PLAYER_STAT_KEYS, PLAYER_STATS_DEFAULT, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
-} from '../config.js?v=36';
+  PLAYER_STAT_KEYS, getOnlineBotDifficulty, sanitizePlayerBuild, sanitizeAppearance, getSkillCard,
+} from '../config.js?v=38';
 import { t } from '../ui/i18n.js?v=35';
 import { uiSound } from '../ui/sound.js?v=4';
 
@@ -22,11 +22,14 @@ const BOT_PRESETS = {
   p4: { name: '電腦 紅2', appearance: { sex: 'F', hairStyle: 'bob', bottom: 'Skirt', shirt: '#e5484d', shorts: '#1b2a55', hair: '#3a2a22', racket: '#ff4d6d' } },
 };
 
-function makeBotProfile(seatId) {
+function makeBotProfile(seatId, botDiffLevel = 3) {
   const preset = BOT_PRESETS[seatId] || BOT_PRESETS.p3;
+  const diff = getOnlineBotDifficulty(botDiffLevel);
   return {
     name: preset.name,
-    stats: { ...PLAYER_STATS_DEFAULT },
+    botDifficulty: diff.level,
+    botDiffName: diff.name,
+    stats: { ...diff.cpuStats },
     unlockedSlots: [false, false, false],
     skills: [null, null, null],
     appearance: sanitizeAppearance(preset.appearance),
@@ -88,7 +91,7 @@ export function initOnline({
   let createMode = 'singles';  // 建房選擇：'singles' | 'doubles'
   let roomMode = 'singles';    // 目前房間實際模式
   let inMatch = false;
-  let rules = { scoreLimit: 21, fairMode: false };
+  let rules = { scoreLimit: 21, fairMode: false, botDifficulty: getSettings()?.onlineBotDifficulty || 3 };
   let localProfile = buildLocalProfile(getSettings());
   let seats = { p1: null, p2: null, p3: null, p4: null };
   let rematchSeats = new Set();
@@ -236,11 +239,12 @@ export function initOnline({
     const readyOn = entry.isHost || entry.isBot || entry.ready;
 
     const statsHtml = PLAYER_STAT_KEYS.map(({ key, name }) => {
-      const val = (fair || entry.isBot) ? 50 : (prof.stats?.[key] ?? 50);
+      const val = (!entry.isBot && fair) ? 50 : (prof.stats?.[key] ?? 50);
       return `<span>${esc(t(name))} ${val}</span>`;
     }).join('');
+    const botDiffLbl = entry.isBot ? getOnlineBotDifficulty(prof.botDifficulty || rules.botDifficulty).name : '';
     const skHtml = entry.isBot
-      ? '<span class="ol-sk-pill empty">電腦全 50 補位</span>'
+      ? `<span class="ol-sk-pill">AI · ${esc(t(botDiffLbl))}</span>`
       : fair
         ? '<span class="ol-sk-pill empty">公平模式停用技能卡</span>'
         : ((prof.skills || []).filter(Boolean).map((id) => {
@@ -270,6 +274,9 @@ export function initOnline({
     });
     document.querySelectorAll('#ol-rule-fair button').forEach((b) => {
       b.classList.toggle('active', (b.dataset.val === '1') === rules.fairMode);
+    });
+    document.querySelectorAll('#ol-rule-bot button').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.val) === (rules.botDifficulty || 3));
     });
     if (ruleNote) {
       ruleNote.textContent = room.isHost
@@ -322,8 +329,8 @@ export function initOnline({
         const canStart = hasFriend && filled && ready;
         primaryBtn.disabled = !canStart;
         if (!hasFriend) primaryBtn.textContent = '等待朋友加入';
-        else if (!filled) primaryBtn.textContent = roomMode === 'doubles' ? '請補滿 4 位（或補電腦）' : '同步資料中…';
-        else if (!ready) primaryBtn.textContent = '等待全員準備…';
+        else if (!filled) primaryBtn.textContent = roomMode === 'doubles' ? '需補滿 4 位' : '同步資料中…';
+        else if (!ready) primaryBtn.textContent = '等待全員準備';
         else primaryBtn.textContent = roomMode === 'doubles' ? '開始 2v2 比賽' : '開始比賽';
       } else {
         const readyOn = !!myEntry?.ready;
@@ -487,8 +494,6 @@ export function initOnline({
       }
     },
     onDisconnect: (reason) => {
-      resetSeatsEmpty();
-      rematchSeats.clear();
       if (inMatch) {
         onStopMatch();
         showResult({
@@ -498,7 +503,11 @@ export function initOnline({
           reason,
           disconnected: true,
         });
+        resetSeatsEmpty();
+        rematchSeats.clear();
       } else {
+        resetSeatsEmpty();
+        rematchSeats.clear();
         resultModal?.classList.remove('open');
         if (view === 'room') {
           setView('entry');
@@ -516,6 +525,7 @@ export function initOnline({
           rules = {
             scoreLimit: [0, 11, 21].includes(msg.rules.scoreLimit) ? msg.rules.scoreLimit : 21,
             fairMode: !!msg.rules.fairMode,
+            botDifficulty: getOnlineBotDifficulty(msg.rules.botDifficulty).level,
           };
         }
         if (msg.seats) {
@@ -657,6 +667,7 @@ export function initOnline({
   $('#ol-create-btn')?.addEventListener('click', () => {
     uiSound('select', getSettings());
     roomMode = createMode;
+    rules.botDifficulty = getOnlineBotDifficulty(getSettings()?.onlineBotDifficulty).level;
     rematchSeats.clear();
     resetSeatsForHost();
     room.createRoom('', { mode: roomMode });
@@ -687,10 +698,10 @@ export function initOnline({
   });
 
   $('#ol-copy-code')?.addEventListener('click', (e) => {
-    if (room.roomCode) copyText(room.roomCode, e.currentTarget, '已複製房號 ✓');
+    if (room.roomCode) copyText(room.roomCode, e.currentTarget, '已複製 ✓');
   });
   $('#ol-copy-link')?.addEventListener('click', (e) => {
-    if (room.roomCode) copyText(roomInviteUrl(room.roomCode), e.currentTarget, '已複製連結 ✓');
+    if (room.roomCode) copyText(roomInviteUrl(room.roomCode), e.currentTarget, '已複製 ✓');
   });
 
   // 雙打座位點擊：空位換座 + 房主「補電腦 / 移除電腦」
@@ -705,7 +716,7 @@ export function initOnline({
       if (seats[target]?.isBot) {
         seats[target] = null;
       } else if (!seats[target]) {
-        seats[target] = { peerId: 'bot', isHost: false, isBot: true, ready: true, profile: makeBotProfile(target) };
+        seats[target] = { peerId: 'bot', isHost: false, isBot: true, ready: true, profile: makeBotProfile(target, rules.botDifficulty) };
       }
       uiSound('select', getSettings());
       broadcastRoomState();
@@ -748,6 +759,18 @@ export function initOnline({
       if (!room.isHost) return;
       rules.fairMode = btn.dataset.val === '1';
       clearAllGuestReady();
+      uiSound('select', getSettings());
+      broadcastRoomState();
+      renderRoom();
+    });
+  });
+  document.querySelectorAll('#ol-rule-bot button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!room.isHost) return;
+      rules.botDifficulty = getOnlineBotDifficulty(Number(btn.dataset.val)).level;
+      for (const s of SEATS_DOUBLES) {
+        if (seats[s]?.isBot) seats[s].profile = makeBotProfile(s, rules.botDifficulty);
+      }
       uiSound('select', getSettings());
       broadcastRoomState();
       renderRoom();

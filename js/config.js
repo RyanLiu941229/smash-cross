@@ -77,29 +77,31 @@ export function customToCpuStats(c = CUSTOM_DEFAULT) {
 }
 
 // 技能獨立乘區（不吃 100+ 邊際效應；之後所有技能的百分比增益／增傷皆彙整於此）
+// 安全下限 0.45 並為 autoDelay／diveRecover 設上限，確保任何多張負面代價技能卡疊加都不會導致角色僵直或無法移動
+const clampSkillMul = (v) => Math.max(0.45, Math.min(2.6, Number.isFinite(v) ? v : 1));
 export function applySkillMultipliers(mods, boost = null) {
   if (!boost) return mods;
   const all = boost.all || 0;
-  const mStam  = Math.max(0.1, 1 + all + (boost.stamina || 0));
-  const mReact = Math.max(0.1, 1 + all + (boost.react   || 0));
-  const mSpeed = Math.max(0.1, 1 + all + (boost.speed   || 0));
-  const mPower = Math.max(0.1, 1 + all + (boost.power   || 0));
-  const mAim   = Math.max(0.1, 1 + all + (boost.aim     || 0));
+  const mStam  = clampSkillMul(1 + all + (boost.stamina || 0));
+  const mReact = clampSkillMul(1 + all + (boost.react   || 0));
+  const mSpeed = clampSkillMul(1 + all + (boost.speed   || 0));
+  const mPower = clampSkillMul(1 + all + (boost.power   || 0));
+  const mAim   = clampSkillMul(1 + all + (boost.aim     || 0));
   if (mStam === 1 && mReact === 1 && mSpeed === 1 && mPower === 1 && mAim === 1) return mods;
   return {
-    staminaDrain: Math.max(0.15, mods.staminaDrain / mStam),
-    staminaRegen: mods.staminaRegen * mStam,
-    timingMul:    mods.timingMul    * mReact,
-    reachMul:     mods.reachMul     * mReact,
-    diveRecover:  Math.max(0.35, mods.diveRecover / mReact),
-    autoDelay:    Math.max(0.01, mods.autoDelay / mReact),
-    moveSpeed:    mods.moveSpeed    * mSpeed,
-    moveAccel:    mods.moveAccel    * mSpeed,
-    shotPower:    mods.shotPower    * mPower,
-    jumpVel:      mods.jumpVel      * mPower,
-    chargeRate:   mods.chargeRate   * mPower,
-    errorMul:     Math.max(0.08, mods.errorMul / mAim),
-    netMarginMul: Math.max(0.35, mods.netMarginMul / mAim),
+    staminaDrain: Math.min(2.6,  Math.max(0.15, mods.staminaDrain / mStam)),
+    staminaRegen: Math.max(0.35, mods.staminaRegen * mStam),
+    timingMul:    Math.max(0.55, mods.timingMul    * mReact),
+    reachMul:     Math.max(0.72, mods.reachMul     * mReact),
+    diveRecover:  Math.min(1.65, Math.max(0.35, mods.diveRecover / mReact)),
+    autoDelay:    Math.min(0.24, Math.max(0.01, mods.autoDelay / mReact)),
+    moveSpeed:    Math.max(0.50, mods.moveSpeed    * mSpeed),
+    moveAccel:    Math.max(0.50, mods.moveAccel    * mSpeed),
+    shotPower:    Math.max(0.55, mods.shotPower    * mPower),
+    jumpVel:      Math.max(0.72, mods.jumpVel      * mPower),
+    chargeRate:   Math.max(0.50, mods.chargeRate   * mPower),
+    errorMul:     Math.min(2.8,  Math.max(0.08, mods.errorMul / mAim)),
+    netMarginMul: Math.min(2.2,  Math.max(0.35, mods.netMarginMul / mAim)),
   };
 }
 
@@ -115,9 +117,9 @@ export function buildCpuAI(rawStats, skillBoost = null) {
   const baseMods = getPlayerMods(s, { allowOvercap: true });
   const mods = applySkillMultipliers(baseMods, skillBoost);
   const all = skillBoost?.all || 0;
-  const mReact = Math.max(0.1, 1 + all + (skillBoost?.react || 0));
-  const mPower = Math.max(0.1, 1 + all + (skillBoost?.power || 0));
-  const mAim   = Math.max(0.1, 1 + all + (skillBoost?.aim   || 0));
+  const mReact = clampSkillMul(1 + all + (skillBoost?.react || 0));
+  const mPower = clampSkillMul(1 + all + (skillBoost?.power || 0));
+  const mAim   = clampSkillMul(1 + all + (skillBoost?.aim   || 0));
   const eReact = effectiveStat(s.react);
   const ePower = effectiveStat(s.power);
   const eAim   = effectiveStat(s.aim);
@@ -137,6 +139,13 @@ export function buildCpuAI(rawStats, skillBoost = null) {
 
 export function customAI(c = CUSTOM_DEFAULT) {
   return buildCpuAI(customToCpuStats(c));
+}
+
+export const ONLINE_BOT_DIFFS = DIFFICULTIES.filter((d) => !d.custom);
+export function getOnlineBotDifficulty(level = 3) {
+  const lv = Math.max(1, Math.min(ONLINE_BOT_DIFFS.length, Math.round(Number(level) || 3)));
+  const d = ONLINE_BOT_DIFFS[lv - 1] || ONLINE_BOT_DIFFS[2];
+  return { ...d, ai: buildCpuAI(d.cpuStats) };
 }
 
 // 目前選的難度（一般難度與自訂難度皆使用同一套 0–150 能力值系統）
@@ -671,6 +680,7 @@ export const DEFAULT_SETTINGS = {
   partnerAppearance: { ...DEFAULT_PARTNER_APPEARANCE },                  // 隊友外觀（純外觀無數值加成）
   matchFormat: 'singles',                                                // 自由對打賽制：singles | doubles
   arenaDifficulty: 2,                                                    // 競技場難度：1 輕鬆 / 2 標準 / 3 困難 / 4 夢魘
+  onlineBotDifficulty: 3,                                                // 線上雙打補位電腦難度：1 新手 ~ 5 傳奇
 };
 
 export function loadSettings() {

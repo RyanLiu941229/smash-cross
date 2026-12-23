@@ -1,4 +1,4 @@
-import { solveShot, predict, NET_CLEAR } from './physics.js?v=6';
+import { solveShot, predict, NET_CLEAR } from './physics.js?v=7';
 import { COURT } from '../scene/court.js?v=9';
 
 // 球路表：球速（m/s，c = 蓄力 0..1）、優先弧線
@@ -31,8 +31,14 @@ function netInfo(from, sol) {
 // 為了壓低弧線，落點可以比瞄準點深一點：PERFECT 最多深 1 m（壓得最低），GOOD 最多 0.6 m。
 // 擊球點高（跳起來、球還很高就打）可以直接往下打；擊球點低就只能微微往上，越低越要往上。
 const DROP_STYLE = {
-  perfect: { margin: 0.06, errCap: 1.0, errW: 0.3 },
-  good:    { margin: 0.22, errCap: 0.6, errW: 0.8 },
+  perfect: { margin: 0.04, errCap: 1.05, errW: 0.25, netW: 2.6, timeW: 2.0 },
+  good:    { margin: 0.16, errCap: 0.70, errW: 0.75, netW: 1.2, timeW: 0.8 },
+};
+const NET_STYLE = {
+  perfect: { margin: 0.03, errCap: 0.55, errW: 0.6 },
+  good:    { margin: 0.14, errCap: 0.65, errW: 0.5 },
+  early:   { margin: 0.32, errCap: 0.85, errW: 0.4 },
+  late:    { margin: 0.38, errCap: 0.90, errW: 0.4 },
 };
 // 短發球專用求解：從 1.1m 發球高度打出緊貼球網、過網即開始下墜的低平弧線，
 // 限制弧頂 <= 1.82m 並用細步長精搜，確保瞄準前發球線時每球高度一致、絕不忽高忽低
@@ -91,21 +97,64 @@ function lowDrop(from, t, quality, style, marginMul = 1) {
     const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
     const vel = { x: ux * sp * ca, y: sp * sa, z: uz * sp * ca };
     let top = from.y;
-    const r = predict(from, vel, { dt: 1 / 100, maxT: 2.2, onStep: (p) => { if (p.y > top) top = p.y; return false; } });
+    const r = predict(from, vel, { dt: 1 / 100, maxT: 1.8, onStep: (p) => { if (p.y > top) top = p.y; return false; } });
     if (!r.netCross || r.netCross.y < NET_CLEAR + st.margin) return;
     const land = r.pos;
     if (Math.sign(land.z) !== Math.sign(t.z)) return;
     if (st.minZ && Math.abs(land.z) < st.minZ) return;
     const err = Math.hypot(land.x - t.x, land.z - t.z);
     if (err > st.errCap) return;
-    const score = (top - from.y) + Math.max(0, err - 0.3) * st.errW;
+    // 兼顧低弧頂、貼網高度與俐落過網時間：PERFECT 切吊快速貼網急墜，不再浮成慢速肉包
+    const score = (top - from.y) * 1.4
+      + (r.netCross.y - NET_CLEAR) * (st.netW ?? 1.5)
+      + r.netCross.t * (st.timeW ?? 1.0)
+      + Math.max(0, err - 0.35) * st.errW;
     if (!best || score < best.score) best = { vel, landing: { x: land.x, y: 0, z: land.z }, time: r.t, ok: true, speed: sp, score, deg };
   };
   // 先粗找（減量節省手機 CPU），再在最好的附近細找
-  for (let deg = -14; deg <= 30; deg += 3) for (let sp = st.spMin ?? 7; sp <= 34; sp += 2.5) tryShot(deg, sp);
+  for (let deg = -22; deg <= 26; deg += 3) for (let sp = st.spMin ?? 7; sp <= 34; sp += 2.2) tryShot(deg, sp);
   if (best) {
     const d0 = best.deg, s0 = best.speed;
-    for (let deg = d0 - 2; deg <= d0 + 2; deg += 0.5) for (let sp = s0 - 1.5; sp <= s0 + 1.5; sp += 0.5) tryShot(deg, sp);
+    for (let deg = d0 - 2.5; deg <= d0 + 2.5; deg += 0.5) for (let sp = s0 - 1.5; sp <= s0 + 1.5; sp += 0.4) tryShot(deg, sp);
+  }
+  return best;
+}
+
+// 放網專用求解：貼網翻滾即急墜（避免低點退化成 2m 高拋肉包）
+function solveNetShot(from, t, quality, marginMul = 1) {
+  const base = NET_STYLE[quality] || NET_STYLE.good;
+  const margin = Math.max(0.02, base.margin * marginMul);
+  const dx = t.x - from.x, dz = t.z - from.z, h = Math.hypot(dx, dz) || 1;
+  const ux = dx / h, uz = dz / h;
+  let best = null;
+  const tryShot = (deg, sp) => {
+    const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const vel = { x: ux * sp * ca, y: sp * sa, z: uz * sp * ca };
+    let top = from.y, aborted = false;
+    const r = predict(from, vel, {
+      dt: 1 / 100,
+      maxT: 1.6,
+      onStep: (p) => {
+        if (p.y > top) top = p.y;
+        if (p.y > 2.55) { aborted = true; return true; }
+        return false;
+      },
+    });
+    if (aborted || !r.netCross || r.netCross.y < NET_CLEAR + margin) return;
+    const land = r.pos;
+    if (Math.sign(land.z) !== Math.sign(t.z)) return;
+    const err = Math.hypot(land.x - t.x, land.z - t.z);
+    if (err > base.errCap) return;
+    const score = (r.netCross.y - NET_CLEAR) * 4.5
+      + (top - NET_CLEAR) * 3.0
+      + r.netCross.t * 1.4
+      + Math.max(0, err - 0.15) * base.errW;
+    if (!best || score < best.score) best = { vel, landing: { x: land.x, y: 0, z: land.z }, time: r.t, ok: true, speed: sp, score, deg };
+  };
+  for (let deg = 14; deg <= 72; deg += 3.5) for (let sp = 4.5; sp <= 16.5; sp += 1.0) tryShot(deg, sp);
+  if (best) {
+    const d0 = best.deg, s0 = best.speed;
+    for (let deg = d0 - 2.5; deg <= d0 + 2.5; deg += 0.5) for (let sp = s0 - 0.8; sp <= s0 + 0.8; sp += 0.2) tryShot(deg, sp);
   }
   return best;
 }
@@ -199,6 +248,10 @@ export function executeShot({ type, from, target, charge = 0.5, quality = 'good'
   // 吊球、擋網、放網：找「剛好過網」的最低弧線。打得越好越貼網，打不好才會飄高
   if (type === 'drop') {
     const low = lowDrop(from, t, quality, null, netMarginMul);
+    if (low) return { ...low, type, name: shot.name, power: false };
+  }
+  if (type === 'net') {
+    const low = solveNetShot(from, t, quality, netMarginMul);
     if (low) return { ...low, type, name: shot.name, power: false };
   }
   if (type === 'serveShort') {

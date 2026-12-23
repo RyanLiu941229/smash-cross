@@ -5,7 +5,7 @@
 // - 雙打時玩家與隊友技能卡各自獨立選取；中途退出或重整時本場不扣命，可回開打前狀態重打
 import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
-} from '../config.js?v=36';
+} from '../config.js?v=38';
 import { uiSound } from '../ui/sound.js?v=4';
 import { t } from '../ui/i18n.js?v=35';
 
@@ -59,50 +59,51 @@ const OPPONENT_THEMES = {
   ],
 };
 
-// 簡明純增益說明（競技場選卡不收祈點，與最新平衡數值完全同步）
-function arenaCardEffect(card) {
+// 競技場選卡結構化資訊：拆分為「核心效果」、「代價／限制」與「時間／標籤」，方便玩家一眼比較決策
+function arenaCardInfo(card) {
+  const actTag = (c) => (c.duration ? `${c.duration}s · CD ${c.cooldown}s` : `CD ${c.cooldown}s`);
   switch (card.id) {
-    case 'shackles': return `累計擊球 ${card.hitsNeeded} 拍解除封印，全能力 +${card.bonus}`;
-    case 'shine':    return '主動：全屬性 +22%（持續 8s · 冷卻 32s）';
-    case 'gale':     return '被動：速度 +22%、反應 +8%';
-    case 'cannon':   return '被動：力量 +24%';
-    case 'pinpoint': return '被動：控制 +32%、反應 +12%';
-    case 'berserk':  return '被動：本場落後時每差 1 分全屬性 +5%（最高 +25%）';
-    case 'rhythm':   return '被動：同回合每連擊 1 拍全屬性 +3%（最高 +27%）';
-    case 'dash':     return '主動：速度 +38%、反應 +22%（持續 5s · 冷卻 18s）';
-    case 'revive':   return '主動：回體 +35 並解除力竭，耐力 +45%（持續 6s）';
-    case 'hammer':   return '主動：力量 +36%（持續 6s · 冷卻 24s）';
-    case 'focus':    return '主動：反應 +35%、控制 +42%（持續 7s · 冷卻 25s）';
-    case 'surge':    return '主動：全屬性 +36%（持續 5s · 冷卻 34s）';
-    case 'aegis':    return '被動：耐力 +30%、反應 +16%';
-    case 'momentum': return '被動：本場領先時每多 1 分全屬性 +4%（最高 +20%）';
-    case 'mastery':  return '被動：PERFECT 回體 +6 並全屬性 +12%（4s）';
-    case 'swallow':  return '被動：體力低於 60 時速 +22%、反 +20%、耐 +25%';
-    case 'netlord':  return '被動：網前反應 +22%、控制 +32%、速度 +10%';
-    case 'charge':   return '主動：全屬性 +16%（持續 4s · 冷卻 14s）';
-    case 'blaze':    return '主動：速度 +28%、力量 +28%（持續 6s · 冷卻 22s）';
-    case 'bastion':  return '主動：耐力 +50%、反應 +32%、控制 +25%（7s）';
-    case 'hawkeye':  return '主動：控制 +55%、力量 +18%（持續 6s · 冷卻 20s）';
-    case 'dawn':     return '主動：回體 +25 並解除力竭，速／力／反 +22%（7s）';
-    case 'vampire':  return '被動：每次擊球吸取對手 4–7 體力';
-    case 'skywalker':return '被動：跳躍耗體減半，滯空力 +38%、控 +28%、反 +20%';
-    case 'phoenix':  return '被動：殘體時重生回體 +50、全屬性 +20%（5s）';
-    case 'gambler':  return '被動：每球抽籤（40% +16% · 15% 大獎 +34% · 45% 厄運 -22%）';
-    case 'mirror':   return '被動：對手開主動技時回體 +10、全屬性 +24%';
-    case 'acrobat':  return '被動：反應 +20%，魚躍救球回體 +18、速 +28%';
-    case 'baseline': return '被動：後場力 +24%、控 +22%、耐 +18%（前場 4.2m 內速 -18%、控 -18%）';
-    case 'clutch':   return '被動：本場平手或差 1 分時全屬性 +16%';
-    case 'assassin': return '被動：每回合前 3 拍力 +20%、速 +16%、控 +18%';
-    case 'chrono':   return '主動：羽球減速至 70% 子彈時間（持續 3.5s）';
-    case 'gravity':  return '主動：壓制對手速度 -18% 與體力（持續 5s）';
-    case 'blink':    return '主動：瞬移至落點附近，反應 +28%、控制 +22%（CD 20s）';
-    case 'overclock':return '主動：其他技能冷卻 -9s，速度／反應 +20%';
-    case 'mirage':   return '主動：隱匿落點並干擾對手，自身控制 +30%';
-    case 'thunder':  return '主動：下拍力量 +45%、控制 +30%（CD 26s）';
-    case 'sacrifice':return '主動：獻祭體力換取全屬性 +26%~+40%（5s）';
-    case 'vortex':   return '主動：吸取對手 20 體力，速度 +18%（5s）';
-    case 'zen':      return '主動：耐力 +65% 並持續回體，控 +45%（6s）';
-    default:         return '';
+    case 'shackles': return { tag: `${card.hitsNeeded} 拍解封`, effect: `累計擊球 ${card.hitsNeeded} 拍解除封印，全能力 +${card.bonus}`, cost: `解封前全能力 -${card.penalty}` };
+    case 'shine':    return { tag: actTag(card), effect: '全屬性 +22%', cost: '無額外代價' };
+    case 'gale':     return { tag: '常駐被動', effect: '速度 +22%、反應 +8%', cost: '力量 -25、控制 -15' };
+    case 'cannon':   return { tag: '常駐被動', effect: '力量 +24%', cost: '速度 -20、耐力 -20' };
+    case 'pinpoint': return { tag: '常駐被動', effect: '控制 +32%、反應 +12%', cost: '力量 -25' };
+    case 'berserk':  return { tag: '落後觸發', effect: '落後時每差 1 分全屬性 +5%（最高 +25%）', cost: '領先或平手不生效' };
+    case 'rhythm':   return { tag: '連擊疊加', effect: '同回合每連擊 1 拍全屬性 +3%（最高 +27%）', cost: `基礎全能力 -${card.penalty}` };
+    case 'dash':     return { tag: actTag(card), effect: '速度 +38%、反應 +22%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'revive':   return { tag: actTag(card), effect: '回體 +35 並解力竭，耐力 +45%', cost: '期間力量 -15%' };
+    case 'hammer':   return { tag: actTag(card), effect: '力量 +36%', cost: '期間速度 -15%' };
+    case 'focus':    return { tag: actTag(card), effect: '反應 +35%、控制 +42%', cost: '期間力量 -10%' };
+    case 'surge':    return { tag: actTag(card), effect: '全屬性 +36%', cost: '結束後虛弱 5s（全屬性 -22%）' };
+    case 'aegis':    return { tag: '常駐被動', effect: '耐力 +30%、反應 +16%', cost: '力量 -20、速度 -15' };
+    case 'momentum': return { tag: '領先觸發', effect: '領先時每多 1 分全屬性 +4%（最高 +20%）', cost: '落後時全屬性 -10%' };
+    case 'mastery':  return { tag: '完美觸發', effect: 'PERFECT 回體 +6 並全屬性 +12%（4s）', cost: `失誤額外耗體 ${card.missStaminaCost}` };
+    case 'swallow':  return { tag: '低體觸發', effect: '體力 < 60 時速 +22%、反 +20%、耐 +25%', cost: '體力 > 60 時力量 -10%' };
+    case 'netlord':  return { tag: '網前專精', effect: '離網 3.2m 內反 +22%、控 +32%、速 +10%', cost: '力量 -20、耐力 -10' };
+    case 'charge':   return { tag: actTag(card), effect: '全屬性 +16%（短冷卻快節奏）', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'blaze':    return { tag: actTag(card), effect: '速度 +28%、力量 +28%', cost: `期間每秒額外耗體 ${card.staminaPerSec}` };
+    case 'bastion':  return { tag: actTag(card), effect: '耐力 +50%、反應 +32%、控制 +25%', cost: '期間力量 -20%' };
+    case 'hawkeye':  return { tag: actTag(card), effect: '控制 +55%、力量 +18%', cost: '期間速度 -15%' };
+    case 'dawn':     return { tag: actTag(card), effect: '回體 +25 解力竭，速／力／反 +22%', cost: '開啟前體力高於 50 會先降至 50' };
+    case 'vampire':  return { tag: '擊球吸體', effect: '每次擊球吸取對手 4–7 體力', cost: '耐力 -10' };
+    case 'skywalker':return { tag: '空中專精', effect: '起跳耗體減半，滯空力 +38%、控 +28%、反 +20%', cost: '站在地面時速度 -12%' };
+    case 'phoenix':  return { tag: '瀕危重生', effect: '體力 < 15 瞬間回體 +50，全屬性 +20%（5s）', cost: '耐力 -10（每回合限 1 次）' };
+    case 'gambler':  return { tag: '每球抽籤', effect: '40% 全屬 +16% · 15% 大獎 +34%', cost: '45% 厄運全屬性 -22%' };
+    case 'mirror':   return { tag: '反制主動', effect: '對手開主動技回體 +10、全屬性 +24%', cost: '基礎全能力 -5' };
+    case 'acrobat':  return { tag: '魚躍專精', effect: '反應 +20%，魚躍成功回體 +18、速 +28%、力 +20%', cost: '力量 -20、控制 -10' };
+    case 'baseline': return { tag: '後場專精', effect: '離網 4.2m 外力 +24%、控 +22%、耐 +18%', cost: '前場 4.2m 內速 -18%、控 -18%' };
+    case 'clutch':   return { tag: '焦灼專精', effect: '平手或分差 1 分以內全屬性 +16%', cost: '分差 3 分以上全屬性 -12%' };
+    case 'assassin': return { tag: '開局速攻', effect: '每回合前 3 拍力 +20%、速 +16%、控 +18%', cost: '第 5 拍起全屬性 -15%' };
+    case 'chrono':   return { tag: actTag(card), effect: '羽球減速至 70% 子彈時間，反 +18%、速 +12%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'gravity':  return { tag: actTag(card), effect: '壓制對手速 -18%、耐 -20% 並持續扣體', cost: '期間自身速度 -15%' };
+    case 'blink':    return { tag: actTag(card), effect: '瞬移至來球落點附近，反 +28%、控 +22%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'overclock':return { tag: actTag(card), effect: '其他技能冷卻 -9s，速度／反應 +20%', cost: `開啟耗體 ${card.staminaCost}` };
+    case 'mirage':   return { tag: actTag(card), effect: '隱匿落點並干擾對手，自身控制 +30%', cost: '期間自身力量 -15%' };
+    case 'thunder':  return { tag: actTag(card), effect: '下一記擊球力量 +45%、控制 +30%', cost: `開啟耗體 ${card.staminaCost}（5s 內有效）` };
+    case 'sacrifice':return { tag: actTag(card), effect: '全屬性 +26%~+40%（獻祭越多越強）', cost: '立即獻祭當前 50% 體力' };
+    case 'vortex':   return { tag: actTag(card), effect: '吸取對手 20 體力，速度 +18%', cost: '期間自身控制 -18%' };
+    case 'zen':      return { tag: actTag(card), effect: '耐力 +65% 並持續回體，控制 +45%', cost: '期間速度 -12%、力量 -12%' };
+    default:         return { tag: '', effect: '', cost: '' };
   }
 }
 
@@ -668,26 +669,37 @@ export function initArena({
       : '';
 
     const promptText = !isFull
-      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('從 3 張技能卡中選擇 1 張（必選）')}`
+      ? `${t('為')} <b>${esc(ownerName)}</b> ${t('挑選 1 張技能卡')}`
       : draftState.selectedCardId
-        ? `${t('請點擊下方')} <b>${esc(ownerName)}</b> ${t('的其中一個卡槽以替換為')} <b>${esc(t(getSkillCard(draftState.selectedCardId)?.name || ''))}</b>`
-        : `${esc(ownerName)} ${t('卡槽已滿：必選 1 張新卡，再點擊下方卡槽進行替換')}`;
+        ? `${t('已選')} <b>${esc(t(getSkillCard(draftState.selectedCardId)?.name || ''))}</b> · ${t('請點擊下方卡槽替換')}`
+        : `${esc(ownerName)} ${t('卡槽已滿 · 必選 1 張新卡並替換下方欄位')}`;
 
     const cardsHtml = offers.map((id) => {
       const card = getSkillCard(id);
       if (!card) return '';
       const picked = draftState.selectedCardId === id;
       const isAct = card.kind === 'active';
+      const info = arenaCardInfo(card);
       return `
-        <button type="button" class="ar-pick-card ar-themed theme-${card.theme || card.id}${picked ? ' selected' : ''}" data-pick-card="${id}">
-          <span class="ar-pc-kind ${isAct ? 'act' : 'pas'}">${isAct ? t('主動') : t('被動')}</span>
-          <span class="ar-pc-ic"><svg><use href="#i-${card.icon}"/></svg></span>
-          <div class="ar-pc-copy">
-            <b class="ar-pc-name">${esc(t(card.name))}</b>
-            <span class="ar-pc-en">${esc(card.en)}</span>
-            <p class="ar-pc-desc">${esc(arenaCardEffect(card))}</p>
+        <button type="button" class="ar-pick-card${picked ? ' selected' : ''}" data-pick-card="${id}">
+          <div class="ar-pc-frame ar-themed theme-${card.theme || card.id}">
+            <div class="ar-pc-top">
+              <span class="ar-pc-kind ${isAct ? 'act' : 'pas'}">${isAct ? t('主動') : t('被動')}</span>
+              <span class="ar-pc-meta">${esc(info.tag)}</span>
+            </div>
+            <div class="ar-pc-hero">
+              <span class="ar-pc-ic"><svg><use href="#i-${card.icon}"/></svg></span>
+              <div class="ar-pc-titles">
+                <b class="ar-pc-name">${esc(t(card.name))}</b>
+                <span class="ar-pc-en">${esc(card.en)}</span>
+              </div>
+            </div>
+            <div class="ar-pc-panel">
+              <div class="ar-pc-eff"><em>${t('效果')}</em><p class="ar-pc-desc">${esc(info.effect)}</p></div>
+              <div class="ar-pc-cost"><em>${t('代價')}</em><span>${esc(info.cost)}</span></div>
+            </div>
+            <span class="ar-pc-cta">${!isFull ? t('選擇此卡') : picked ? t('已選取 ✓') : t('選取以替換')}</span>
           </div>
-          <span class="ar-pc-cta">${!isFull ? t('選擇此卡') : picked ? t('已選取 · 點下方欄位替換') : t('點此準備替換')}</span>
         </button>`;
     }).join('');
 
@@ -698,8 +710,9 @@ export function initArena({
       </div>
       <div class="ar-pick-grid">${cardsHtml}</div>
       <div class="ar-draft-foot">
+        <span class="ar-draft-foot-lbl">${esc(ownerName)} · ${t('現有技能槽')}</span>
         <div class="ar-draft-slots">
-          ${renderSlotStrip(owned, `${ownerName} ${t('現有技能槽')}`, { highlightReplace: isFull && !!draftState.selectedCardId, selectedCard: draftState.selectedCardId })}
+          ${renderSlotStrip(owned, '', { highlightReplace: isFull && !!draftState.selectedCardId, selectedCard: draftState.selectedCardId })}
         </div>
       </div>
     `;
@@ -934,7 +947,7 @@ export function initArena({
     if (!run) return;
     if (!abandonArmed) {
       abandonArmed = true;
-      abandonBtn.textContent = t('再點一次確認放棄');
+      abandonBtn.textContent = t('確認放棄？');
       uiSound('select', getSettings());
       return;
     }

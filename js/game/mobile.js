@@ -1,4 +1,4 @@
-import { predict } from './physics.js?v=6';
+import { predict } from './physics.js?v=7';
 
 // ===================== 手機玩法 =====================
 // 1. TouchControls：辨識手指滑動（上滑／下滑、斜的角度、滑的長度與速度）
@@ -10,6 +10,7 @@ export const isTouchDevice = () =>
   matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 
 const FAST_SWIPE = 1.8;           // 每秒滑過 1.8 個畫面短邊以上算「快速一撥」
+const STALE_TOUCH_MS = 2200;      // 觸控遺失 pointerup 時自動釋放，永不卡死滑動
 
 export class TouchControls {
   constructor({ onSwipe, onTouchMode, onPreview }) {
@@ -20,16 +21,26 @@ export class TouchControls {
     this.enabled = false;           // 比賽進行中才辨識滑動
     this.trail = document.getElementById('swipe-trail');
 
-    const skip = (e) => e.target.closest?.('button, .hud-hotbar, .touch-pause, .modal, .pause, input, a');
+    const skip = (e) => e.target?.closest?.('button, .hud-hotbar, .touch-pause, .modal, .pause, input, a');
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       this.onTouchMode?.();
-      if (!this.enabled || skip(e) || this.active) return;
-      this.active = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
+      if (!this.enabled || skip(e)) return;
+      const now = performance.now();
+      // 若上一筆滑動已出手、逾時或同 pointerId 殘留，直接覆寫避免手機觸控鎖死
+      if (this.active) {
+        if (this.active.fired || this.active.id === e.pointerId || (now - this.active.t0) > STALE_TOUCH_MS) {
+          this.active = null;
+        } else {
+          return;
+        }
+      }
+      this.active = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now };
     }, { passive: true });
     window.addEventListener('pointermove', (e) => {
       const a = this.active;
       if (!a || e.pointerId !== a.id) return;
+      if (!this.enabled) { this.cancel(); return; }
       a.x = e.clientX; a.y = e.clientY;
       if (a.fired) return;
       this.drawTrail(a, false);
@@ -42,13 +53,21 @@ export class TouchControls {
       if (!a || e.pointerId !== a.id) return;
       this.active = null;
       if (a.fired) return;
-      if (e.type === 'pointercancel') { this.hideTrail(); this.onPreview?.(null); return; }
+      if (e.type === 'pointercancel' || !this.enabled) { this.hideTrail(); this.onPreview?.(null); return; }
       a.x = e.clientX; a.y = e.clientY;
       if (this.read(a)) this.fire(a);
       else { this.hideTrail(); this.onPreview?.(null); }          // 太短 → 不算
     };
     window.addEventListener('pointerup', end, { passive: true });
     window.addEventListener('pointercancel', end, { passive: true });
+    window.addEventListener('blur', () => this.cancel());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cancel(); });
+  }
+
+  cancel() {
+    this.active = null;
+    this.hideTrail();
+    this.onPreview?.(null);
   }
 
   // 把一次滑動換成：方向、左右、深淺、力道。太短回傳 null
@@ -56,7 +75,7 @@ export class TouchControls {
     const dx = a.x - a.x0, dy = a.y - a.y0;
     const dist = Math.hypot(dx, dy);
     const minDim = Math.min(window.innerWidth, window.innerHeight);
-    if (dist < minDim * 0.05) return null;
+    if (!Number.isFinite(dist) || dist < minDim * 0.05) return null;
     const dur = Math.max(0.05, (performance.now() - a.t0) / 1000);
     // 左右看「角度」：正上／正下是中間，斜 45° 就是邊線（不用滑很寬）
     const ang = Math.atan2(dx, Math.abs(dy));                     // 0 = 垂直，正值往右
@@ -99,91 +118,273 @@ export class TouchControls {
   hideTrail() { if (this.trail) this.trail.className = 'swipe-trail'; }
 }
 
-// 玩家這一側（z > 0）的自動跑位：看到對手出手就算出球會經過哪裡，挑一個趕得到的最早擊球點跑過去
+// 玩家這一側（z > 0）的自動跑位：即時同步當前速度／耐力／力竭／時滯，
+// 納入起步與折返慣性，必要時果斷衝刺、穩步到位且絕不反覆抽動
 const BASE = { x: 0, z: 3.9 };
+const DEFAULT_LIMITS = { x: 3.3, zMin: 0.45, zMax: 7.3 };
+
+function travelTime(dx, dz, needDist, maxSpeed, accel, vx, vz) {
+  if (needDist <= 0.01) return 0;
+  const sp = Math.max(0.6, Number.isFinite(maxSpeed) ? maxSpeed : 4.0);
+  const acc = Math.max(4, Number.isFinite(accel) ? accel : 14);
+  const fullDist = Math.hypot(dx, dz) || 1;
+  // 估算起步／折返的加速度延遲（若正往反方向跑，轉身加速約多花 0.14–0.20s）
+  const vAlong = clamp((vx * dx + vz * dz) / fullDist, -sp, sp);
+  const dv = Math.max(0, sp - vAlong);
+  const ramp = (dv / (acc * sp)) * Math.min(1, needDist / 0.55) * 1.15;
+  return needDist / sp + ramp;
+}
 
 export class AutoMover {
   constructor(player) {
     this.p = player;
     this.basePos = { x: BASE.x, z: BASE.z };
+    this.speeds = {
+      walk: 4.0, sprint: 5.7, accel: 14, reach: 1.0,
+      stamina: 100, exhausted: false, vx: 0, vz: 0, timeScale: 1,
+      limits: DEFAULT_LIMITS,
+    };
     this.reset();
   }
 
-  setBase(x, z) { this.basePos.x = x; this.basePos.z = z; }
-  reset() { this.pts = null; this.plan = null; this.elapsed = 0; this.delay = 0; this.sprint = false; }
+  setBase(x, z) {
+    if (Number.isFinite(x)) this.basePos.x = x;
+    if (Number.isFinite(z)) this.basePos.z = z;
+  }
+
+  reset() {
+    this.pts = null;
+    this.plan = null;
+    this.elapsed = 0;
+    this.delay = 0;
+    this.replan = 0;
+    this.sprint = false;
+    this.baseSprint = false;
+    this.apex = 0;
+  }
+
+  syncLive(live) {
+    if (!live) return;
+    const s = this.speeds;
+    if (Number.isFinite(live.walk) && live.walk > 0) s.walk = live.walk;
+    if (Number.isFinite(live.sprint) && live.sprint > 0) s.sprint = live.sprint;
+    if (Number.isFinite(live.accel) && live.accel > 0) s.accel = live.accel;
+    if (Number.isFinite(live.reach) && live.reach > 0) s.reach = live.reach;
+    if (Number.isFinite(live.stamina)) s.stamina = live.stamina;
+    if (live.exhausted !== undefined) s.exhausted = Boolean(live.exhausted);
+    if (Number.isFinite(live.vx)) s.vx = live.vx;
+    if (Number.isFinite(live.vz)) s.vz = live.vz;
+    if (Number.isFinite(live.timeScale) && live.timeScale > 0) s.timeScale = live.timeScale;
+    if (live.limits) s.limits = live.limits;
+  }
+
+  targetFor(q) {
+    const lim = this.speeds.limits || DEFAULT_LIMITS;
+    // 站在球的左後方一點讓球在正手側，並夾在真實場地界線內避免撞牆
+    return {
+      x: clamp(q.x - 0.26, -lim.x, lim.x),
+      z: clamp(q.z + 0.20, lim.zMin, lim.zMax),
+    };
+  }
 
   onIncoming(pos, vel, speeds) {
-    if (speeds?.chase === false) { this.pts = null; this.plan = null; this.sprint = false; return; }
+    this.syncLive(speeds);
+    if (speeds?.chase === false) {
+      this.pts = null;
+      this.plan = null;
+      this.sprint = false;
+      return;
+    }
     this.pts = [];
     this.apex = pos.y;
     predict(pos, vel, {
       dt: 1 / 120,
       onStep: (p, v, t) => {
         if (p.y > this.apex) this.apex = p.y;
-        // 網前很貼網的小球（離網 0.1 m 也算）一樣要追
-        if (p.z > 0.1 && v.y < 0 && p.y < 2.55 && p.y > 0.12) this.pts.push({ x: p.x, y: p.y, z: p.z, t });
+        // 包含貼網小球與低平快平抽（過網後略帶上升的平抽也要提早攔截）
+        if (p.z > 0.1 && p.y > 0.12 && p.y < 2.55 && (v.y < 0 || (p.z > 0.65 && v.y < 1.6))) {
+          this.pts.push({ x: p.x, y: p.y, z: p.z, t });
+        }
         return false;
       },
     });
-    this.speeds = speeds;
     this.elapsed = 0;
-    this.delay = speeds.delay ?? 0.1;          // 反應時間
+    this.delay = clamp(speeds?.delay ?? 0.1, 0, 0.24);          // 反應時間（有安全上限，不會僵直）
     this.replan = 0;
+    this.sprint = false;
+    this.baseSprint = false;
     this.pick();
   }
 
-  onSelfHit() { this.pts = null; this.plan = null; }
+  onSelfHit() {
+    this.pts = null;
+    this.plan = null;
+    this.sprint = false;
+  }
 
-  // 挑擊球點：能「走」到就走（不浪費體力），只有走路怎樣都趕不上、或走到時球已經快落地才奔跑
+  // 閃現瞬移後立即重算跑位，不發呆、不回頭跑向舊點
+  onTeleport() {
+    this.delay = 0;
+    this.replan = 0;
+    if (this.pts?.length) this.pick();
+  }
+
+  // 挑擊球點：納入起步／折返慣性與即時速度／耐力／力竭，必要時果斷衝刺、不抽動
   pick() {
     if (!this.pts?.length) { this.plan = null; this.sprint = false; return; }
     const r = this.p.root.position;
-    const { walk, sprint, reach = 1.0 } = this.speeds;
-    let walkPick = null, runPick = null;
+    const s = this.speeds;
+    const walk = Math.max(0.8, s.walk);
+    const canSprint = !s.exhausted && s.sprint > walk + 0.15;
+    const sprint = canSprint ? s.sprint : walk;
+    const accel = s.accel || 14;
+    const reach = s.reach || 1.0;
+    const ts = Math.max(0.25, s.timeScale || 1);
+    const delayReal = Math.max(0, this.delay);
+
+    let walkPick = null;
+    let runPick = null;
+    let highRunPick = null;
+    let tightWalkPick = null;
+    let walkMargin = Infinity;
+
     for (const q of this.pts) {
-      const remain = q.t - this.elapsed - Math.max(0, this.delay);
-      if (remain <= 0) continue;
-      // 扣除角色實際可揮拍半徑，避免明明走得到卻白白衝刺耗體力
-      const hitReach = reach + (q.y < 1.0 ? 0.25 : 0) - 0.15;
-      const travel = Math.max(0, Math.hypot(q.x - 0.3 - r.x, q.z + 0.2 - r.z) - hitReach);
-      if (!walkPick && travel / walk <= remain - 0.04) walkPick = q;
-      if (!runPick && travel / sprint <= remain) runPick = q;
-      if (walkPick) break;
+      const realRemain = (q.t - this.elapsed) / ts - delayReal;
+      if (realRemain <= -0.05) continue;
+      const tgt = this.targetFor(q);
+      const dx = tgt.x - r.x;
+      const dz = tgt.z - r.z;
+      const dist = Math.hypot(dx, dz);
+      const hitReach = reach + (q.y < 1.0 ? 0.25 : 0);
+      // 舒適擊球距離：走到能穩定揮拍的內圈（不再靠最極限邊緣硬撐）
+      const comfortDist = Math.max(0, dist - hitReach * 0.42);
+      const reachDist = Math.max(0, dist - hitReach * 0.78);
+
+      // 若已站在理想擊球點等待來球，不需額外預留 0.03s 餘裕，確保在最高點穩定揮拍
+      const walkReq = comfortDist <= 0.02 ? 0 : 0.03;
+      const runReq = comfortDist <= 0.02 ? 0 : 0.01;
+      const tWalk = travelTime(dx, dz, comfortDist, walk, accel, s.vx, s.vz);
+      if (!walkPick && tWalk <= realRemain - walkReq) {
+        walkPick = q;
+        walkMargin = realRemain - tWalk;
+      }
+      if (!tightWalkPick) {
+        const tWalkEdge = travelTime(dx, dz, reachDist, walk, accel, s.vx, s.vz);
+        if (tWalkEdge <= realRemain) tightWalkPick = q;
+      }
+      if (canSprint) {
+        const tRun = travelTime(dx, dz, comfortDist, sprint, accel, s.vx, s.vz);
+        if (!runPick && tRun <= realRemain - runReq) runPick = q;
+        if (!highRunPick && q.y >= 1.50 && tRun <= realRemain - 0.015) highRunPick = q;
+      }
+      if (walkPick && (!canSprint || runPick)) break;
     }
-    let pick, needSprint;
-    // 走得到而且球還夠高（0.7 m 以上）→ 走；走過去球已經貼地、跑的話接得比較舒服 → 才跑
-    if (walkPick && (walkPick.y >= 0.7 || !runPick || runPick.y < 0.7)) { pick = walkPick; needSprint = false; }
-    else if (runPick) { pick = runPick; needSprint = true; }
-    // 怎樣都趕不到：還是往最後的落點衝刺（夠近的話會自動魚躍救球）
-    else { pick = this.pts[this.pts.length - 1]; needSprint = true; }
+
+    let pick = null;
+    let needSprint = false;
+
+    if (!canSprint) {
+      pick = walkPick || tightWalkPick || this.pts[this.pts.length - 1];
+      needSprint = false;
+    } else if (walkPick) {
+      const lowRescue = walkPick.y < 0.95 && runPick && runPick.y >= walkPick.y + 0.35;
+      const attackHigh = s.stamina > 28 && walkPick.y < 1.25 && highRunPick && highRunPick.y >= 1.50;
+      if (lowRescue) {
+        pick = runPick;
+        needSprint = true;
+      } else if (attackHigh) {
+        pick = highRunPick;
+        needSprint = true;
+      } else if (this.sprint && walkMargin < 0.18) {
+        // 原本就在衝刺且走路餘裕不大：繼續衝到位，避免中途停頓抽動
+        pick = runPick || walkPick;
+        needSprint = true;
+      } else {
+        pick = walkPick;
+        needSprint = false;
+      }
+    } else if (runPick) {
+      pick = runPick;
+      needSprint = true;
+    } else {
+      // 走路與衝刺都極限：全力衝向最後落點（夠近時可觸發自動魚躍救球）
+      pick = this.pts[this.pts.length - 1];
+      needSprint = true;
+    }
+
     this.plan = pick;
     this.sprint = needSprint;
   }
 
-  // 回傳想要的移動方向與是否衝刺（必要時才衝刺，一進步行可及距離就切回走路省體力）
-  update(dt) {
-    let tx = this.basePos.x, tz = this.basePos.z, sprint = false;
+  // 回傳想要的移動方向與是否衝刺（與 match.js 即時同步速度、耐力與時滯）
+  update(dt, live = null) {
+    const prevExh = this.speeds.exhausted;
+    this.syncLive(live);
+    const s = this.speeds;
+    const ts = Math.max(0.25, s.timeScale || 1);
+
     if (this.pts) {
-      this.elapsed += dt;
+      this.elapsed += dt * ts;
       this.replan -= dt;
-      if (this.replan <= 0) { this.replan = 0.1; this.pick(); }
+      const planExpired = this.plan && this.plan.t < this.elapsed - 0.06;
+      if (this.replan <= 0 || prevExh !== s.exhausted || planExpired) {
+        this.replan = 0.08;
+        this.pick();
+      }
     }
-    if (this.delay > 0) { this.delay -= dt; return { x: 0, z: 0, sprint: false }; }
-    if (this.plan) {
-      // 站在球的左後方一點，讓球在右手（正手）邊
-      tx = this.plan.x - 0.3;
-      tz = this.plan.z + 0.2;
-      sprint = this.sprint;
+    if (this.delay > 0) {
+      this.delay = Math.max(0, this.delay - dt);
+      return { x: 0, z: 0, sprint: false };
     }
+
     const r = this.p.root.position;
-    const dx = tx - r.x, dz = tz - r.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 0.06) return { x: 0, z: 0, sprint: false };
-    if (sprint && this.plan && this.speeds) {
-      const rem = this.plan.t - this.elapsed;
-      if (d < 0.35 || (rem > 0.08 && d <= this.speeds.walk * (rem - 0.06))) sprint = false;
+    let tx = this.basePos.x;
+    let tz = this.basePos.z;
+    let sprint = false;
+    let brakeDist = 0.24;
+
+    if (this.plan) {
+      const tgt = this.targetFor(this.plan);
+      tx = tgt.x;
+      tz = tgt.z;
+      const dx = tx - r.x;
+      const dz = tz - r.z;
+      const d = Math.hypot(dx, dz);
+      if (!Number.isFinite(d) || d < 0.05) {
+        this.sprint = false;
+        return { x: 0, z: 0, sprint: false };
+      }
+      const realRem = (this.plan.t - this.elapsed) / ts;
+      sprint = this.sprint && !s.exhausted;
+      // 滯後門檻：只有在已非常靠近目標，或確定走路游刃有餘時才切回步行省耐力
+      if (sprint) {
+        const walkEst = travelTime(dx, dz, d, s.walk, s.accel, s.vx, s.vz);
+        if (d < 0.28 || (d < 0.85 && realRem > walkEst + 0.28)) {
+          sprint = false;
+          this.sprint = false;
+        }
+      }
+      // 球快落地時不提早減速煞車，保持全速搶球
+      brakeDist = realRem < 0.45 ? 0.14 : 0.24;
+      const k = Math.min(1, d / brakeDist);
+      return { x: (dx / d) * k, z: (dz / d) * k, sprint };
     }
-    const k = Math.min(1, d / 0.35);     // 接近目標時放慢，不會來回抖動
+
+    // 回中站位：若打完網前球離回中點很遠且耐力充裕，短暫加速回位不呆站
+    const lim = s.limits || DEFAULT_LIMITS;
+    tx = clamp(tx, -lim.x, lim.x);
+    tz = clamp(tz, lim.zMin, lim.zMax);
+    const dx = tx - r.x;
+    const dz = tz - r.z;
+    const d = Math.hypot(dx, dz);
+    if (!Number.isFinite(d) || d < 0.08) {
+      this.baseSprint = false;
+      return { x: 0, z: 0, sprint: false };
+    }
+    if (!s.exhausted && d > 1.85 && s.stamina > 48) this.baseSprint = true;
+    else if (s.exhausted || d < 1.15 || s.stamina <= 38) this.baseSprint = false;
+    sprint = this.baseSprint;
+    const k = Math.min(1, d / 0.28);
     return { x: (dx / d) * k, z: (dz / d) * k, sprint };
   }
 

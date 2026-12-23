@@ -4,9 +4,10 @@ import {
   SKILL_SLOT_FREE, SKILL_SLOT_MAX, SKILL_SLOT_COST, SKILL_CARDS, getSkillCard, sanitizeSkills,
   normalizeUnlockedSlots, unlockedSlotCount, sanitizePlayerSkills,
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
+  ONLINE_BOT_DIFFS, getOnlineBotDifficulty,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=36';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=3';
+} from '../config.js?v=38';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=5';
 import { uiSound } from './sound.js?v=4';
 import { t, applyLang, getLang } from './i18n.js?v=35';
 import { createAppearancePreview } from '../scene/player.js?v=8';
@@ -63,6 +64,13 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       adBox.style.setProperty('--c', ad.color);
       const adName = $('#mode-arena-diff-name'); if (adName) adName.textContent = t(ad.name);
       const adStars = $('#mode-arena-diff-stars'); if (adStars) adStars.textContent = stars(ad.stars);
+    }
+    const obd = getOnlineBotDifficulty(settings.onlineBotDifficulty);
+    const obdBox = $('#mode-online-diff');
+    if (obdBox) {
+      obdBox.style.setProperty('--c', obd.color);
+      const obdName = $('#mode-online-diff-name'); if (obdName) obdName.textContent = t(obd.name);
+      const obdStars = $('#mode-online-diff-stars'); if (obdStars) obdStars.textContent = stars(obd.level);
     }
     $('#hud-me').textContent = isDoubles ? `${pname} · ${mname}` : pname;
     $('#hud-cpu').textContent = `${t('電腦')} · ${t(d.name)}`;
@@ -2007,6 +2015,72 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       if (adSuppress) { e.stopPropagation(); e.preventDefault(); }
     }, true);
   }
+
+  // ---------- 模式選擇：線上對戰卡片右下的補位電腦難度（左右箭頭、點擊循環、滾輪與滑鼠／觸控拖曳） ----------
+  const onlineDiffEl = $('#mode-online-diff');
+  const stepOnlineBotDiff = (d, wrap = false) => {
+    const cur = settings.onlineBotDifficulty || 3;
+    const max = ONLINE_BOT_DIFFS.length;
+    const lv = wrap ? ((cur - 1 + d + max) % max) + 1 : Math.max(1, Math.min(max, cur + d));
+    if (lv === cur) return;
+    settings.onlineBotDifficulty = lv;
+    uiSound('select', settings);
+    persist();
+    onlineDiffEl?.classList.remove('bump-l', 'bump-r');
+    if (onlineDiffEl) void onlineDiffEl.offsetWidth;
+    onlineDiffEl?.classList.add(d > 0 ? 'bump-r' : 'bump-l');
+  };
+  if (onlineDiffEl) {
+    onlineDiffEl.querySelectorAll('.md-arrow').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepOnlineBotDiff(+b.dataset.dir);
+    }));
+    onlineDiffEl.querySelector('.md-mid')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepOnlineBotDiff(1, true);
+    });
+    let oWheelAcc = 0, oWheelAt = 0;
+    onlineDiffEl.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const now = performance.now();
+      if (now - oWheelAt > 250) oWheelAcc = 0;
+      oWheelAt = now;
+      oWheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(oWheelAcc) >= 60) { stepOnlineBotDiff(oWheelAcc > 0 ? 1 : -1); oWheelAcc = 0; }
+    }, { passive: false });
+    let odDrag = null, odSuppress = false;
+    onlineDiffEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.md-arrow')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      odDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, dragged: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!odDrag || e.pointerId !== odDrag.pointerId) return;
+      const dx = e.clientX - odDrag.startX, dy = e.clientY - odDrag.startY;
+      if (!odDrag.dragged) {
+        if (Math.abs(dx) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dy) > 14) { odDrag = null; return; }
+        odDrag.dragged = true;
+      }
+      const stepDx = e.clientX - odDrag.lastX;
+      if (Math.abs(stepDx) >= 38) {
+        stepOnlineBotDiff(stepDx < 0 ? 1 : -1);
+        odDrag.lastX = e.clientX;
+      }
+    });
+    onlineDiffEl.addEventListener('touchmove', (e) => { if (odDrag?.dragged) e.preventDefault(); }, { passive: false });
+    const endOnlineDrag = (e) => {
+      if (!odDrag || e.pointerId !== odDrag.pointerId) return;
+      const was = odDrag.dragged;
+      odDrag = null;
+      if (was) { odSuppress = true; setTimeout(() => { odSuppress = false; }, 160); }
+    };
+    window.addEventListener('pointerup', endOnlineDrag);
+    window.addEventListener('pointercancel', endOnlineDrag);
+    onlineDiffEl.addEventListener('click', (e) => {
+      if (odSuppress) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
   // 模式一排可以左右滑；滑鼠滾輪在空白處也能左右捲
   const modeRow = $('#mode-row');
   modeRow.addEventListener('wheel', (e) => {
@@ -2028,6 +2102,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
       if (zoomState) { closeSkillZoom(); return; }
       if (openModal?.id === 'modal-character' && charView === 'appearance') { actions.appearanceBack(); return; }
       if (openModal) closeModal();
+      else if ($('#online-result')?.classList.contains('open')) return;
       else if (screen === 'modes') actions.home();
       // 按 Esc 時瀏覽器會先解除游標鎖定而自動暫停，同一下 Esc 不要又把它取消
       else if (screen === 'hud' && !(paused && performance.now() - pausedAt < 300)) {

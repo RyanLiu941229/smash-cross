@@ -95,7 +95,7 @@ export function solveShot(from, target, speed, { prefer = 'low', deepen = false 
   if (!clearsNet(s.r, from.z)) {
     if (deepen) {
       const t = { ...target };
-      for (let i = 0; i < 10 && !clearsNet(s.r, from.z); i++) {
+      for (let i = 0; i < 16 && !clearsNet(s.r, from.z); i++) {
         t.z += dirZ * 0.45;
         s = solveBranch(from, t, speed, prefer);
       }
