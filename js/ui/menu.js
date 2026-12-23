@@ -6,10 +6,11 @@ import {
   remainingPlayerPoints, getDifficulty, customStars, loadSettings, saveSettings, stars,
   ONLINE_BOT_DIFFS, getOnlineBotDifficulty,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
-} from '../config.js?v=39';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=7';
+} from '../config.js?v=40';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=8';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=37';
+import { t, applyLang, getLang } from './i18n.js?v=38';
+import { cardText, cardTextHtml } from './cardText.js?v=1';
 import { createAppearancePreview } from '../scene/player.js?v=8';
 
 // 選單、難度、設定、操作手冊
@@ -140,14 +141,15 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
 
   function skillMiniText(card, active) {
     if (active) return t('已裝備');
+    if (card.gen) return cardText(card).mini;
     switch (card.id) {
-      case 'shackles': return `${t('全能力')}+${card.bonus}`;
+      case 'shackles': return `${t('解放')}+${card.bonus}`;
       case 'shine':    return `${t('全屬性')}+22%`;
       case 'gale':      return `${t('速度')}+22%`;
       case 'cannon':    return `${t('力量')}+24%`;
       case 'pinpoint':  return `${t('控制')}+32%`;
       case 'berserk':   return `${t('落後')}+25%`;
-      case 'rhythm':    return `${t('連擊')}+27%`;
+      case 'rhythm':    return `${t('連擊')}+18%`;
       case 'dash':      return `${t('速度')}+38%`;
       case 'revive':    return `${t('回體')}+${card.healStamina}`;
       case 'hammer':    return `${t('力量')}+36%`;
@@ -215,8 +217,9 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     }
   }
   function skillSlotSummary(card) {
+    if (card.gen) return `${t(card.kind === 'active' ? '主動' : '被動')} · ${cardText(card).mini}${card.kind === 'active' ? ` / ${card.duration}s` : ''}`;
     switch (card.id) {
-      case 'shackles': return `${t('被動')} · ${t('全能力')} +${card.bonus}${SP_IC}`;
+      case 'shackles': return `${t('被動')} · ${t('解放')} +${card.bonus}${SP_IC}`;
       case 'shine':    return `${t('主動')} · +22% / 8s`;
       case 'gale':      return `${t('被動')} · ${t('速度')} +22%`;
       case 'cannon':    return `${t('被動')} · ${t('力量')} +24%`;
@@ -293,14 +296,15 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     const pt = card.pointCost
       ? (isPlayer ? `${t('裝備需花費')} <b>${card.pointCost}${SP_IC}</b>` : `${t('玩家裝備需花費')} <b>${card.pointCost}${SP_IC}</b>${t('（自訂對手免費）')}`)
       : '';
+    if (card.gen) return `${pt}；${cardTextHtml(cardText(card).cost, SP_IC)}`;
     switch (card.id) {
-      case 'shackles': return `${t('開局全能力')} <b>-${card.penalty}${SP_IC}</b>`;
+      case 'shackles': return `${pt}；${t('解放前全能力')} <b>-${card.penalty}${SP_IC}</b>，${t('解放後耐力永久')} <b>-${card.staminaTax}${SP_IC}</b>`;
       case 'shine':    return pt;
       case 'gale':      return `${pt}；${t('力量')} <b>-25${SP_IC}</b>、${t('控制')} <b>-15${SP_IC}</b>`;
       case 'cannon':    return `${pt}；${t('速度')} <b>-20${SP_IC}</b>、${t('耐力')} <b>-20${SP_IC}</b>`;
       case 'pinpoint':  return `${pt}；${t('力量')} <b>-25${SP_IC}</b>`;
       case 'berserk':   return pt;
-      case 'rhythm':    return `${t('開局全能力')} <b>-${card.penalty}${SP_IC}</b>`;
+      case 'rhythm':    return `${pt}；${t('全能力')} <b>-${card.penalty}${SP_IC}</b>，${t('每連擊 2 拍，擊球多耗')} <b>1</b> ${t('體力（最多 4）')}`;
       case 'dash':      return `${pt}；${t('開啟消耗體力')} <b>${card.staminaCost}</b>`;
       case 'revive':    return `${pt}；${t('期間力量')} <b>-15%</b>`;
       case 'hammer':    return `${pt}；${t('期間速度')} <b>-15%</b>`;
@@ -368,14 +372,18 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
     }
   }
   function skillBonusLine(card) {
+    if (card.gen) {
+      const act = card.kind === 'active' ? `，${t('持續')} ${card.duration} ${t('秒、冷卻')} ${card.cooldown} ${t('秒')}` : '';
+      return cardTextHtml(cardText(card).effect + act, SP_IC);
+    }
     switch (card.id) {
-      case 'shackles': return `${t('單場比賽累計擊球')} <b>${card.hitsNeeded}</b> ${t('拍解除，能力復原並全能力')} <b>+${card.bonus}${SP_IC}</b>`;
+      case 'shackles': return `${t('單場比賽累計擊球')} <b>${card.hitsNeeded}</b> ${t('拍解放：反應、速度、力量、控制')} <b>+${card.bonus}${SP_IC}</b>`;
       case 'shine':    return `${t('主動開啟全屬性')} <b>+22%</b>，${t('持續')} <b>8</b> ${t('秒、冷卻')} <b>32</b> ${t('秒')}`;
       case 'gale':      return `${t('速度')} <b>+22%</b>、${t('反應')} <b>+8%</b>`;
       case 'cannon':    return `${t('力量')} <b>+24%</b>`;
       case 'pinpoint':  return `${t('控制')} <b>+32%</b>、${t('反應')} <b>+12%</b>`;
       case 'berserk':   return `${t('比分落後時每差 1 分全屬性')} <b>+5%</b>${t('（最高 +25%）')}`;
-      case 'rhythm':    return `${t('同回合每連續擊球 1 拍全屬性')} <b>+3%</b>${t('（最高 +27%，得分重置）')}`;
+      case 'rhythm':    return `${t('同回合每連續擊球 1 拍全屬性')} <b>+3%</b>${t('（最高 +18%，每球重置）')}`;
       case 'dash':      return `${t('速度')} <b>+38%</b>、${t('反應')} <b>+22%</b>，${t('持續')} <b>5</b> ${t('秒、冷卻')} <b>18</b> ${t('秒')}`;
       case 'revive':    return `${t('立即回復')} <b>35</b> ${t('體力並解除力竭，耐力')} <b>+45%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>22</b> ${t('秒')}`;
       case 'hammer':    return `${t('力量')} <b>+36%</b>，${t('持續')} <b>6</b> ${t('秒、冷卻')} <b>24</b> ${t('秒')}`;

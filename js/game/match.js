@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { step, isIn, predict, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=7';
 import { chooseShot, executeShot, QUALITY } from './shots.js?v=29';
-import { Cpu } from './cpu.js?v=43';
+import { Cpu } from './cpu.js?v=44';
 import { Fx } from './fx.js?v=6';
 import { COURT } from '../scene/court.js?v=9';
 import { CameraRig } from '../scene/camera.js?v=4';
@@ -9,9 +9,10 @@ import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
-} from '../config.js?v=39';
+} from '../config.js?v=40';
 import { sfx } from '../ui/sound.js?v=4';
-import { t, tf } from '../ui/i18n.js?v=37';
+import { t, tf } from '../ui/i18n.js?v=38';
+import { cardText } from '../ui/cardText.js?v=1';
 import { AutoMover, touchShot } from './mobile.js?v=34';
 
 const DT = 1 / 120;
@@ -43,6 +44,8 @@ export function staminaEffect(s) {
   };
 }
 const MOVE_ACCEL = 14;
+const HARD_SHOTS = ['smash', 'jumpSmash', 'halfSmash', 'drive'];
+const SOFT_SHOTS = ['drop', 'net', 'block'];
 // 魚躍：球快落地、在揮拍範圍外但撲得到、而且正朝那個方向跑 → 自動撲出去
 const DIVE = {
   reach: 2.3,       // 超過這個距離就不會撲（撲了也救不到）
@@ -266,6 +269,7 @@ export class Match {
         stillState: false, fastState: false, edgeState: 0, anchorState: 0,
         highStam: true, oppState: 0, streak: 0, lostLast: false, wonLast: false,
         perfectStacks: 0, marathonOn: false, duelOn: false,
+        gs: 0, gn: 0, lastType: '',
       };
     });
 
@@ -462,7 +466,12 @@ export class Match {
       const c = st.card;
       if (c.kind === 'passive') {
         if (c.boost) addMap(c.boost);
-        if (c.id === 'berserk') {
+        if (c.gen) {
+          if (st.gs === 1) addMap(c.on);
+          else if (st.gs === -1) addMap(c.off);
+          if (c.stack && st.gn > 0) for (const k in c.stack) boost[k] += c.stack[k] * Math.min(st.gn, c.stackMax);
+          if (c.otherPenalty) boost.all += c.otherPenalty * (this.skillSlots[who].filter(Boolean).length - 1);
+        } else if (c.id === 'berserk') {
           const deficit = Math.max(0, (this.score?.[oppTeam] || 0) - (this.score?.[myTeam] || 0));
           boost.all += Math.min(c.maxBoost, deficit * c.perDeficit);
         } else if (c.id === 'momentum') {
@@ -500,9 +509,9 @@ export class Match {
         } else if (c.id === 'assassin') {
           const h = st.rallyHits || 0;
           if (h < c.earlyHits) addMap(c.earlyBoost);
-          else if (h >= c.lateFrom) boost.all += c.latePenalty;
+          else if (h >= c.lateFrom - 1) boost.all += c.latePenalty;
         } else if (c.id === 'ace') {
-          if (teamOf(this.server) === myTeam && (this.rally || 0) <= 1) boost.all += c.serveBoost;
+          if (teamOf(this.server) === myTeam) boost.all += c.serveBoost;
         } else if (c.id === 'marathon') {
           if (st.marathonOn) addMap(c.lateBoost);
           else if (this.state === 'rally') boost.speed += c.earlySpeedPenalty;
@@ -541,12 +550,13 @@ export class Match {
         if (st.active > 0) {
           if (c.boost) addMap(c.boost);
           if (c.id === 'sacrifice') boost.all += (st.dynamicBoost || c.baseBoost);
-          if (c.id === 'roulette') boost.all += (st.dynamicBoost || 0);
+          if (c.id === 'roulette' || c.dyn) boost.all += (st.dynamicBoost || 0);
         }
         if (st.after > 0 && c.afterBoost) addMap(c.afterBoost);
       }
     }
-    // 對手方主動干擾／壓制領域（重壓、幻影）
+    // 對手方主動干擾／壓制領域（重壓、幻影）；淨化期間免疫
+    if (this.isImmune(who)) return boost;
     for (const opp of this.teamMembers(oppTeam)) {
       for (const ost of this.skillSlots[opp] || []) {
         if (ost?.card?.kind === 'active' && ost.active > 0 && ost.card.enemyDebuff) {
@@ -557,21 +567,69 @@ export class Match {
     return boost;
   }
 
-  recomputeActorMods(who) {
-    const base = this.baseStats?.[who];
-    if (!base) return;
-    let eff = { ...base };
+  // 基礎能力值加上技能卡的固定增減
+  effectiveStats(who) {
+    let eff = { ...this.baseStats[who] };
     for (const st of this.skillSlots[who] || []) {
       if (!st) continue;
       const c = st.card;
       if (c.id === 'shackles') {
-        eff = applyStatDelta(eff, st.unlocked ? c.bonus : -c.penalty);
+        // 解放後四項能力提升，但耐力永遠背著枷鎖的重量
+        const b = c.bonus;
+        eff = applyStatDelta(eff, st.unlocked ? { react: b, speed: b, power: b, aim: b, stamina: -c.staminaTax } : -c.penalty);
       } else if (c.id === 'rhythm' || c.id === 'mirror') {
         eff = applyStatDelta(eff, -c.penalty);
       } else if (c.statDelta) {
         eff = applyStatDelta(eff, c.statDelta);
       }
     }
+    return eff;
+  }
+
+  // 淨化期間免疫對手的削弱與體力削減
+  isImmune(who) {
+    return (this.skillSlots?.[who] || []).some((st) => st?.active > 0 && st.card.immune);
+  }
+
+  // 封咒：對手方有人開著時，我方不能啟動主動技能
+  isSilenced(who) {
+    return this.teamMembers(otherTeam(teamOf(who))).some((o) => (this.skillSlots[o] || []).some((st) => st?.active > 0 && st.card.silence))
+      && !this.isImmune(who);
+  }
+
+  // 削減對手體力，回傳實際削掉多少
+  drainFrom(target, amount) {
+    if (this.isImmune(target)) return 0;
+    const lost = Math.min(this.stamina[target], Math.max(0, amount));
+    this.addStamina(target, -lost);
+    return lost;
+  }
+
+  jumpCostMul(who) {
+    if ((this.skillSlots[who] || []).some((st) => st?.active > 0 && st.card.freeJump)) return 0;
+    return this.hasPassive(who, 'skywalker') ? 0.5 : 1;
+  }
+
+  sprintDrain(who, m) {
+    const free = (this.skillSlots[who] || []).some((st) => st?.active > 0 && st.card.freeSprint);
+    return free ? 0 : -STAM.sprint * m.staminaDrain;
+  }
+
+  // 賭徒每球抽籤：線上用雙方都知道的比分算出來，兩邊畫面才會一致
+  gambleRoll(who, card) {
+    if (!this.online) return Math.random();
+    const blue = this.netFlip === 1;
+    const key = `${this.online.room?.roomCode || ''}|${blue ? this.score.me : this.score.cpu}|${blue ? this.score.cpu : this.score.me}|${this.netActorToSeat?.[who]}|${card.id}`;
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  recomputeActorMods(who) {
+    if (!this.baseStats?.[who]) return;
+    const eff = this.effectiveStats(who);
     const boost = this.collectSkillBoost(who);
     if (who === 'me') {
       this.mods.me = applySkillMultipliers(getPlayerMods(eff, { allowOvercap: true }), boost);
@@ -628,7 +686,7 @@ export class Match {
         return `${t('全屬性')} ${pct >= 0 ? '+' : ''}${pct}%`;
       }
       case 'overdrive': return `${t('全屬性')} +30%`;
-      default:          return '';
+      default:          return card.gen ? cardText(card, st).mini : '';
     }
   }
 
@@ -640,12 +698,19 @@ export class Match {
   tryActivateSkill(who, idx, fromNet = false, netRoll = null) {
     if (!this.active || (this.paused && !fromNet)) return false;
     const st = this.skillSlots[who]?.[idx];
-    if (!st || st.card.kind !== 'active' || st.active > 0 || st.after > 0 || st.cd > 0) return false;
+    if (!st || st.card.kind !== 'active') return false;
+    // 線上對手已經在他那邊成功開啟：以對方為準，不再用本機的冷卻與體力重新判斷
+    if (!fromNet && (st.active > 0 || st.after > 0 || st.cd > 0)) return false;
+    if (!fromNet && this.isSilenced(who)) {
+      if (who === 'me') this.popup(t('被封咒'), this.P.me.root.position.clone().setY(2.6), 'q-late', t('暫時不能開技能'));
+      return false;
+    }
+    st.after = 0;
     const c = st.card;
     const myTeam = teamOf(who);
     const oppTeam = otherTeam(myTeam);
     if (c.staminaCost) {
-      if (this.stamina[who] < c.staminaCost) return false;
+      if (!fromNet && this.stamina[who] < c.staminaCost) return false;
       this.addStamina(who, -c.staminaCost);
     }
     if (c.capStaminaBefore !== undefined) {
@@ -682,14 +747,27 @@ export class Match {
     }
     if (c.siphonStamina) {
       const targetOpp = this.pickSiphonTarget(who);
-      const stolen = Math.min(this.stamina[targetOpp], c.siphonStamina);
-      this.addStamina(targetOpp, -stolen);
-      this.addStamina(who, stolen);
+      this.addStamina(who, this.drainFrom(targetOpp, c.siphonStamina));
     }
     if (c.enemyFlatDrain) {
       const opps = this.teamMembers(oppTeam);
       const share = c.enemyFlatDrain / opps.length;
-      for (const o of opps) this.addStamina(o, -share);
+      for (const o of opps) this.drainFrom(o, share);
+    }
+    if (c.balance) {
+      const o = this.pickSiphonTarget(who);
+      if (!this.isImmune(o)) {
+        const avg = (this.stamina[who] + this.stamina[o]) / 2;
+        this.addStamina(who, avg - this.stamina[who]);
+        this.addStamina(o, avg - this.stamina[o]);
+      }
+    }
+    if (c.dyn) {
+      st.dynamicBoost = c.dynBase;
+      if (c.dynPerDeficit) {
+        const deficit = (this.score[oppTeam] || 0) - (this.score[myTeam] || 0);
+        st.dynamicBoost = deficit < 0 ? c.dynLead : Math.min(c.dynMax, c.dynBase + deficit * c.dynPerDeficit);
+      }
     }
     if (c.cdReduce) {
       for (const otherSt of this.skillSlots[who] || []) {
@@ -781,7 +859,9 @@ export class Match {
         if (!st) continue;
         const c = st.card;
         if (c.kind === 'passive') {
-          if ((c.id === 'mastery' || c.id === 'phoenix' || c.id === 'acrobat' || c.id === 'counter') && st.buffTimer > 0) {
+          if (c.gen) {
+            if (this.tickGenPassive(who, st, dt)) dirty[who] = true;
+          } else if ((c.id === 'mastery' || c.id === 'phoenix' || c.id === 'acrobat' || c.id === 'counter') && st.buffTimer > 0) {
             st.buffTimer = Math.max(0, st.buffTimer - dt);
             if (st.buffTimer <= 0) dirty[who] = true;
           } else if (c.id === 'swallow') {
@@ -846,11 +926,12 @@ export class Match {
           if (c.enemyDrainPerSec) {
             const opps = this.teamMembers(oppTeam);
             const share = c.enemyDrainPerSec / opps.length;
-            for (const o of opps) this.addStamina(o, -share * dt);
+            for (const o of opps) this.drainFrom(o, share * dt);
           }
           st.active = Math.max(0, st.active - dt);
           if (st.active <= 0) {
             st.active = 0;
+            if (c.endDrain) this.addStamina(who, -c.endDrain);
             if (c.afterDuration) st.after = c.afterDuration;
             else st.cd = c.cooldown;
             dirty[who] = true;
@@ -887,6 +968,13 @@ export class Match {
           const st = slots[i];
           if (!st || st.card.kind !== 'active' || st.active > 0 || st.after > 0 || st.cd > 0) continue;
           const c = st.card;
+          if (c.gen) {
+            if (this.aiWantsGenSkill(who, c, { ai, curStam, curExh, oppHasActive, myTeam, oppTeam }) && this.tryActivateSkill(who, i)) {
+              this.skillDelay[who] = this.rallyTime + 1.0 + Math.random() * 1.2;
+              break;
+            }
+            continue;
+          }
           if (c.id === 'revive' || c.id === 'sanctuary') {
             if (curStam < 50 || curExh) { this.tryActivateSkill(who, i); break; }
             continue;
@@ -945,6 +1033,138 @@ export class Match {
         }
       }
     }
+  }
+
+  // 共用引擎：依目前場況更新被動卡的狀態（gs：1 生效、-1 代價中、0 無；gn：疊加層數），有變動回傳 true
+  tickGenPassive(who, st, dt) {
+    const c = st.card;
+    const rally = this.state === 'rally';
+    let gs = st.gs, gn = st.gn;
+    switch (c.id) {
+      case 'tide':
+        gs = !rally ? 0 : (Math.floor(this.rallyTime / c.period) % 2 === 0 ? 1 : -1);
+        break;
+      case 'pendulum':
+        gs = st.hits % 2 === 0 ? 1 : -1;
+        break;
+      case 'ember':
+        gn = Math.min(c.stackMax, Math.floor((100 - this.stamina[who]) / c.perStam));
+        break;
+      case 'laststand':
+        if (this.stamina[who] > c.stamCap) this.stamina[who] = c.stamCap;
+        break;
+      case 'fulldraw':
+        gs = st.hits >= c.cycleHits ? 1 : 0;
+        break;
+      case 'lure': {
+        // 對手全部離開中場站位才算被調開
+        const away = Math.min(...this.teamMembers(otherTeam(teamOf(who))).map((o) => {
+          const p = this.P[o].root.position;
+          return Math.hypot(p.x, Math.abs(p.z) - 3.9);
+        }));
+        gs = away >= c.awayDist ? 1 : -1;
+        break;
+      }
+      case 'silk':
+        if (st.buffTimer > 0) st.buffTimer = Math.max(0, st.buffTimer - dt);
+        gs = st.buffTimer > 0 ? 1 : 0;
+        break;
+      case 'slowburn':
+        gn = Math.min(c.stackMax, this.score.me + this.score.cpu);
+        break;
+      case 'minimal':
+        gn = this.skillSlots[who].filter((s) => !s).length;
+        break;
+      case 'resonance':
+        gs = this.skillSlots[who].some((s) => s?.card.kind === 'active' && s.active > 0) ? 1 : -1;
+        break;
+      default:
+    }
+    if (gs === st.gs && gn === st.gn) return false;
+    st.gs = gs;
+    st.gn = gn;
+    return true;
+  }
+
+  // 自己擊球後：共用引擎卡片的觸發效果
+  onGenHit(who, st, quality, type) {
+    const c = st.card;
+    const hard = HARD_SHOTS.includes(type);
+    if (c.kind === 'active') {
+      if (st.active <= 0) return false;
+      if (c.hitHeal) this.addStamina(who, c.hitHeal);
+      if (c.hitCost) this.addStamina(who, -c.hitCost);
+      if (c.dynPerHit) {
+        st.dynamicBoost = Math.min(c.dynMax, st.dynamicBoost + c.dynPerHit);
+        return true;
+      }
+      return false;
+    }
+    if (c.id === 'pendulum') st.hits++;
+    else if (c.id === 'fulldraw') {
+      st.hits = st.hits >= c.cycleHits ? 0 : st.hits + 1;
+    } else if (c.id === 'variation') {
+      if (st.lastType && st.lastType === type) {
+        st.gn = 0;
+        this.addStamina(who, -c.repeatCost);
+      } else if (st.lastType) st.gn = Math.min(c.stackMax, st.gn + 1);
+      st.lastType = type;
+    } else if (c.id === 'cycle') {
+      const cut = quality === 'perfect' ? c.cdPerfect : c.cdHit;
+      for (const s of this.skillSlots[who]) if (s && s.cd > 0) s.cd = Math.max(0, s.cd - cut);
+      return false;
+    }
+    if (hard) {
+      if (c.hardDrain) this.drainFrom(this.pickSiphonTarget(who), c.hardDrain);
+      if (c.hardCost) this.addStamina(who, -c.hardCost);
+    } else if (c.softHeal && SOFT_SHOTS.includes(type)) {
+      this.addStamina(who, c.softHeal);
+      st.buffTimer = c.buffTime;
+    }
+    return true;
+  }
+
+  // 任何人擊球後：對手方的識破、壁壘、荊棘，以及己方壁壘收起
+  onSkillRally(hitter, type, isServe) {
+    const hitTeam = teamOf(hitter);
+    for (const who of this.actors) {
+      const mine = teamOf(who) === hitTeam;
+      let dirty = false;
+      for (const st of this.skillSlots[who] || []) {
+        const c = st?.card;
+        if (!c?.gen) continue;
+        const prev = st.gs;
+        if (c.id === 'rampart') st.gs = !mine && HARD_SHOTS.includes(type) ? 1 : 0;
+        else if (c.id === 'reader') {
+          if (mine) st.gs = 0;
+          else {
+            st.gs = isServe || !st.lastType ? 0 : (st.lastType === type ? 1 : -1);
+            st.lastType = isServe ? '' : type;
+          }
+        } else if (c.thornDrain && st.active > 0 && !mine) this.drainFrom(hitter, c.thornDrain);
+        if (st.gs !== prev) dirty = true;
+      }
+      if (dirty) this.recomputeActorMods(who);
+    }
+  }
+
+  // 電腦施放新主動技能的時機
+  aiWantsGenSkill(who, c, { ai, curStam, curExh, oppHasActive, myTeam, oppTeam }) {
+    const cost = c.staminaCost || 0;
+    if (cost && curStam < cost + 6) return false;
+    if (c.id === 'overdraw' || c.id === 'breather') return curStam < 42 || curExh;
+    if (c.id === 'libra') return this.stamina[this.pickSiphonTarget(who)] - curStam > 22;
+    if (c.id === 'cleanse' && oppHasActive) return true;
+    if (this.rallyTime < (this.skillDelay[who] ?? 0.8)) return false;
+    if (c.id === 'silence') {
+      return this.teamMembers(oppTeam).some((o) => (this.skillSlots[o] || []).some((s) => s?.card.kind === 'active' && s.active <= 0 && s.cd < c.duration))
+        || this.rallyTime > 3;
+    }
+    if (c.id === 'slipstream') return !!ai.sprinting;
+    if (c.id === 'frenzy') return curStam > 45;
+    if (c.id === 'reversal') return this.score[myTeam] <= this.score[oppTeam];
+    if (c.id === 'foresight' || c.id === 'cleanse') return teamOf(this.lastHitter) !== myTeam;
+    return true;
   }
 
   skillWrapFor(who) {
@@ -1024,7 +1244,27 @@ export class Match {
     for (const node of this.skillHudNodes[who] || []) {
       const { st, el, name, prog, fill } = node;
       const c = st.card;
-      if (c.id === 'shackles') {
+      if (c.gen && c.kind === 'passive') {
+        const sum = (m) => (m ? Math.max(...Object.values(m)) : 0);
+        const low = (m) => (m ? Math.min(...Object.values(m)) : 0);
+        const stackPct = c.stack ? sum(c.stack) * Math.min(st.gn, c.stackMax) + (c.boost?.all || 0) + (c.otherPenalty || 0) * (this.skillSlots[who].filter(Boolean).length - 1) : 0;
+        const val = st.gs === 1 ? sum(c.on) : st.gs === -1 ? (c.id === 'pendulum' ? sum(c.off) : low(c.off)) : c.stack ? stackPct : sum(c.boost);
+        const good = val > 0;
+        const count = c.cycleHits && st.gs !== 1;
+        const hide = !count && Math.abs(val) < 0.005;
+        el.classList.remove('unlocked', 'cooling');
+        el.classList.toggle('hidden-status', hide);
+        el.classList.toggle('active-on', !hide && !count && good);
+        el.classList.toggle('debuff-on', !hide && !count && !good);
+        if (!hide) {
+          name.textContent = t(c.name);
+          prog.textContent = count ? `${st.hits}/${c.cycleHits}` : `${good ? '+' : ''}${Math.round(val * 100)}%`;
+          fill.style.width = count ? `${(st.hits / c.cycleHits) * 100}%`
+            : c.stack ? `${(Math.min(st.gn, c.stackMax) / c.stackMax) * 100}%`
+              : c.buffTime ? `${(st.buffTimer / c.buffTime) * 100}%` : '100%';
+          visible++;
+        }
+      } else if (c.id === 'shackles') {
         el.classList.remove('hidden-status', 'active-on', 'cooling', 'debuff-on');
         el.classList.toggle('unlocked', st.unlocked);
         name.textContent = st.unlocked ? t('解放') : t(c.name);
@@ -1202,7 +1442,7 @@ export class Match {
           prog.textContent = `${(c.earlyHits ?? 3) - h}/${c.earlyHits ?? 3}`;
           fill.style.width = `${(((c.earlyHits ?? 3) - h) / (c.earlyHits || 1)) * 100}%`;
           visible++;
-        } else if (h >= (c.lateFrom ?? 5)) {
+        } else if (h >= (c.lateFrom ?? 5) - 1) {
           el.classList.remove('hidden-status', 'unlocked', 'cooling', 'active-on');
           el.classList.add('debuff-on');
           name.textContent = t('力竭');
@@ -1213,7 +1453,7 @@ export class Match {
           el.classList.add('hidden-status');
         }
       } else if (c.id === 'ace') {
-        const on = teamOf(this.server) === myTeam && (this.rally || 0) <= 1;
+        const on = teamOf(this.server) === myTeam;
         el.classList.toggle('hidden-status', !on);
         el.classList.toggle('active-on', on);
         el.classList.remove('unlocked', 'cooling', 'debuff-on');
@@ -1527,13 +1767,15 @@ export class Match {
     }
   }
 
-  onSkillHit(who, quality) {
+  onSkillHit(who, quality, type = '', isServe = false) {
     let changed = false;
     let recompute = false;
     for (const st of this.skillSlots[who] || []) {
       if (!st) continue;
       const c = st.card;
-      if (c.id === 'shackles' && !st.unlocked) {
+      if (c.gen) {
+        if (this.onGenHit(who, st, quality, type)) { recompute = true; changed = true; }
+      } else if (c.id === 'shackles' && !st.unlocked) {
         st.hits++;
         changed = true;
         if (st.hits >= c.hitsNeeded) {
@@ -1545,6 +1787,8 @@ export class Match {
         }
       } else if (c.id === 'rhythm') {
         st.rallyHits = (st.rallyHits || 0) + 1;
+        // 節奏越快越累：每疊 tireEvery 層，每拍多耗 1 體力
+        this.addStamina(who, -Math.min(c.tireMax, Math.floor(st.rallyHits / c.tireEvery)));
         changed = true;
         recompute = true;
       } else if (c.id === 'mastery' && quality) {
@@ -1560,16 +1804,14 @@ export class Match {
       } else if (c.id === 'vampire') {
         const amt = quality === 'perfect' ? c.drainPerfect : c.drainHit;
         const opp = this.pickSiphonTarget(who);
-        const stolen = Math.min(this.stamina[opp], amt);
-        this.addStamina(opp, -stolen);
-        this.addStamina(who, stolen);
+        this.addStamina(who, this.drainFrom(opp, amt));
       } else if (c.id === 'assassin') {
         st.rallyHits = (st.rallyHits || 0) + 1;
         changed = true;
-        if (st.rallyHits === c.earlyHits || st.rallyHits === c.lateFrom) recompute = true;
+        if (st.rallyHits === c.earlyHits || st.rallyHits === c.lateFrom - 1) recompute = true;
       } else if (c.id === 'breaker' && st.oppState === 1) {
         const opp = this.pickSiphonTarget(who);
-        this.addStamina(opp, -(c.extraDrain || 4));
+        this.drainFrom(opp, c.extraDrain || 4);
       } else if (c.id === 'combo' && quality) {
         if (quality === 'perfect') {
           const prev = st.perfectStacks || 0;
@@ -1587,10 +1829,7 @@ export class Match {
         st.buffTimer = c.counterDuration || 3.5;
         changed = true;
         if (wasOff) recompute = true;
-      } else if (c.id === 'ace' && (this.rally || 0) === 2) {
-        changed = true;
-        recompute = true;
-      } else if ((c.id === 'thunder' || c.id === 'lockon') && st.active > 0) {
+      } else if ((c.id === 'thunder' || c.id === 'lockon') && st.active > 0 && !isServe) {
         st.active = 0;
         st.cd = c.cooldown;
         recompute = true;
@@ -1755,8 +1994,12 @@ export class Match {
         if (c.id === 'ace') dirty = true;
         if (c.id === 'feather' && c.pointHeal) this.addStamina(who, c.pointHeal);
         if (c.id === 'phoenix') st.usedRally = false;
+        if (c.gen) {
+          st.lastType = '';
+          if (c.id === 'variation' || c.id === 'reader' || c.id === 'rampart') { st.gs = 0; st.gn = 0; dirty = true; }
+        }
         if (c.id === 'gambler') {
-          const r = Math.random();
+          const r = this.gambleRoll(who, c);
           st.roll = r < c.badChance ? c.badBoost : (r < c.badChance + c.jackpotChance ? c.jackpotBoost : c.goodBoost);
           dirty = true;
         }
@@ -2177,7 +2420,7 @@ export class Match {
 
     let regen;
     if (this.state !== 'rally') regen = STAM.regenDead * this.pMods.staminaRegen;
-    else if (sprinting) regen = -STAM.sprint * this.pMods.staminaDrain;
+    else if (sprinting) regen = this.sprintDrain('me', this.pMods);
     else regen = (this.speeds.me < 1 ? STAM.regenStill : STAM.regenMove) * this.pMods.staminaRegen;
     this.stamina.me = THREE.MathUtils.clamp(this.stamina.me + regen * dt, 0, 100);
 
@@ -2302,7 +2545,7 @@ export class Match {
 
       let regen;
       if (this.state !== 'rally') regen = STAM.regenDead * m.staminaRegen;
-      else if (ai.isSprintingNow) regen = -STAM.sprint * m.staminaDrain;
+      else if (ai.isSprintingNow) regen = this.sprintDrain(who, m);
       else regen = (this.speeds[who] < 1 ? STAM.regenStill : STAM.regenMove) * m.staminaRegen;
       this.stamina[who] = THREE.MathUtils.clamp(this.stamina[who] + regen * dt, 0, 100);
       this.tryAiJump(who);
@@ -2366,7 +2609,7 @@ export class Match {
 
   playerJump() {
     const me = this.P.me.root.position;
-    const jumpCost = STAM.jump * this.pMods.staminaDrain * (this.hasPassive('me', 'skywalker') ? 0.5 : 1);
+    const jumpCost = STAM.jump * this.pMods.staminaDrain * this.jumpCostMul('me');
     if (this.jump.me.y > 0 || this.jump.me.vy > 0 || this.stamina.me < jumpCost) return false;
     this.jump.me.vy = 3.4 * this.pMods.jumpVel;
     sfx('jump', this.settings, { x: me.x, z: me.z });
@@ -2415,7 +2658,7 @@ export class Match {
     if (!p || p.t > 0.36 || p.t < 0.1) return;
     j.vy = 3.4 * m.jumpVel;
     this.aiJumpWant[who] = false;
-    const jumpCost = STAM.jump * m.staminaDrain * (this.hasPassive(who, 'skywalker') ? 0.5 : 1);
+    const jumpCost = STAM.jump * m.staminaDrain * this.jumpCostMul(who);
     this.stamina[who] = Math.max(0, this.stamina[who] - jumpCost);
     sfx('jump', this.settings, { x: r.x, z: r.z });
   }
@@ -2831,7 +3074,7 @@ export class Match {
     this.formationAttack[myTeam] = attackingShot;
     this.formationAttack[oppTeam] = !attackingShot;
 
-    const thunderHit = this.hasSkillOn(who, 'thunder');
+    const thunderHit = !this.serveLaunch && this.hasSkillOn(who, 'thunder');
     const power = res.power || thunderHit;
 
     // 線上對戰第一時間送出擊球封包（排在音效與特效前，減少本機微延遲；含房主控制的補位電腦）
@@ -2881,7 +3124,8 @@ export class Match {
     } else {
       this.popup(t(res.name), this.pos, 'q-cpu');
     }
-    this.onSkillHit(who, quality);
+    this.onSkillHit(who, quality, res.type, !!this.serveLaunch);
+    this.onSkillRally(who, res.type, !!this.serveLaunch);
 
     // 己方 AI 停止追球；準備接球方分配負責接球的人（球權分配）
     for (const a of this.teamMembers(myTeam)) {
@@ -3252,7 +3496,7 @@ export class Match {
       rp.vx = (Number(p[off + 2]) || 0) * f;
       rp.vz = (Number(p[off + 3]) || 0) * f;
       rp.jy = Math.max(0, Number(p[off + 4]) || 0);
-      rp.stam = THREE.MathUtils.clamp(Number(p[off + 5]) ?? 100, 0, 100);
+      rp.stam = THREE.MathUtils.clamp(Number(p[off + 5]) || 0, 0, 100);
       rp.ex = !!(flags & 1);
       rp.wind = !!(flags & 2);
       rp.windKind = (flags & 4) ? 'over' : 'under';
@@ -3269,7 +3513,7 @@ export class Match {
       rp.vx = (Number(p.vx) || 0) * f;
       rp.vz = (Number(p.vz) || 0) * f;
       rp.jy = Math.max(0, Number(p.jy) || 0);
-      rp.stam = THREE.MathUtils.clamp(Number(p.stam) ?? 100, 0, 100);
+      rp.stam = THREE.MathUtils.clamp(Number(p.stam) || 0, 0, 100);
       rp.ex = !!p.ex;
       rp.wind = !!p.wind;
       rp.windKind = p.wk ? 'over' : 'under';
@@ -3366,7 +3610,8 @@ export class Match {
       const popStyle = hitterTeam === 'me' ? 'q-good' : 'q-cpu';
       if (msg.isDive) this.popup(t('魚躍救球！'), this.pos.clone().setY(this.pos.y + 0.9), popStyle);
       else if (msg.name) this.popup(t(msg.name), this.pos, popStyle);
-      this.onSkillHit(hitter, msg.quality || undefined);
+      this.onSkillHit(hitter, msg.quality || undefined, msg.type || '', !!msg.isServe);
+      this.onSkillRally(hitter, msg.type || '', !!msg.isServe);
 
       // 己方擊球（例如雙打隊友擊球）→ 停止我方自動追球；並通知房主控制的 AI（若有）追球
       for (const a of this.teamMembers(hitterTeam)) {

@@ -190,7 +190,7 @@ export const SKILL_SLOT_COST = 50;
 export const SKILL_CARDS = [
   {
     id: 'shackles', name: '枷鎖', en: 'SHACKLES', kind: 'passive', theme: 'shackles', icon: 'chain',
-    pointCost: 5, penalty: 25, hitsNeeded: 24, bonus: 18,
+    pointCost: 10, penalty: 25, hitsNeeded: 24, bonus: 10, staminaTax: 30,
   },
   {
     id: 'shine', name: '閃耀', en: 'SHINE', kind: 'active', theme: 'shine', icon: 'shine',
@@ -214,7 +214,7 @@ export const SKILL_CARDS = [
   },
   {
     id: 'rhythm', name: '連韻', en: 'RHYTHM', kind: 'passive', theme: 'rhythm', icon: 'rhythm',
-    pointCost: 5, penalty: 15, perHit: 0.03, maxBoost: 0.27,
+    pointCost: 10, penalty: 10, perHit: 0.03, maxBoost: 0.18, tireEvery: 2, tireMax: 4,
   },
   {
     id: 'dash', name: '瞬步', en: 'DASH', kind: 'active', theme: 'dash', icon: 'dash',
@@ -469,6 +469,127 @@ export const SKILL_CARDS = [
   {
     id: 'overdrive', name: '過載', en: 'OVERDRIVE', kind: 'active', theme: 'overdrive', icon: 'overdrive',
     pointCost: 25, healStamina: 20, timeScale: 0.82, boost: { all: 0.30 }, duration: 5, afterDuration: 4, afterBoost: { speed: -0.18, stamina: -0.25 }, cooldown: 34,
+  },
+  // ---------- 新增 30 張技能卡（15 被動 + 15 主動，擴充至 100 張）：gen 卡由共用引擎依欄位運作，說明文字見 ui/cardText.js ----------
+  {
+    id: 'tide', name: '潮汐', en: 'TIDE', kind: 'passive', theme: 'tide', icon: 'tide', gen: true,
+    pointCost: 10, period: 4, on: { power: 0.26, speed: 0.20 }, off: { power: -0.10, speed: -0.06 },
+  },
+  {
+    id: 'pendulum', name: '鐘擺', en: 'PENDULUM', kind: 'passive', theme: 'pendulum', icon: 'pendulum', gen: true,
+    pointCost: 10, on: { power: 0.28, aim: -0.08 }, off: { aim: 0.32, power: -0.08 },
+  },
+  {
+    id: 'ember', name: '餘燼', en: 'EMBER', kind: 'passive', theme: 'ember', icon: 'ember', gen: true,
+    pointCost: 15, statDelta: { stamina: -15 }, stack: { power: 0.05, speed: 0.04 }, stackMax: 6, perStam: 10,
+  },
+  {
+    id: 'laststand', name: '背水', en: 'LAST STAND', kind: 'passive', theme: 'laststand', icon: 'laststand', gen: true,
+    pointCost: 20, boost: { all: 0.10 }, stamCap: 60,
+  },
+  {
+    id: 'fulldraw', name: '滿弦', en: 'FULL DRAW', kind: 'passive', theme: 'fulldraw', icon: 'fulldraw', gen: true,
+    pointCost: 10, statDelta: { react: -5 }, cycleHits: 3, on: { power: 0.45, aim: 0.35 },
+  },
+  {
+    id: 'reader', name: '識破', en: 'READER', kind: 'passive', theme: 'reader', icon: 'reader', gen: true,
+    pointCost: 10, on: { react: 0.36, speed: 0.26 }, off: { react: -0.06 },
+  },
+  {
+    id: 'variation', name: '變奏', en: 'VARIATION', kind: 'passive', theme: 'variation', icon: 'variation', gen: true,
+    pointCost: 15, stack: { all: 0.06 }, stackMax: 4, repeatCost: 5,
+  },
+  {
+    id: 'rampart', name: '壁壘', en: 'RAMPART', kind: 'passive', theme: 'rampart', icon: 'rampart', gen: true,
+    pointCost: 10, statDelta: { power: -15 }, on: { react: 0.34, speed: 0.22, aim: 0.18 },
+  },
+  {
+    id: 'lure', name: '調虎', en: 'LURE', kind: 'passive', theme: 'lure', icon: 'lure', gen: true,
+    pointCost: 15, awayDist: 1.8, on: { power: 0.24, aim: 0.18 }, off: { power: -0.08 },
+  },
+  {
+    id: 'anvil', name: '千斤', en: 'ANVIL', kind: 'passive', theme: 'anvil', icon: 'anvil', gen: true,
+    pointCost: 15, boost: { power: 0.16 }, hardDrain: 9, hardCost: 3,
+  },
+  {
+    id: 'silk', name: '柔絲', en: 'SILK', kind: 'passive', theme: 'silk', icon: 'silk', gen: true,
+    pointCost: 10, softHeal: 5, buffTime: 3, on: { speed: 0.24, aim: 0.24, react: 0.12 }, hardCost: 4,
+  },
+  {
+    id: 'slowburn', name: '慢熱', en: 'SLOW BURN', kind: 'passive', theme: 'slowburn', icon: 'slowburn', gen: true,
+    pointCost: 15, boost: { all: -0.12 }, stack: { all: 0.03 }, stackMax: 7,
+  },
+  {
+    id: 'minimal', name: '極簡', en: 'MINIMAL', kind: 'passive', theme: 'minimal', icon: 'minimal', gen: true,
+    pointCost: 15, stack: { all: 0.05 }, stackMax: 2, otherPenalty: -0.04,
+  },
+  {
+    id: 'resonance', name: '共鳴', en: 'RESONANCE', kind: 'passive', theme: 'resonance', icon: 'resonance', gen: true,
+    pointCost: 15, on: { all: 0.20 }, off: { speed: -0.04 },
+  },
+  {
+    id: 'cycle', name: '循環', en: 'CYCLE', kind: 'passive', theme: 'cycle', icon: 'cycle', gen: true,
+    pointCost: 15, statDelta: { stamina: -10 }, boost: { react: 0.08 }, cdHit: 1.2, cdPerfect: 2.4,
+  },
+  {
+    id: 'silence', name: '封咒', en: 'SILENCE', kind: 'active', theme: 'silence', icon: 'silence', gen: true,
+    pointCost: 25, staminaCost: 16, silence: true, enemyDebuff: { react: -0.18, aim: -0.12 }, duration: 6, cooldown: 26,
+  },
+  {
+    id: 'cleanse', name: '淨化', en: 'CLEANSE', kind: 'active', theme: 'cleanse', icon: 'cleanse', gen: true,
+    pointCost: 15, immune: true, boost: { react: 0.24, aim: 0.24, power: -0.10 }, duration: 6, cooldown: 20,
+  },
+  {
+    id: 'echo', name: '回響', en: 'ECHO', kind: 'active', theme: 'echo', icon: 'echo', gen: true,
+    pointCost: 15, hitHeal: 7, boost: { speed: 0.18, stamina: 0.25, power: -0.12 }, duration: 8, cooldown: 22,
+  },
+  {
+    id: 'thorns', name: '荊棘', en: 'THORNS', kind: 'active', theme: 'thorns', icon: 'thorns', gen: true,
+    pointCost: 20, thornDrain: 10, boost: { react: 0.22, speed: -0.08 }, duration: 8, cooldown: 24,
+  },
+  {
+    id: 'crescendo', name: '漸強', en: 'CRESCENDO', kind: 'active', theme: 'crescendo', icon: 'crescendo', gen: true,
+    pointCost: 25, staminaCost: 15, dyn: true, dynBase: 0.10, dynPerHit: 0.08, dynMax: 0.42, duration: 8, cooldown: 28,
+  },
+  {
+    id: 'libra', name: '天秤', en: 'LIBRA', kind: 'active', theme: 'libra', icon: 'libra', gen: true,
+    pointCost: 20, balance: true, boost: { all: 0.12 }, duration: 5, cooldown: 26,
+  },
+  {
+    id: 'overdraw', name: '透支', en: 'OVERDRAW', kind: 'active', theme: 'overdraw', icon: 'overdraw', gen: true,
+    pointCost: 15, healStamina: 60, endDrain: 40, boost: { speed: 0.14 }, duration: 8, cooldown: 26,
+  },
+  {
+    id: 'frenzy', name: '狂潮', en: 'FRENZY', kind: 'active', theme: 'frenzy', icon: 'frenzy', gen: true,
+    pointCost: 25, hitCost: 7, boost: { all: 0.24 }, duration: 7, cooldown: 28,
+  },
+  {
+    id: 'ascend', name: '躍升', en: 'ASCEND', kind: 'active', theme: 'ascend', icon: 'ascend', gen: true,
+    pointCost: 20, freeJump: true, boost: { power: 0.36, aim: 0.18, speed: -0.10 }, duration: 7, cooldown: 24,
+  },
+  {
+    id: 'slipstream', name: '滑流', en: 'SLIPSTREAM', kind: 'active', theme: 'slipstream', icon: 'slipstream', gen: true,
+    pointCost: 15, freeSprint: true, boost: { speed: 0.30, react: 0.12, aim: -0.12 }, duration: 7, cooldown: 22,
+  },
+  {
+    id: 'mark', name: '獵印', en: 'MARK', kind: 'active', theme: 'mark', icon: 'mark', gen: true,
+    pointCost: 20, staminaCost: 14, enemyDebuff: { stamina: -0.45, speed: -0.12 }, boost: { power: 0.18 }, duration: 7, cooldown: 26,
+  },
+  {
+    id: 'foresight', name: '預判', en: 'FORESIGHT', kind: 'active', theme: 'foresight', icon: 'foresight', gen: true,
+    pointCost: 15, staminaCost: 10, boost: { react: 0.46, speed: 0.18 }, duration: 4, cooldown: 14,
+  },
+  {
+    id: 'reversal', name: '翻盤', en: 'REVERSAL', kind: 'active', theme: 'reversal', icon: 'reversal', gen: true,
+    pointCost: 20, staminaCost: 12, dyn: true, dynBase: 0.22, dynPerDeficit: 0.05, dynMax: 0.38, dynLead: 0.08, duration: 6, cooldown: 26,
+  },
+  {
+    id: 'breather', name: '調息', en: 'BREATHER', kind: 'active', theme: 'breather', icon: 'breather', gen: true,
+    pointCost: 10, regenPerSec: 12, clearExhaust: true, boost: { react: 0.24, power: -0.12, speed: -0.06 }, duration: 5, cooldown: 18,
+  },
+  {
+    id: 'finale', name: '終幕', en: 'FINALE', kind: 'active', theme: 'finale', icon: 'finale', gen: true,
+    pointCost: 30, boost: { all: 0.44 }, duration: 9, afterDuration: 8, afterBoost: { all: -0.15 }, cooldown: 55,
   },
 ];
 export const getSkillCard = (id) => SKILL_CARDS.find((c) => c.id === id) || null;

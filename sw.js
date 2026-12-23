@@ -1,22 +1,22 @@
 // 離線快取（PWA）
 // 1. 安裝時一次預快取所有遊戲檔案（HTML / CSS / JS / Three.js / 音效 / 圖示，共 ~2.2 MB），連網開過一次即可完整離線遊玩
 // 2. 有網路時一律先抓最新檔案並更新快取；斷網時自動讀取快取（含 ignoreSearch 容錯）
-const CACHE = 'smash-cross-v63';
+const CACHE = 'smash-cross-v64';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest?v=2',
-  './css/style.css?v=51',
+  './css/style.css?v=52',
   './vendor/three.module.min.js',
-  './js/main.js?v=57',
-  './js/config.js?v=39',
+  './js/main.js?v=58',
+  './js/config.js?v=40',
   './js/net/rtc.js?v=7',
-  './js/net/online.js?v=11',
-  './js/game/arena.js?v=7',
-  './js/game/cpu.js?v=43',
+  './js/net/online.js?v=12',
+  './js/game/arena.js?v=8',
+  './js/game/cpu.js?v=44',
   './js/game/fx.js?v=6',
   './js/game/input.js?v=4',
-  './js/game/match.js?v=54',
+  './js/game/match.js?v=55',
   './js/game/mobile.js?v=34',
   './js/game/physics.js?v=7',
   './js/game/shots.js?v=29',
@@ -30,8 +30,9 @@ const CORE = [
   './assets/chars/char_F.json?v=1',
   './assets/chars/anims.json?v=1',
   './js/scene/shuttle.js?v=4',
-  './js/ui/i18n.js?v=37',
-  './js/ui/menu.js?v=44',
+  './js/ui/i18n.js?v=38',
+  './js/ui/cardText.js?v=1',
+  './js/ui/menu.js?v=45',
   './js/ui/sound.js?v=4',
   './sfx/hit1.wav?v=1',
   './sfx/hit2.wav?v=1',

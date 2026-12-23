@@ -6,9 +6,10 @@
 // - 在某個節點選過卡後就鎖定該節點，不能再改走同層其他節點（避免重複拿卡）
 import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
-} from '../config.js?v=39';
+} from '../config.js?v=40';
 import { uiSound } from '../ui/sound.js?v=4';
-import { t, tf, getLang } from '../ui/i18n.js?v=37';
+import { t, tf, getLang } from '../ui/i18n.js?v=38';
+import { cardText } from '../ui/cardText.js?v=1';
 
 export const ARENA_MAX_LIVES = 10;
 export const ARENA_LAYERS = 10;
@@ -64,13 +65,13 @@ const OPPONENT_THEMES = {
 function arenaCardInfo(card) {
   const actTag = (c) => (c.duration ? `${c.duration}s · CD ${c.cooldown}s` : `CD ${c.cooldown}s`);
   switch (card.id) {
-    case 'shackles': return { tag: `${card.hitsNeeded} 拍解封`, effect: `累計擊球 ${card.hitsNeeded} 拍解除封印，全能力 +${card.bonus}`, cost: `解封前全能力 -${card.penalty}` };
+    case 'shackles': return { tag: `${card.hitsNeeded} 拍解封`, effect: `累計擊球 ${card.hitsNeeded} 拍解放，反應／速度／力量／控制 +${card.bonus}`, cost: `解放前全能力 -${card.penalty}，解放後耐力永久 -${card.staminaTax}` };
     case 'shine':    return { tag: actTag(card), effect: '全屬性 +22%', cost: '無額外代價' };
     case 'gale':     return { tag: '常駐被動', effect: '速度 +22%、反應 +8%', cost: '力量 -25、控制 -15' };
     case 'cannon':   return { tag: '常駐被動', effect: '力量 +24%', cost: '速度 -20、耐力 -20' };
     case 'pinpoint': return { tag: '常駐被動', effect: '控制 +32%、反應 +12%', cost: '力量 -25' };
     case 'berserk':  return { tag: '落後觸發', effect: '落後時每差 1 分全屬性 +5%（最高 +25%）', cost: '領先或平手不生效' };
-    case 'rhythm':   return { tag: '連擊疊加', effect: '同回合每連擊 1 拍全屬性 +3%（最高 +27%）', cost: `基礎全能力 -${card.penalty}` };
+    case 'rhythm':   return { tag: '連擊疊加', effect: '同回合每連擊 1 拍全屬性 +3%（最高 +18%）', cost: `全能力 -${card.penalty}，連擊越長每拍越耗體力（最多 +${card.tireMax}）` };
     case 'dash':     return { tag: actTag(card), effect: '速度 +38%、反應 +22%', cost: `開啟耗體 ${card.staminaCost}` };
     case 'revive':   return { tag: actTag(card), effect: '回體 +35 並解力竭，耐力 +45%', cost: '期間力量 -15%' };
     case 'hammer':   return { tag: actTag(card), effect: '力量 +36%', cost: '期間速度 -15%' };
@@ -141,13 +142,13 @@ function arenaCardInfo(card) {
 function arenaCardInfoEn(card) {
   const act = card.duration ? `${card.duration}s · CD ${card.cooldown}s` : `CD ${card.cooldown}s`;
   switch (card.id) {
-    case 'shackles': return { tag: `${card.hitsNeeded} hits`, effect: `Land ${card.hitsNeeded} hits to break the seal: all stats +${card.bonus}`, cost: `All stats -${card.penalty} until released` };
+    case 'shackles': return { tag: `${card.hitsNeeded} hits`, effect: `Land ${card.hitsNeeded} hits to break free: React / Speed / Power / Control +${card.bonus}`, cost: `All stats -${card.penalty} until released, then Endurance -${card.staminaTax} for good` };
     case 'shine': return { tag: act, effect: 'All stats +22%', cost: 'None' };
     case 'gale': return { tag: 'Passive', effect: 'Speed +22%, React +8%', cost: 'Power -25, Control -15' };
     case 'cannon': return { tag: 'Passive', effect: 'Power +24%', cost: 'Speed -20, Endurance -20' };
     case 'pinpoint': return { tag: 'Passive', effect: 'Control +32%, React +12%', cost: 'Power -25' };
     case 'berserk': return { tag: 'Trailing', effect: 'All stats +5% per point behind (max +25%)', cost: 'No effect when ahead or tied' };
-    case 'rhythm': return { tag: 'Rally stack', effect: 'All stats +3% per hit in a rally (max +27%)', cost: `Base stats -${card.penalty}` };
+    case 'rhythm': return { tag: 'Rally stack', effect: 'All stats +3% per hit in a rally (max +18%)', cost: `All stats -${card.penalty}; longer streaks cost more stamina per hit (up to +${card.tireMax})` };
     case 'dash': return { tag: act, effect: 'Speed +38%, React +22%', cost: `Costs ${card.staminaCost} stamina` };
     case 'revive': return { tag: act, effect: 'Restore 35 stamina, clear exhaustion, Endurance +45%', cost: 'Power -15% while active' };
     case 'hammer': return { tag: act, effect: 'Power +36%', cost: 'Speed -15% while active' };
@@ -797,7 +798,7 @@ export function initArena({
       if (!card) return '';
       const picked = draftState.selectedCardId === id;
       const isAct = card.kind === 'active';
-      const info = getLang() === 'en' ? arenaCardInfoEn(card) : arenaCardInfo(card);
+      const info = card.gen ? cardText(card) : getLang() === 'en' ? arenaCardInfoEn(card) : arenaCardInfo(card);
       return `
         <button type="button" class="ar-pick-card${picked ? ' selected' : ''}" data-pick-card="${id}">
           <div class="ar-pc-frame ar-themed theme-${card.theme || card.id}">
