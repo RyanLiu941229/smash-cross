@@ -4776,9 +4776,12 @@ body { position: fixed; inset: 0; width: 100%; }
   .tab-list { flex-wrap: wrap; }
 }
 
-/* 效能：毛玻璃要每格重新模糊整片背景，比賽中與手機改用純色半透明 */
-#hud *:not(.pause):not(.online-result), body.touch #ui *, .mode-tag, .mode-art { backdrop-filter: none !important; }
+/* 效能：毛玻璃要每格重新模糊整片背景，比賽中與手機改用純色半透明；暫停與結算時背景幾乎不動，保留模糊 */
+#hud *:not(.pause):not(.online-result), body.touch #ui *:not(.pause):not(.online-result), .mode-tag, .mode-art { backdrop-filter: none !important; }
 .team { background: rgba(12, 20, 52, 0.8); }
+/* 沒有模糊時底色調實，背景的人和字才不會透出來 */
+body.touch .menu-char-card, body.touch .btn-glass { background: linear-gradient(180deg, #ffffff, #f4f7fe); }
+body.touch .mode-card { background: rgba(10, 16, 36, 0.95); }
 .shuttle-ind { left: 0; top: 0; will-change: transform; }
 
 /* 手機難度：一張一列，六個難度一次看完 */
