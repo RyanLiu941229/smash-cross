@@ -7,10 +7,10 @@ import {
   ONLINE_BOT_DIFFS, getOnlineBotDifficulty,
   APPEARANCE_OPTIONS, DEFAULT_APPEARANCE, DEFAULT_PARTNER_APPEARANCE, sanitizeAppearance, appearanceToPlayerOpts, randomAppearance,
 } from '../config.js?v=40';
-import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=8';
+import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=9';
 import { uiSound } from './sound.js?v=4';
-import { t, applyLang, getLang } from './i18n.js?v=38';
-import { cardText, cardTextHtml } from './cardText.js?v=1';
+import { t, applyLang, getLang } from './i18n.js?v=39';
+import { cardText, cardTextHtml } from './cardText.js?v=2';
 import { initFit } from './fit.js?v=1';
 import { createAppearancePreview } from '../scene/player.js?v=9';
 
@@ -1825,7 +1825,6 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
 
   // ---------- 操作手冊分頁 ----------
   const tabs = $('#manual-tabs');
-  // 同一頁（規則與技巧）在兩個分類下都有按鈕：只亮被點的那一顆
   const tabBtns = () => tabs.querySelectorAll('.tab-list button');
   function showTab(name, btn) {
     btn ??= tabs.querySelector(`.tab-list button[data-tab="${name}"]`);
@@ -1847,39 +1846,21 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   }
   tabs.addEventListener('click', (e) => {
     const g = e.target.closest('.tab-group');
-    if (g) { uiSound('toggle', settings); const sec = g.closest('.tab-sec'); setGroup(sec, sec.classList.contains('collapsed')); return; }
+    if (g) {
+      uiSound('toggle', settings);
+      const sec = g.closest('.tab-sec'), open = sec.classList.contains('collapsed');
+      // 手機的分類疊在內容上面：一次只攤開一個，把空間留給內容
+      if (open && document.body.classList.contains('touch')) tabs.querySelectorAll('.tab-sec').forEach((o) => setGroup(o, false));
+      setGroup(sec, open);
+      return;
+    }
     const b = e.target.closest('.tab-list button');
     if (b) { uiSound('select', settings); showTab(b.dataset.tab, b); }
   });
-  // 操作手冊「角色」頁內的「能力值祈點 / 技能卡」膠囊切換（中英文同步）
-  let manCharPage = 0;
-  function setManCharPage(idx) {
-    manCharPage = idx === 1 ? 1 : 0;
-    document.querySelectorAll('.man-char-toggle').forEach((tog) => {
-      tog.dataset.page = String(manCharPage);
-      tog.querySelectorAll('button[data-mpage]').forEach((b, i) => {
-        const on = i === manCharPage;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-    });
-    document.querySelectorAll('.man-subpane').forEach((p) => {
-      p.classList.toggle('active', +p.dataset.mpane === manCharPage);
-    });
-    const pages = document.querySelector('.tab-pages');
-    if (pages) pages.scrollTop = 0;
-  }
-  document.querySelector('.tab-pages')?.addEventListener('click', (e) => {
-    const b = e.target.closest('.man-char-toggle button[data-mpage]');
-    if (!b) return;
-    const next = +b.dataset.mpage;
-    if (next !== manCharPage) { uiSound('select', settings); setManCharPage(next); }
-  });
-  setManCharPage(0);
   // 每次打開手冊都重新判斷（不記上次）：電腦 → 攤開電腦玩法、收起手機玩法；手機反過來
   const openManualTab = () => {
     const mobile = document.body.classList.contains('touch');
-    tabs.querySelectorAll('.tab-sec').forEach((sec) => setGroup(sec, (sec.dataset.group === 'mobile') === mobile));
+    tabs.querySelectorAll('.tab-sec').forEach((sec) => setGroup(sec, sec.dataset.group === 'common' ? !mobile : (sec.dataset.group === 'mobile') === mobile));
     showTab(mobile ? 'm-start' : 'start', tabs.querySelector(`.tab-sec[data-group="${mobile ? 'mobile' : 'pc'}"] .tab-list button`));
   };
   openManualTab();

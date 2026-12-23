@@ -31,6 +31,8 @@ const EN = {
   '跑位積極、會打回中，懂得把球送到你的空檔。': 'Moves well, recovers to center and finds the gaps in your court.',
   '反應快、殺球兇狠、失誤少，會看你的站位打空檔，偶爾跳殺。': 'Quick, smashes hard, rarely errs, reads your position to hit the gaps, and sometimes jump smashes.',
   '腳步極快、判斷精準、幾乎不失誤。專打你的空檔：你在後場就吊、你上網就壓後場，還會跳殺。': 'Lightning footwork, precise reads, almost no errors. Drops when you are deep, pushes deep when you rush the net, and jump smashes.',
+  // 操作手冊分類
+  '共通說明': 'For everyone', '遊戲模式': 'Game modes', '能力值與體力': 'Stats & stamina',
   // 設定
   '玩家名稱': 'Player name', '音量': 'Volume', '語言': 'Language', '介面與操作手冊': 'Menus and manual',
   '滑鼠靈敏度': 'Mouse sensitivity', '準心跟隨滑鼠的速度': 'How fast the aim follows the mouse',

@@ -37,7 +37,8 @@ function backdropTexture(mobile = false) {
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 16) {
-        const y = base - amp * (0.55 + 0.45 * Math.sin(x * 0.004 + seed) * Math.sin(x * 0.0017 + seed * 2));
+        const u = (x / W) * Math.PI * 2;      // 整數週期：左右兩端接得起來
+        const y = base - amp * (0.55 + 0.3 * Math.sin(u + seed) + 0.15 * Math.sin(u * 3 + seed * 2));
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
@@ -49,7 +50,7 @@ function backdropTexture(mobile = false) {
     // 城市剪影
     let x = 0;
     while (x < W) {
-      const bw = 40 + Math.random() * 70;
+      const bw = Math.min(40 + Math.random() * 70, W - x);
       const bh = 60 + Math.random() * 170;
       ctx.fillStyle = Math.random() < 0.5 ? '#5a7fbf' : '#4e72b2';
       ctx.fillRect(x, 880 - bh, bw - 6, bh + 200);
@@ -66,7 +67,7 @@ function backdropTexture(mobile = false) {
     for (let i = 0; i < 70; i++) {
       ctx.fillStyle = ['#3f9a6a', '#4fae72', '#358a5f'][i % 3];
       ctx.beginPath();
-      ctx.arc(Math.random() * W, 930 + Math.random() * 60, 40 + Math.random() * 50, 0, Math.PI * 2);
+      ctx.arc(95 + Math.random() * (W - 190), 930 + Math.random() * 60, 40 + Math.random() * 50, 0, Math.PI * 2);
       ctx.fill();
     }
   });
@@ -379,8 +380,9 @@ export function createArena(mobile = false) {
   far.position.set(0, 0, -10.6);
   g.add(far);
   for (const s of [-1, 1]) {
-    const side = createStand(22, 5, slots);
-    side.position.set(s * 8.6, 0, 0);
+    // 側看台到遠端看台前緣為止，轉角才不會互相穿插
+    const side = createStand(20.4, 5, slots);
+    side.position.set(s * 8.6, 0, 0.55);
     side.rotation.y = -s * Math.PI / 2;
     g.add(side);
   }
@@ -390,6 +392,8 @@ export function createArena(mobile = false) {
   const n = slots.length;
   const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.3, mobile ? 2 : 3, mobile ? 6 : 8), toon('#ffffff'), n);
   const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, mobile ? 7 : 8, mobile ? 5 : 6), toon('#ffffff'), n);
+  const hairs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.163, mobile ? 7 : 8, mobile ? 3 : 4, 0, Math.PI * 2, 0, Math.PI * 0.5), toon('#ffffff'), n);
+  const hairColors = ['#2b211c', '#4a3020', '#1d1a1f', '#7a4a28', '#c99a4e', '#3a2a22'];
   const shirtColors = ['#ff5a5f', '#ffd23f', '#3ec1d3', '#ffffff', '#ff9f1c', '#9b5de5', '#2ec4b6', '#f15bb5'];
   const skinColors = ['#f6d1b1', '#e8b48f', '#c98d63', '#8d5a3b'];
   const crowd = slots.map((s) => {
@@ -399,22 +403,25 @@ export function createArena(mobile = false) {
   crowd.forEach((c, i) => {
     bodies.setColorAt(i, new THREE.Color(shirtColors[i % shirtColors.length]));
     heads.setColorAt(i, new THREE.Color(skinColors[(i * 7) % skinColors.length]));
+    hairs.setColorAt(i, new THREE.Color(hairColors[(i * 5 + (i >> 3)) % hairColors.length]));
   });
-  g.add(bodies, heads);
+  g.add(bodies, heads, hairs);
 
   // 廣告看板（加底座與上緣細發光邊框）
   const ad = adTexture();
   const adMat = new THREE.MeshBasicMaterial({ map: ad });
   const ledStrip = new THREE.MeshBasicMaterial({ color: '#9fe7ff' });
   const boards = [
-    { w: 11.74, pos: [0, 0.45, -8.9], ry: 0 },
-    { w: 17.8, pos: [-5.8, 0.45, 0], ry: Math.PI / 2 },
-    { w: 17.8, pos: [5.8, 0.45, 0], ry: -Math.PI / 2 },
+    // n = 看板上放幾塊廣告（整數，字才不會在轉角被切斷）、from = 從第幾塊開始
+    { w: 11.74, pos: [0, 0.45, -8.9], ry: 0, n: 3, from: 1 },
+    { w: 17.8, pos: [-5.8, 0.45, 0], ry: Math.PI / 2, n: 5, from: 0 },
+    { w: 17.8, pos: [5.8, 0.45, 0], ry: -Math.PI / 2, n: 5, from: 0 },
   ];
   for (const b of boards) {
     const m = adMat.clone();
     m.map = ad.clone();
-    m.map.repeat.set(b.w / 14, 1);
+    m.map.repeat.set(b.n / 4, 1);
+    m.map.offset.set(b.from / 4, 0);
     m.map.needsUpdate = true;
     const board = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.88, 0.14), toon('#18224c'));
     board.position.set(...b.pos);
@@ -447,12 +454,21 @@ export function createArena(mobile = false) {
   g.add(frameAccent);
 
   // 背景大玻璃牆外的風景
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 45), new THREE.MeshBasicMaterial({ map: backdropTexture(mobile), fog: false }));
-  backdrop.position.set(0, 14, -26);
+  // 弧形布景：往左右包到側邊，從斜角看也不會露出布景的邊
+  const sky = backdropTexture(mobile);
+  sky.wrapS = THREE.RepeatWrapping;
+  sky.repeat.set(-2, 1);
+  sky.offset.set(0.5, 0);
+  const backdrop = new THREE.Mesh(
+    new THREE.CylinderGeometry(30, 30, 45, 40, 1, true, Math.PI * 0.3, Math.PI * 1.4),
+    new THREE.MeshBasicMaterial({ map: sky, fog: false, side: THREE.BackSide }),
+  );
+  backdrop.position.set(0, 14, 0);
   g.add(backdrop);
 
   // 先初始化一次完整矩陣；後續只直接改 Y 偏移並降頻更新，大幅減少 CPU 與 GPU 上傳開銷
   const dummy = new THREE.Object3D();
+  const tilt = new THREE.Vector3();
   for (let i = 0; i < crowd.length; i++) {
     const c = crowd[i];
     dummy.position.set(c.p.x, c.p.y + 0.38, c.p.z);
@@ -461,12 +477,21 @@ export function createArena(mobile = false) {
     dummy.position.y += 0.42;
     dummy.updateMatrix();
     heads.setMatrixAt(i, dummy.matrix);
+    // 頭髮往後腦勺傾斜：臉朝球場那側露出來
+    tilt.set(c.p.x, 0, c.p.z).normalize();
+    dummy.position.y += 0.012;
+    dummy.quaternion.setFromAxisAngle(new THREE.Vector3(tilt.z, 0, -tilt.x), 0.42);
+    dummy.updateMatrix();
+    hairs.setMatrixAt(i, dummy.matrix);
+    dummy.quaternion.identity();
   }
   bodies.instanceMatrix.needsUpdate = true;
   heads.instanceMatrix.needsUpdate = true;
+  hairs.instanceMatrix.needsUpdate = true;
 
   const bArr = bodies.instanceMatrix.array;
   const hArr = heads.instanceMatrix.array;
+  const rArr = hairs.instanceMatrix.array;
   let lastCrowdT = -1;
   function update(t, isMobile = mobile) {
     const step = isMobile ? 0.085 : 0.045;
@@ -479,9 +504,11 @@ export function createArena(mobile = false) {
       const off = i * 16 + 13;
       bArr[off] = by;
       hArr[off] = by + 0.42;
+      rArr[off] = by + 0.432;
     }
     bodies.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
+    hairs.instanceMatrix.needsUpdate = true;
   }
   update(0, mobile);
 

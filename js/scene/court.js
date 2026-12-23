@@ -66,19 +66,15 @@ function courtTexture(mobile = false) {
     ctx.strokeRect(16, 16, w - 32, h - 32);
 
     // 兩端緩衝區低調賽事水印（像正式公開賽地墊）
-    const drawEndBrand = (zCenter, flip) => {
-      ctx.save();
-      ctx.translate(px(0), pz(zCenter));
-      if (flip) ctx.rotate(Math.PI);
+    const drawEndBrand = (zCenter) => {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.font = '900 40px "Segoe UI", "Microsoft JhengHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('SMASH CROSS', 0, 0);
-      ctx.restore();
+      ctx.fillText('SMASH CROSS', px(0), pz(zCenter));
     };
-    drawEndBrand(-7.42, false);
-    drawEndBrand(7.42, true);
+    drawEndBrand(-7.42);
+    drawEndBrand(7.42);      // 兩端都朝鏡頭這側，字才不會上下顛倒
 
     // 場地白線（先畫極細深色底邊再畫亮白線，邊緣銳利有立體感）
     const lw = 0.045;

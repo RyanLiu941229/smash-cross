@@ -474,6 +474,7 @@ body.rallying .hud-keys { opacity: 0; }
 .tab-pages td:first-child { border-radius: 12px 0 0 12px; white-space: nowrap; font-weight: 700; }
 .tab-pages td:last-child { border-radius: 0 12px 12px 0; }
 .keys td:first-child { width: 42%; }
+article:is([data-page="modes"], [data-page="stats"], [data-page="skills"]) .keys td:first-child { width: 21%; }
 .mouse { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e3ebff; color: var(--blue-dark); font-weight: 800; font-size: 0.9em; margin: 0 2px; }
 .tag { display: inline-block; padding: 4px 10px; border-radius: 8px; color: #fff; font-size: 14px; }
 .t-blue { background: var(--blue); } .t-red { background: var(--red); } .t-green { background: #13b38a; } .t-yellow { background: #f0a400; }
@@ -562,6 +563,7 @@ body.touch .btn .hint { display: none; }
 }
 .tabs .tab-group:hover { background: rgba(255, 255, 255, 0.6); }
 .tg-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; color: #fff; background: linear-gradient(145deg, #5b8cff, #2f5fe0); }
+.tab-sec[data-group="common"] .tg-ic { background: linear-gradient(145deg, #a78bfa, #7c4dff); }
 .tab-sec[data-group="mobile"] .tg-ic { background: linear-gradient(145deg, #34d3b6, #0f9b82); }
 .tg-ic svg { width: 18px; height: 18px; }
 .tg-chev { width: 16px; height: 16px; margin-left: auto; color: #8a96b8; transform: rotate(90deg); transition: transform 0.2s; }
@@ -634,19 +636,12 @@ body.lang-en .tabs button, body.lang-en .btn { letter-spacing: 0.01em; }
   background: linear-gradient(90deg, #1d2a55, #2f5fe0); -webkit-background-clip: text; background-clip: text; color: transparent;
   width: fit-content;
 }
-.man-char-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1.5px solid #e4eaf8;
-}
-.man-char-bar .char-pill-toggle { width: 226px; height: 34px; }
-.man-char-hint { font-size: 12.5px; font-weight: 800; color: #6a789e; }
-.man-subpane { display: none; animation: fade 0.18s; }
-.man-subpane.active { display: block; }
 .man-overview {
   padding: 13px 16px; border-radius: 16px; margin-bottom: 14px;
   background: linear-gradient(145deg, #f4f7ff, #eef3ff); border: 1px solid #d9e3fa;
 }
 .man-overview h3 { margin-top: 0 !important; }
+.crumb + div > .man-overview { margin-top: 18px; }
 .man-divider {
   display: flex; align-items: center; gap: 10px; margin: 20px 0 10px;
   font-size: 12px; font-weight: 900; letter-spacing: 0.14em; color: #6878a4;
@@ -3666,8 +3661,6 @@ body.doubles .hud-hotbar-cpu2 {
   .steps li b { font-size: 15px; }
   .formula-box { padding: 10px 12px; font-size: 12.5px; line-height: 1.7; }
   .formula-box code { font-size: 11.5px; padding: 1px 5px; word-break: break-word; }
-  .man-char-bar { gap: 8px; margin-bottom: 10px; padding-bottom: 10px; }
-  .man-char-bar .char-pill-toggle { width: 100%; height: 34px; }
   .man-overview { padding: 11px 12px; border-radius: 13px; }
   .timing { gap: 6px 10px; font-size: 13px; }
   .timing span:nth-child(odd) { padding: 4px 8px; font-size: 11.5px; }

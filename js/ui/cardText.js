@@ -1,5 +1,5 @@
 // 新版技能卡（gen）的說明文字：中英文都直接從卡片數值產生，改數值時文字會自動跟著對
-import { getLang } from './i18n.js?v=38';
+import { getLang } from './i18n.js?v=39';
 
 const ZH = { all: '全屬性', stamina: '耐力', react: '反應', speed: '速度', power: '力量', aim: '控制' };
 const EN = { all: 'All stats', stamina: 'Endurance', react: 'React', speed: 'Speed', power: 'Power', aim: 'Control' };

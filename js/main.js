@@ -11,8 +11,8 @@ import { Input } from './game/input.js?v=4';
 import { Match } from './game/match.js?v=56';
 import { TouchControls, isTouchDevice } from './game/mobile.js?v=35';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=40';
-import { initOnline } from './net/online.js?v=12';
-import { initArena } from './game/arena.js?v=8';
+import { initOnline } from './net/online.js?v=13';
+import { initArena } from './game/arena.js?v=9';
 
 const setBoot = (pct) => {
   const bar = document.getElementById('boot-bar-fill');

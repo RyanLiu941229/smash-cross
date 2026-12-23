@@ -8,8 +8,8 @@ import {
   SKILL_CARDS, SKILL_SLOT_MAX, getSkillCard, buildCpuAI, stars,
 } from '../config.js?v=40';
 import { uiSound } from '../ui/sound.js?v=4';
-import { t, tf, getLang } from '../ui/i18n.js?v=38';
-import { cardText } from '../ui/cardText.js?v=1';
+import { t, tf, getLang } from '../ui/i18n.js?v=39';
+import { cardText } from '../ui/cardText.js?v=2';
 
 export const ARENA_MAX_LIVES = 10;
 export const ARENA_LAYERS = 10;

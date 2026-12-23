@@ -262,7 +262,7 @@ export function createBlockPlayer(o) {
 
 // ================================================================ low poly 角色（Blender 做的模型＋動作）
 // 資料由 Blender 的 smash_cross_export.py 匯出：char_M.json、char_F.json（網格、骨架、權重）、anims.json（動作）
-const CHAR_VER = 1;
+const CHAR_VER = 2;
 let CHAR = null;
 
 // 上半身骨頭：揮拍時只換上半身，腳可以繼續跑
@@ -329,7 +329,7 @@ outlineSkinMat.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>',
     '#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * 0.011;');
 };
-const NO_OUTLINE = new Set(['Strings', 'StringLine', 'Eye']);
+const NO_OUTLINE = new Set(['Strings', 'StringLine', 'Eye', 'Brow', 'Mouth']);
 
 export function createPlayer(o) {
   return CHAR ? createModelPlayer(o) : createBlockPlayer(o);

@@ -11,8 +11,8 @@ import {
   sanitizePlayerBuild, buildCpuAI, applyStatDelta, appearanceToPlayerOpts,
 } from '../config.js?v=40';
 import { sfx } from '../ui/sound.js?v=4';
-import { t, tf } from '../ui/i18n.js?v=38';
-import { cardText } from '../ui/cardText.js?v=1';
+import { t, tf } from '../ui/i18n.js?v=39';
+import { cardText } from '../ui/cardText.js?v=2';
 import { AutoMover, touchShot } from './mobile.js?v=35';
 
 const DT = 1 / 120;
