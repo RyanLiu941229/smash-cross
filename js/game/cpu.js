@@ -1,6 +1,6 @@
-import { predict, NET_CLEAR } from './physics.js?v=7';
-import { QUALITY } from './shots.js?v=29';
-import { COURT } from '../scene/court.js?v=9';
+import { predict, NET_CLEAR } from './physics.js?v=8';
+import { QUALITY } from './shots.js?v=30';
+import { COURT } from '../scene/court.js?v=10';
 import { BASE_WALK, BASE_SPRINT } from '../config.js?v=40';
 
 // 簡易電腦對手（這一階段先能對打；下一階段再加入完整戰術）

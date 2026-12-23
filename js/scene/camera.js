@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// 兩種鏡頭：選單（側上方慢慢擺動）與比賽（玩家身後、高處俯看對面場地）
+// 兩種鏡頭：選單（側上方固定不動，背景才不會在介面後面一直晃）與比賽（玩家身後、高處俯看對面場地）
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -37,7 +37,7 @@ export class CameraRig {
   }
 
   menuPose(out) {
-    const a = 0.72 + 0.32 * Math.sin(this.time * 0.07);
+    const a = 0.72;
     out.pos.set(Math.sin(a) * 12.5, 6.4, Math.cos(a) * 12.5);
     out.look.set(0, 0.6, -0.5);
     return out;

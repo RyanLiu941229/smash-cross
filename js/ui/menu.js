@@ -11,7 +11,8 @@ import { ARENA_DIFFICULTIES, getArenaDifficulty } from '../game/arena.js?v=8';
 import { uiSound } from './sound.js?v=4';
 import { t, applyLang, getLang } from './i18n.js?v=38';
 import { cardText, cardTextHtml } from './cardText.js?v=1';
-import { createAppearancePreview } from '../scene/player.js?v=8';
+import { initFit } from './fit.js?v=1';
+import { createAppearancePreview } from '../scene/player.js?v=9';
 
 // 選單、難度、設定、操作手冊
 export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onOpenOnline, onOpenArena, onModalClose }) {
@@ -2267,6 +2268,7 @@ export function initUI({ onStart, onBack, onPause, onSettings, onAppearance, onO
   });
 
   refreshLabels();
+  initFit();
   return {
     settings,
     pause: () => setPause(true),

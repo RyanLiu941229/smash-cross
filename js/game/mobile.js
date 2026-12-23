@@ -1,4 +1,4 @@
-import { predict } from './physics.js?v=7';
+import { predict } from './physics.js?v=8';
 
 // ===================== 手機玩法 =====================
 // 1. TouchControls：辨識手指滑動（上滑／下滑、斜的角度、滑的長度與速度）

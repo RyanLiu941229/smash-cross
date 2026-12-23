@@ -83,6 +83,9 @@ export class Fx {
     this.group.add(this.trail);
     this.trailColor = new THREE.Color('#ffffff');
     this.time = 0;
+    this._view = new THREE.Vector3();
+    this._side = new THREE.Vector3();
+    this._dir = new THREE.Vector3();
 
     // 落點倒數圈：從大縮到小，縮到落點圈大小時球就落地
     this.landingCountdown = ring(0.34, 0.42, '#ffd84a', 0.9);
@@ -226,16 +229,15 @@ export class Fx {
     if (this.selfMark.visible) this.selfMark.scale.setScalar(1 + Math.sin(this.time * 4.5) * 0.035);
 
     if (moving) {
-      this.trailPts.unshift(shuttlePos.clone());
-      if (this.trailPts.length > this.trailN) this.trailPts.pop();
+      // 點數滿了就重複使用最舊的那一點，不必每格配置新物件
+      const p = this.trailPts.length >= this.trailN ? this.trailPts.pop() : new THREE.Vector3();
+      this.trailPts.unshift(p.copy(shuttlePos));
     } else if (this.trailPts.length) {
       this.trailPts.pop();
     }
     const pos = this.trail.geometry.attributes.position;
     const col = this.trail.geometry.attributes.color;
-    const view = new THREE.Vector3();
-    const side = new THREE.Vector3();
-    const dir = new THREE.Vector3();
+    const view = this._view, side = this._side, dir = this._dir;
     const n = this.trailPts.length;
     for (let i = 0; i < this.trailN; i++) {
       const p = this.trailPts[Math.min(i, n - 1)] ?? shuttlePos;

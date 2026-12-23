@@ -292,7 +292,11 @@ function prepChar(d) {
     g.setIndex(p.index);
     g.computeVertexNormals();          // 描邊用的平滑法線（表面本身用平面著色）
     p.groups.forEach((gr, i) => g.addGroup(gr.start, gr.count, i));
-    parts[p.name] = { geo: g, mats: p.groups.map((x) => x.mat) };
+    // 描邊與陰影用：同一份頂點，但全部零件合成一次繪製（去掉不需要描邊的零件）
+    const og = new THREE.BufferGeometry();
+    for (const k of Object.keys(g.attributes)) og.setAttribute(k, g.attributes[k]);
+    og.setIndex(p.groups.filter((gr) => !NO_OUTLINE.has(gr.mat)).flatMap((gr) => p.index.slice(gr.start, gr.start + gr.count)));
+    parts[p.name] = { geo: g, outline: og, mats: p.groups.map((x) => x.mat) };
   }
   return { bones: d.bones, parts, colors: d.colors };
 }
@@ -325,7 +329,6 @@ outlineSkinMat.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>',
     '#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * 0.011;');
 };
-const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
 const NO_OUTLINE = new Set(['Strings', 'StringLine', 'Eye']);
 
 export function createPlayer(o) {
@@ -406,7 +409,7 @@ function createModelPlayer(o) {
       if (name === 'Strings') m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
       else if (name === 'StringLine') m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
       else if (name === 'Eye') m = new THREE.MeshBasicMaterial({ color: c });
-      else m = toon(c, { flatShading: true });
+      else m = toon(c);
       ownMats.push(m);
       return (mats[name] = m);
     };
@@ -415,11 +418,11 @@ function createModelPlayer(o) {
       const P = C.parts[name];
       if (!P) continue;
       const m = new THREE.SkinnedMesh(P.geo, P.mats.map(matFor));
-      m.castShadow = true;
       m.frustumCulled = false;
       model.add(m);
       m.bind(skeleton, identity);
-      const ol = new THREE.SkinnedMesh(P.geo, P.mats.map((n) => (NO_OUTLINE.has(n) ? hiddenMat : outlineSkinMat)));
+      const ol = new THREE.SkinnedMesh(P.outline, outlineSkinMat);
+      ol.castShadow = true;
       ol.frustumCulled = false;
       model.add(ol);
       ol.bind(skeleton, identity);

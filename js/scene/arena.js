@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon, canvasTexture } from './materials.js?v=4';
+import { mergeStatic } from './merge.js?v=1';
 
 // 場館：看台、觀眾、廣告看板、背景大玻璃牆外的風景
 
@@ -387,8 +388,8 @@ export function createArena(mobile = false) {
   // 觀眾（instanced）
   g.updateMatrixWorld(true);
   const n = slots.length;
-  const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.3, 4, 8), toon('#ffffff'), n);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#ffffff'), n);
+  const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.3, mobile ? 2 : 3, mobile ? 6 : 8), toon('#ffffff'), n);
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, mobile ? 7 : 8, mobile ? 5 : 6), toon('#ffffff'), n);
   const shirtColors = ['#ff5a5f', '#ffd23f', '#3ec1d3', '#ffffff', '#ff9f1c', '#9b5de5', '#2ec4b6', '#f15bb5'];
   const skinColors = ['#f6d1b1', '#e8b48f', '#c98d63', '#8d5a3b'];
   const crowd = slots.map((s) => {
@@ -415,10 +416,15 @@ export function createArena(mobile = false) {
     m.map = ad.clone();
     m.map.repeat.set(b.w / 14, 1);
     m.map.needsUpdate = true;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.88, 0.14), [toon('#18224c'), toon('#18224c'), toon('#253573'), toon('#18224c'), m, toon('#18224c')]);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.88, 0.14), toon('#18224c'));
     board.position.set(...b.pos);
     board.rotation.y = b.ry;
     g.add(board);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(b.w, 0.88), m);
+    face.position.copy(board.position);
+    face.rotation.y = b.ry;
+    face.translateZ(0.072);
+    g.add(face);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.04, 0.035, 0.16), ledStrip);
     cap.position.set(b.pos[0], 0.91, b.pos[2]);
     cap.rotation.y = b.ry;
@@ -479,5 +485,6 @@ export function createArena(mobile = false) {
   }
   update(0, mobile);
 
+  mergeStatic(g);
   return { group: g, update };
 }

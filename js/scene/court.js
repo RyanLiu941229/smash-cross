@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon, canvasTexture } from './materials.js?v=4';
+import { mergeStatic } from './merge.js?v=1';
 
 // 正式尺寸（公尺）。球網沿 x 軸放在 z = 0，玩家在 z > 0 那側
 export const COURT = {
@@ -273,5 +274,5 @@ export function createCourt(renderer, mobile = false) {
   }
 
   g.add(createNet());
-  return g;
+  return mergeStatic(g);
 }

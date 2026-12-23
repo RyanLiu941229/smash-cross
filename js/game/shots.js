@@ -1,5 +1,5 @@
-import { solveShot, predict, NET_CLEAR } from './physics.js?v=7';
-import { COURT } from '../scene/court.js?v=9';
+import { solveShot, predict, NET_CLEAR } from './physics.js?v=8';
+import { COURT } from '../scene/court.js?v=10';
 
 // 球路表：球速（m/s，c = 蓄力 0..1）、優先弧線
 export const SHOTS = {

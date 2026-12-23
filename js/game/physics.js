@@ -1,6 +1,6 @@
 // 羽球物理：重力 + 二次空氣阻力 a = -K|v|v
 // K = 0.15 → 終端速度約 8 m/s（真實約 6.8，稍微調低阻力讓遊戲手感更好）
-import { COURT } from '../scene/court.js?v=9';
+import { COURT } from '../scene/court.js?v=10';
 
 export const G = 9.81;
 export const K = 0.15;

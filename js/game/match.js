@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { step, isIn, predict, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=7';
-import { chooseShot, executeShot, QUALITY } from './shots.js?v=29';
-import { Cpu } from './cpu.js?v=44';
-import { Fx } from './fx.js?v=6';
-import { COURT } from '../scene/court.js?v=9';
-import { CameraRig } from '../scene/camera.js?v=4';
+import { step, isIn, predict, predictAtHeight, IN_TOL, CORK_R } from './physics.js?v=8';
+import { chooseShot, executeShot, QUALITY } from './shots.js?v=30';
+import { Cpu } from './cpu.js?v=45';
+import { Fx } from './fx.js?v=7';
+import { COURT } from '../scene/court.js?v=10';
+import { CameraRig } from '../scene/camera.js?v=5';
 import {
   BASE_WALK, BASE_SPRINT, SKILL_SLOT_MAX,
   getDifficulty, getPlayerMods, applySkillMultipliers, getSkillCard,
@@ -13,7 +13,7 @@ import {
 import { sfx } from '../ui/sound.js?v=4';
 import { t, tf } from '../ui/i18n.js?v=38';
 import { cardText } from '../ui/cardText.js?v=1';
-import { AutoMover, touchShot } from './mobile.js?v=34';
+import { AutoMover, touchShot } from './mobile.js?v=35';
 
 const DT = 1 / 120;
 const REACH = 1.0;                 // 揮拍可及的水平半徑（公尺）
@@ -66,7 +66,13 @@ const teamOf = (who) => (who === 'me' || who === 'mate' ? 'me' : 'cpu');
 const otherTeam = (tm) => (tm === 'me' ? 'cpu' : 'me');
 const sideSign = (who) => (teamOf(who) === 'me' ? 1 : -1);
 const partnerOf = (who) => ({ me: 'mate', mate: 'me', cpu: 'cpu2', cpu2: 'cpu' }[who]);
-const $ = (s) => document.querySelector(s);
+// HUD 每格都會用到同樣的元素：找過一次就記住
+const elCache = new Map();
+const $ = (s) => {
+  let el = elCache.get(s);
+  if (!el || !el.isConnected) { el = document.querySelector(s); elCache.set(s, el); }
+  return el;
+};
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Match {
@@ -3106,7 +3112,7 @@ export class Match {
     }
 
     this.freeze = thunderHit ? 0.095 : power ? 0.08 : quality === 'perfect' ? 0.05 : 0.02;
-    this.rig.shake = thunderHit ? 0.3 : power ? 0.22 : quality === 'perfect' ? 0.06 : 0;
+    this.rig.shake = thunderHit ? 0.16 : power ? 0.1 : 0;   // 只有重殺輕震一下，一般擊球不晃
     this.fx.setTrailColor(thunderHit ? '#ffe03b' : power ? '#ff6a4d' : quality === 'perfect' ? '#ffd84a' : '#ffffff');
     sfx('hit', this.settings, { type: res.type, quality, x: this.pos.x, z: this.pos.z, speed: res.speed || 20 });
 
@@ -3596,7 +3602,7 @@ export class Match {
       this.P[hitter].strike(msg.hitKind || 'over');
       const baseFreeze = msg.thunderHit ? 0.09 : msg.power ? 0.07 : msg.quality === 'perfect' ? 0.04 : 0.015;
       this.freeze = Math.max(0, baseFreeze - rttSec * 0.4);
-      this.rig.shake = msg.thunderHit ? 0.28 : msg.power ? 0.18 : 0;
+      this.rig.shake = msg.thunderHit ? 0.16 : msg.power ? 0.1 : 0;
       this.fx.setTrailColor(msg.thunderHit ? '#ffe03b' : msg.power ? '#ff6a4d' : msg.quality === 'perfect' ? '#ffd84a' : '#ffffff');
       sfx('hit', this.settings, { type: msg.type, quality: msg.quality || 'good', x: this.pos.x, z: this.pos.z, speed: msg.speed || 20 });
 
@@ -3754,19 +3760,18 @@ export class Match {
 
   updateOffscreen() {
     const el = $('#shuttle-ind');
-    if (!this.flight || this.paused) { el.classList.remove('show'); return; }
+    if (!this.flight || this.paused) { if (el.classList.contains('show')) el.classList.remove('show'); return; }
     const v = this.tmp.copy(this.pos).project(this.camera);
     const behind = v.z > 1;
     const out = behind || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.92;
-    el.classList.toggle('show', out);
+    if (el.classList.contains('show') !== out) el.classList.toggle('show', out);
     if (!out) return;
     let x = behind ? -v.x : v.x, y = behind ? -v.y : v.y;
     const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.82, 1);
     x /= m; y /= m;
     const sx = (x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-y * 0.5 + 0.5) * window.innerHeight;
-    el.style.left = `${sx}px`;
-    el.style.top = `${Math.max(sy, 130)}px`;
+    el.style.transform = `translate(${sx.toFixed(1)}px, ${Math.max(sy, 130).toFixed(1)}px) translate(-50%, -50%)`;
     const ang = Math.atan2(-(behind ? -v.y : v.y), behind ? -v.x : v.x);
     el.querySelector('i').style.transform = `rotate(${ang}rad)`;
     el.querySelector('b').textContent = `${this.pos.y.toFixed(1)} m`;

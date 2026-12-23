@@ -28,6 +28,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 class Server(http.server.ThreadingHTTPServer):
     # Windows 預設允許兩個程式搶同一個連接埠，會變成不知道是哪個在回應，這裡改成獨佔
     allow_reuse_address = os.name != 'nt'
+    request_queue_size = 128      # 預設只排 5 個，瀏覽器一次抓很多檔案時會被拒絕連線
 
     def server_bind(self):
         if os.name == 'nt' and hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):

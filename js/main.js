@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { crowdAmbience, setVolume, unlockAudio } from './ui/sound.js?v=4';
-import { createCourt } from './scene/court.js?v=9';
-import { createArena } from './scene/arena.js?v=9';
-import { createPlayer, loadCharacters } from './scene/player.js?v=8';
+import { createCourt } from './scene/court.js?v=10';
+import { createArena } from './scene/arena.js?v=10';
+import { createPlayer, loadCharacters } from './scene/player.js?v=9';
 import { createShuttle } from './scene/shuttle.js?v=4';
 import { DemoRally } from './scene/demo.js?v=5';
-import { CameraRig } from './scene/camera.js?v=4';
-import { initUI } from './ui/menu.js?v=45';
+import { CameraRig } from './scene/camera.js?v=5';
+import { initUI } from './ui/menu.js?v=46';
 import { Input } from './game/input.js?v=4';
-import { Match } from './game/match.js?v=55';
-import { TouchControls, isTouchDevice } from './game/mobile.js?v=34';
+import { Match } from './game/match.js?v=56';
+import { TouchControls, isTouchDevice } from './game/mobile.js?v=35';
 import { appearanceToPlayerOpts, loadSettings } from './config.js?v=40';
 import { initOnline } from './net/online.js?v=12';
 import { initArena } from './game/arena.js?v=8';
@@ -33,7 +33,9 @@ setBoot(32);
 const initialMobile = isTouchDevice();
 // 與場館建置並行預抓角色模型與動作，縮短冷啟動等待
 const charsReady = loadCharacters();
-let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 1.5;     // 手機解析度（自動調整，見 adaptQuality）
+let fpsT = 0, fpsN = 0, quality = initialMobile ? 1.25 : 2;     // 解析度上限（自動調整，見 adaptQuality）
+let needsRender = false;
+let pausedFrames = 0;
 let lastSize = '';                         // 上次的畫布尺寸，沒變就不重設
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !initialMobile, powerPreference: 'high-performance', stencil: false });
@@ -209,25 +211,33 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && match.active && !match.paused) ui.pause();
 });
 
-// 手機上畫面太卡時自動降低解析度（每 2 秒檢查一次平均幀數）
+// 畫面太卡時自動降低解析度（每 2 秒檢查一次平均幀數，手機、電腦都適用）
+// 降了兩次幀數還是沒變好，代表卡的不是解析度（例如省電模式鎖 30 幀）：恢復原本清晰度，不再調整
+let qLocked = false, qDrops = 0, qBaseFps = 0, qBase = 0;
 function adaptQuality(dt) {
-  if (!match.touchMode || document.hidden) return;
+  if (qLocked || document.hidden || !match.active) { fpsT = fpsN = 0; return; }
   fpsT += dt; fpsN++;
   if (fpsT < 2) return;
   const fps = fpsN / fpsT;
   fpsT = 0; fpsN = 0;
-  // 只往下調、不再調回去（避免畫面閃爍）；手機太卡可降至 0.85
-  if (fps < 42 && quality > 0.85) { quality = Math.max(0.85, +(quality - 0.2).toFixed(2)); resize(); }
+  const min = match.touchMode ? 0.85 : 1;
+  if (qDrops >= 2 && fps < qBaseFps * 1.1) { quality = qBase; qLocked = true; resize(); return; }
+  if (fps >= 42 || quality <= min) return;
+  if (!qDrops) { qBaseFps = fps; qBase = quality; }
+  qDrops++;
+  quality = Math.max(min, +(quality - 0.2).toFixed(2));
+  resize();
 }
 
 function resize() {
-  const pr = Math.min(window.devicePixelRatio, match?.touchMode ? quality : 2);
+  const pr = Math.min(window.devicePixelRatio, quality);
   const key = `${window.innerWidth}x${window.innerHeight}@${pr}`;
   if (key === lastSize) return;            // 尺寸沒變就不要重設畫布（重設會閃一下）
   lastSize = key;
   renderer.setPixelRatio(pr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
+  needsRender = true;                      // 重設畫布會清空畫面，背景停畫時也要補畫一格
 }
 window.addEventListener('resize', resize);
 resize();
@@ -245,6 +255,11 @@ function smoothDamp(cur, target, vel, k, smoothTime, dt) {
   vel[k] = (vel[k] - omega * temp) * exp;
   return target + (change + temp) * exp;
 }
+function redraw(dt = 0) {
+  needsRender = false;
+  rig.update(dt, window.innerWidth, window.innerHeight);
+  renderer.render(scene, camera);
+}
 let frameErrLogged = false;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -252,7 +267,16 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 1 / 8);
   last = now;
   // 視窗開啟時暫停背景 3D 繪製，讓角色／難度／技能卡介面在手機與電腦都維持滿幀流暢
-  if (!match.active && document.body.classList.contains('modal-open')) return;
+  if (!match.active && document.body.classList.contains('modal-open')) {
+    if (needsRender) redraw();
+    return;
+  }
+  // 暫停時畫面不會動：畫完幾格就停，省電也不發燙（線上對戰暫停時球賽還在進行，照常畫）
+  pausedFrames = match.active && match.paused && !match.online && rig.blend >= 1 ? pausedFrames + 1 : 0;
+  if (pausedFrames > 20) {
+    if (needsRender) redraw();
+    return;
+  }
   time += dt;
   audioTick += dt;
   if (audioTick >= 0.15) {
@@ -266,6 +290,7 @@ function frame(now) {
     if (!frameErrLogged) { frameErrLogged = true; console.error('[SmashCross] frame recovery:', err); }
     match.recoverIfCorrupted?.();
   }
+  adaptQuality(dt);          // 要在繪製之前：調整解析度會清空畫布
   arena.update(time, match.touchMode);
   // 鏡頭平滑跟隨：用彈簧（速度連續），目標突然換位置也不會頓一下
   const fz = (match.active || match.state === 'matchOver') ? match.cameraFocusZ() : me.root.position.z;
@@ -273,9 +298,7 @@ function frame(now) {
   const tz = Number.isFinite(fz) ? fz : 4.3;
   rig.focusX = smoothDamp(Number.isFinite(rig.focusX) ? rig.focusX : tx, tx, camVel, 'x', 0.32, dt);
   rig.focusZ = smoothDamp(Number.isFinite(rig.focusZ) ? rig.focusZ : tz, tz, camVel, 'z', 0.38, dt);
-  rig.update(dt, window.innerWidth, window.innerHeight);
-  renderer.render(scene, camera);
-  adaptQuality(dt);
+  redraw(dt);
 }
 // 先完整算好並畫出第一幀 3D 球場，再平滑淡出開機載入畫面（徹底避免空白背景閃現）
 demo.update(0);
